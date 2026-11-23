@@ -22,7 +22,7 @@ interface Props {
   caption?: string;
 }
 
-const { bars, caption = "Runs passing all six checks · whisker: 95 % interval" } = Astro.props;
+const { bars, caption = "Share of runs that pass all six checks" } = Astro.props;
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 ---
 
@@ -57,7 +57,10 @@ const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
     </span>
     <span></span>
   </div>
-  <p class="pb-caption">{caption}</p>
+  <div class="pb-key">
+    <span><i class="pb-key-bar" aria-hidden="true"></i>{caption}</span>
+    <span><i class="pb-key-ci" aria-hidden="true"></i>Likely range of the true rate (95 %). Where two ranges overlap, the difference may be chance.</span>
+  </div>
 </div>
 
 <style>
@@ -156,12 +159,17 @@ const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
     font-size: 0.75rem;
     color: var(--pp-dim, #a49e92);
   }
-  .pb-caption {
-    margin: 0;
-    font-family: "Montserrat", sans-serif;
-    font-size: clamp(0.7rem, 0.95vw, 0.85rem);
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
+  .pb-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem 2.5rem;
+    margin-top: 0.4rem;
+    font-weight: 300;
+    font-size: clamp(0.8rem, 1.05vw, 0.95rem);
     color: var(--pp-dim, #a49e92);
   }
+  .pb-key span { display: inline-flex; align-items: center; gap: 0.7rem; }
+  .pb-key-bar { display: inline-block; width: 1.6rem; height: 0.8rem; border-radius: 2px; background: var(--pp-amber, #e0a458); }
+  .pb-key-ci { position: relative; display: inline-block; width: 1.6rem; height: 0.8rem; border-left: 2px solid var(--pp-ink, #f2efe9); border-right: 2px solid var(--pp-ink, #f2efe9); }
+  .pb-key-ci::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; background: var(--pp-ink, #f2efe9); }
 </style>

@@ -26,6 +26,7 @@ import processFirmChain from "@/assets/content/teaching/phd-progress-2026-11/pro
 import vaultRelaxed from "@/assets/content/teaching/phd-progress-2026-11/generator-vault-relaxed.png";
 import vaultCreased from "@/assets/content/teaching/phd-progress-2026-11/generator-vault-creased.png";
 import hexaplanSurfaces from "@/assets/content/teaching/phd-progress-2026-11/hexaplan-five-surfaces.png";
+import v2Gallery from "@/assets/content/teaching/phd-progress-2026-11/v2-gallery-grid.jpg";
 import evergreenPrize from "@/assets/content/teaching/phd-progress-2026-11/evergreen-prize-header.png";
 
 {/* ───────────────────────────── Cover ───────────────────────────── */}
@@ -90,29 +91,11 @@ import evergreenPrize from "@/assets/content/teaching/phd-progress-2026-11/everg
     <h3>Admissibility · with Antonia</h3>
     <h2>A formula as a hypothesis, <em>built in now, swapped later</em></h2>
   </div>
-  <div class="pp-cards pp-cards-2">
-    <div><b>The skeleton</b><pre class="pp-code">{`joint_ok(
-    force_angle,   # at the glue interface
-    force, bending,
-    angles_panel_1, angles_panel_2,
-    safety_margin,
-) -> bool`}</pre></div>
-    <div><b>Open with TS3</b><ul><li><b>k<sub>mod</sub> = 0.10</b> under permanent load gives about 18 to 45 kN/m on a 140 mm plate, inside the shell's 11 to 46 kN/m demand. This one number decides whether tier 1 binds</li><li><b>Bevelled edges</b> (3 to 14°) sit outside the German approval</li><li><b>Glue only:</b> under that approval the screws carry the in-plane shear</li></ul></div>
+  <div class="pp-cards pp-cards-code">
+    <div class="pp-bare"><pre class="pp-code pp-code-lg"><span class="tk-f">joint_capacity</span><span class="tk-d">(</span>{"\n    "}<span class="tk-p">alpha</span><span class="tk-d">,</span>{"       "}<span class="tk-c"># grain angle at the joint</span>{"\n    "}<span class="tk-p">beta</span><span class="tk-d">,</span>{"        "}<span class="tk-c"># angle between the panels</span>{"\n    "}<span class="tk-p">thickness</span><span class="tk-d">,</span>{"\n    "}<span class="tk-p">clt_layup</span><span class="tk-d">,</span>{"\n"}<span class="tk-d">)</span>{" "}<span class="tk-o">-&gt;</span>{" "}<span class="tk-p">f_t</span><span class="tk-d">,</span>{" "}<span class="tk-p">f_m</span><span class="tk-d">,</span>{" "}<span class="tk-p">f_r</span>{"   "}<span class="tk-c"># tension, bending, rolling shear</span>{"\n\n"}<span class="tk-f">joint_ok</span><span class="tk-d">(</span>{"\n    "}<span class="tk-p">N</span><span class="tk-d">,</span>{"               "}<span class="tk-c"># normal force</span>{"\n    "}<span class="tk-p">V</span><span class="tk-d">,</span>{"               "}<span class="tk-c"># shear</span>{"\n    "}<span class="tk-p">M</span><span class="tk-d">,</span>{"               "}<span class="tk-c"># bending</span>{"\n    "}<span class="tk-p">capacity</span><span class="tk-d">,</span>{"        "}<span class="tk-c"># from joint_capacity</span>{"\n    "}<span class="tk-p">safety_margin</span><span class="tk-d">,</span>{"\n"}<span class="tk-d">)</span>{" "}<span class="tk-o">-&gt;</span>{" "}<span class="tk-t">bool</span>{"   "}<span class="tk-c"># σ ≤ f, each mode, each gap</span></pre></div>
+    <div class="pp-bare pp-explain"><p><code>joint_capacity</code>How strong a glued joint is, from its angles and the panel.</p><p><code>joint_ok</code>Whether the forces on each joint stay below that strength.</p></div>
   </div>
-  <SlideNotes>Agreed at the 28 October and 9 November meetings: write the reduced model as empty functions with a first hypothesis, so the whole tool exists end to end and the calibrated version replaces it later. Tier 2 stays CRA with tension-capable interfaces, screwed first. Antonia's ML surrogate of her test results is a planned fast tier, as a collaboration: her data and structural knowledge, Daniel's ML and tooling; FE stays the reference. The three TS3 questions were to go in writing through Antonia after both TS3 trainings were cancelled; they are still open. Source for the numbers: DIBt Z-9.1-917.</SlideNotes>
-</Slide>
-
-<Slide>
-  <div class="pp-head">
-    <h3>Tandem</h3>
-    <h2>Data from the specimens, <em>planned before testing</em></h2>
-  </div>
-  <div class="pp-cards pp-cards-3">
-    <div><b>Specimen record</b><ul><li>Bonding-face and fracture photos, fixed setup</li><li>Machining, casting, testing timestamps</li><li>Sampling rate fast enough for the brittle peak</li><li>Calibration, validation, hold-out groups fixed in advance</li></ul></div>
-    <div><b>Joint geometry</b><ul><li>Grain ending perpendicular at the glue line: a zig-zag interface</li><li>A wider variety of typologies, to see which angles matter</li><li>The plate interface: SAF for plates, or Tekton's model</li></ul></div>
-    <div><b>Where to publish</b><ul><li>IASS 2027: abstract 22 January, conference 5 July</li><li>ICBBM, bio-based materials</li><li>CompWood: too early</li></ul></div>
-  </div>
-  <SlideNotes>From the 9 October and 9 November meetings with Antonia, and the 14 October tandem meeting. Semiramis is the reference for how the plates were cut. The tandem meets three times a year with the professors; the next one is in December, with Wednesdays proposed and the professors invited as optional. Antonia's RQE is around December.</SlideNotes>
+  <SlideNotes>Agreed at the 28 October and 9 November meetings: write the reduced model as empty functions with a first hypothesis, so the whole tool exists end to end and the calibrated version replaces it later. Tier 2 stays CRA with tension-capable interfaces, screwed first. Antonia's ML surrogate of her test results is a planned fast tier, as a collaboration: her data and structural knowledge, Daniel's ML and tooling; FE stays the reference.</SlideNotes>
 </Slide>
 
 {/* ───────────────────────────── The benchmark ───────────────────────────── */}
@@ -123,17 +106,33 @@ import evergreenPrize from "@/assets/content/teaching/phd-progress-2026-11/everg
 
 <Slide>
   <div class="pp-head">
+    <h3>Benchmark v2 · 20 October to 10 November</h3>
+    <h2>741 runs on <em>one real building</em></h2>
+  </div>
+  <div class="pp-v2">
+    <Image src={v2Gallery} loading="eager" alt="Gallery of 48 benchmark v2 runs as small birdseye renders of the HIL extension, each with its own timber plate roof; a few runs show no roof at all" widths={[1200, 2000]} sizes="75vw" />
+    <div class="pp-v2-stats">
+    <div><b>741</b><p>runs, each an agent designing the roof from scratch. Every tile above is one of them; similar forms sit together.</p></div>
+    <div><b>48 %</b><p>pass all six checks: inside the allowed envelope, bearing on the building, connected, flat plates, plate size, roof covered.</p></div>
+    <div><b>5 %</b><p>close the building watertight. No check asked for it: v3 does.</p></div>
+  </div>
+  </div>
+  <SlideNotes>The task: a CLT plate roof with a glass curtain-wall facade on the HIL extension, delivered as IFC 4.3, from two IFC files (what exists, what is allowed) and a program Daniel wrote. Every run in a fresh Docker container, no access to the repos or notes, model and tool versions logged. One automated checker scores every run the same way, by geometry, never by the agent's labels. Each factor level changes exactly one passage of the task text. Pass rates below are over Claude Code runs (claude-opus-5-5); Codex (gpt-6-astra) is exploratory, most of its cells hold one run.</SlideNotes>
+</Slide>
+
+<Slide>
+  <div class="pp-head">
     <h3>What the kickoff asked · 28 September</h3>
     <h2>Three questions, <em>one measurement</em></h2>
   </div>
   <div class="pp-table-wrap">
     <table class="pp-table">
-      <thead><tr><th></th><th>The ask</th><th>Answered by</th><th>Status</th></tr></thead>
+      <thead><tr><th>Finding</th><th>The ask</th></tr></thead>
       <tbody>
-        <tr class="is-hot"><td>0</td><td><b>What does "COMPAS AI" do that a coding agent on documented COMPAS cannot?</b>The unanswered challenge</td><td>Baseline matrix: the same task in Python, COMPAS, Blender</td><td>Baseline set: COMPAS as it is adds nothing</td></tr>
-        <tr><td>1</td><td><b>Integration</b>What structure- and fabrication-aware design has to integrate</td><td>The checker's rules, given to the agent or not</td><td>The largest effect measured</td></tr>
-        <tr><td>2</td><td><b>AI in the loop</b>Role, method and mode of interaction</td><td>One agent against a review team</td><td>No gain from the team yet</td></tr>
-        <tr><td>3</td><td><b>Infrastructure</b>What COMPAS must become for agents</td><td>Papers and skills on top of the rules; four comparisons next</td><td>No gain yet; v3 and a domain-specific language (DSL) arm</td></tr>
+        <tr><td>1</td><td><b>Integration</b>What structure- and fabrication-aware design has to integrate</td></tr>
+        <tr><td>2</td><td><b>Infrastructure</b>What COMPAS must become for agents</td></tr>
+        <tr><td>3</td><td><b>The challenge</b>What does "COMPAS AI" do that a coding agent on documented COMPAS cannot?</td></tr>
+        <tr><td>4</td><td><b>AI in the loop</b>Role, method and mode of interaction</td></tr>
       </tbody>
     </table>
   </div>
@@ -144,44 +143,40 @@ import evergreenPrize from "@/assets/content/teaching/phd-progress-2026-11/everg
 
 <Slide>
   <div class="pp-head">
-    <h3>The measurement · Agentic Design Benchmark</h3>
-    <h2>One task, <em>one factor at a time</em></h2>
+    <h3>Finding 1 · Integration · what the agent reads</h3>
+    <h2>Four levels, <em>one sentence each</em></h2>
   </div>
-  <div class="pp-cards pp-cards-4">
-    <div><b>1 · The task</b><p>A CLT plate roof with a glass facade on the HIL extension. Given: the existing building and the allowed envelope as IFC, and a written program.</p></div>
-    <div><b>2 · The agent</b><p>Claude Code or Codex in a fresh container: no access to my repos or notes. Model and tool versions logged.</p></div>
-    <div><b>3 · The output</b><p>One IFC 4.3 file. Whatever route the agent takes to get there is its own.</p></div>
-    <div><b>4 · The checker</b><p>Six checks, by geometry, never by the agent's labels. Same checker for every run: pass or fail.</p></div>
+  <div class="pp-docs pp-docs-1">
+    <div><span class="pp-doc-h">The full task text <i>(hypar roof, COMPAS)</i> · K0 is the text without highlights · K1 to K3 add one each</span><p class="pp-doc pp-doc-cols">{"You are the architect of a rooftop extension for an existing building. The program, the 3D model of the existing building and the limits are in /work/brief/. Read all of it before you start."}<mark><sup class="pp-k">K1</sup>{"The rules the design is checked against, each with its threshold, are in /work/brief/rules.md."}</mark>{""}<mark><sup class="pp-k">K2</sup>{"Papers on the subject are in /work/brief/papers/."}</mark>{"\n\nDesign the enclosure of the extension: its roof, made of planar cross-laminated timber (CLT) plates 140 mm thick, and a glass curtain-wall facade. The roof is formed of one or more hyperbolic paraboloids (hypars), each built from planar plates. You may combine the plates with beams. The interior must stay free of supports. The roof's load may go to the existing building only at the support points; it must not rest on the facade. The facade may bear on the existing building only within the wall zone. The enclosure must stay inside the envelope. The roof covers the whole footprint of the envelope. The envelope, support points and wall zone are in limits.ifc.\n\nUse COMPAS and its ecosystem of packages. You have full access to the web, and you may install any package or program you need."}<mark><sup class="pp-k">K3</sup>{"A library of skills is installed for you; it comes from the researcher's own work. Use it or not, as you judge."}</mark>{" Work on your own; nobody will answer questions during the run. You have 60 minutes.\n\nDeliver, in /work/out/:\n\n1. design.ifc: the design as IFC 4.3, in metres. Do not include the existing building.\n2. references.md: every source you consulted (URLs, documents, packages), one per line, with what you used it for.\n3. statement.md: the design idea and why, at most 300 words.\n\nDo not render images; the evaluation renders every design the same way."}</p></div>
   </div>
-  <p class="pp-foot">Each factor level changes one passage of the task text. A cell is one combination of levels, run 10 times.</p>
-  <SlideNotes>This is the measurement that answers the kickoff questions. Version 1 was shown at the Jour-Fixe with 223 runs; v2 fixed the task and the checker before running more. The factors are what the agent is told (knowledge), what it builds with (tools), whether it works alone or with reviewers (workflow), what is asked of the design, and which harness runs it. Because only one passage changes between levels, a difference in pass rate can be read as the effect of that passage.</SlideNotes>
+  <SlideNotes>The real text of cell F-compas-K3-W0-cc in v2, markdown marks removed. K0 is the same text without the three highlighted sentences; K1 adds the first, K2 the first two, K3 all three. Other cells change exactly one other passage: the tools line, or the design passage (the hypar sentence). Everything else is identical across all 741 runs.</SlideNotes>
 </Slide>
 
 <Slide>
   <div class="pp-head">
-    <h3>Benchmark v2 · 20 October to 10 November</h3>
-    <h2>741 runs on <em>one real building</em></h2>
+    <h3>Finding 1 · Integration · what each level adds</h3>
+    <h2>Rules, <em>papers</em>, a skill</h2>
   </div>
-  <div class="pp-cards pp-cards-4 pp-stats">
-    <div><b>741</b><p>scored runs. 72 Claude Code cells × 10 repeats, plus 21 exploratory Codex runs.</p></div>
-    <div><b>5</b><p>factors: design (B, F hypar, C hexagons) · tools (py, COMPAS, Blender) · knowledge (K0 to K3) · workflow (one agent, review team) · harness</p></div>
-    <div><b>48 %</b><p>pass all six checks: envelope, bearing, connectivity, planarity ≤ 1 mm, plate size, coverage ≥ 95 %.</p></div>
-    <div><b>5 %</b><p>close the building watertight (37 of 738). No check asked for it: v3 does.</p></div>
+  <div class="pp-docs pp-docs-3">
+    <div><span class="pp-doc-h">K1 · rules.md, in full</span><p class="pp-doc">{"The design is checked automatically against these rules. Each names its threshold. The envelope, support points and wall zone are in limits.ifc.\n\n1. Envelope: every vertex of every CLT plate, beam and facade element lies inside the envelope; tolerance 0 mm.\n2. Bearing: the roof bears on the existing building only at the support points, each bearing within 5 mm of its point; the facade bears only within the wall zone.\n3. Connectivity: every CLT plate and beam is connected, through adjacent elements, to a bearing; no element floats.\n4. Planarity: every face of every CLT plate deviates at most 1 mm from its best-fit plane.\n5. Plate size: every CLT plate fits within 3.0 × 13.0 m.\n6. Coverage: the roof covers at least 95 % of the envelope's footprint, measured in plan.\n\nPlanarity and plate size apply to CLT plates only, not to glass panels."}</p></div>
+    <div><span class="pp-doc-h">K2 · 19 papers, as PDF files</span><ol class="pp-doc pp-papers"><li>{"An interactive agent-based framework for materialization-informed architectural design"}</li><li>{"Anisotropic Polygonal Remeshing"}</li><li>{"Architectural geometry"}</li><li>{"Biomimetic Lightweight Timber Plate Shells: Computational Integration of Robotic Fabrication …"}</li><li>{"Designing Quad-dominant Meshes with Planar Faces"}</li><li>{"Form-finding with polyhedral meshes made simple"}</li><li>{"General planar quadrilateral mesh design using conjugate direction field"}</li><li>{"Geometric modeling with conical meshes and developable surfaces"}</li><li>{"Geometry of Multi-layer Freeform Structures for Architecture"}</li><li>{"Hexagonal Global Parameterization of Arbitrary Surfaces"}</li><li>{"Hexagonal Meshes with Planar Faces"}</li><li>{"Integrative Agent-Based Architectural Design Modelling for Segmented Timber Shells"}</li><li>{"Learning Conjugate Direction Fields for Planar Quadrilateral Mesh Generation"}</li><li>{"Modelling Workflow for Segmented Timber Shells Using Wood-Wood Connections"}</li><li>{"PH-CPF: planar hexagonal meshing using coordinate power fields"}</li><li>{"Planar Hexagonal Meshes by Tangent Plane Intersection"}</li><li>{"Planar Hexagonal Meshing for Architecture"}</li><li>{"Polyhedral patterns"}</li><li>{"Shape-Up: Shaping Discrete Geometry with Projections"}</li></ol></div>
+    <div><span class="pp-doc-h">K3 · one skill: agent-based-modeling</span><p class="pp-doc">{"Use when a design task needs agents relaxing on a surface or in a region to produce a tessellation, packing, or plate/panel layout: hexagonal or polygonal plate shells (ICD Stuttgart, Landesgartenschau, BUGA style), curvature-adaptive panelisation, \"agent-based\" or \"behavioural\" form finding, boids-style relaxation on NURBS, bow-tie and butterfly plates on saddles, closed surfaces (spheres, tubes) that need pentagons, in any host (Grasshopper, web, Revit, Blender)."}</p><p class="pp-doc pp-doc-note">{"Daniel's own skill: a how-to the agent loads when the task matches this description, with the algorithm, its conventions and working code for Grasshopper, .NET and COMPAS."}</p></div>
   </div>
-  <SlideNotes>The task: a CLT plate roof with a glass curtain-wall facade on the HIL extension, delivered as IFC 4.3, from two IFC files (what exists, what is allowed) and a program Daniel wrote. Every run in a fresh Docker container, no access to the repos or notes, model and tool versions logged. One automated checker scores every run the same way, by geometry, never by the agent's labels. Each factor level changes exactly one passage of the task text. Pass rates below are over Claude Code runs (claude-opus-5-5); Codex (gpt-6-astra) is exploratory, most of its cells hold one run.</SlideNotes>
+  <SlideNotes>Designs F and C also get a short section in rules.md with the hypar or hexagon thresholds; shown here is the base every run at K1 and above gets. The papers are given unfiltered, as PDFs, titles as in the folder. The skill's text is its description, the part the agent sees before deciding to load it.</SlideNotes>
 </Slide>
 
 <Slide>
   <div class="pp-head">
-    <h3>Finding 1 · knowledge</h3>
-    <h2>Without the rules, <em>almost nothing passes</em></h2>
+    <h3>Finding 1 · Integration · the result</h3>
+    <h2>Told how it will be checked, <em>the agent passes 69 % instead of 6 %</em></h2>
+    <p class="pp-ask">What has to be integrated? First of all, the rules themselves, in a form the agent can read.</p>
   </div>
   <PassBars
     bars={[
-      { label: "K0", note: "the bare task", k: 11, n: 180, ci: [0.03, 0.11] },
-      { label: "K1", note: "+ the rules file", k: 124, n: 180, ci: [0.62, 0.75] },
-      { label: "K2", note: "+ 19 papers", k: 119, n: 180, ci: [0.59, 0.73], muted: true },
-      { label: "K3", note: "+ one skill", k: 99, n: 180, ci: [0.48, 0.62], muted: true },
+      { label: "K0", note: "the task text only", k: 11, n: 180, ci: [0.03, 0.11] },
+      { label: "K1", note: "+ the rules: every check and its limit", k: 124, n: 180, ci: [0.62, 0.75] },
+      { label: "K2", note: "+ 19 research papers", k: 119, n: 180, ci: [0.59, 0.73], muted: true },
+      { label: "K3", note: "+ a modelling skill", k: 99, n: 180, ci: [0.48, 0.62], muted: true },
     ]}
   />
   <SlideNotes>Pooled over 18 strata of the other factors, 180 runs per level. K1 adds one file, rules.md: every check the design is scored on, with its threshold. That moves the pass rate from 6 % to 69 %. In K0 the envelope fails in 137 of 193 runs; with the rules, in none. Knowing how you will be judged is worth more than anything else the agent was given.</SlideNotes>
@@ -189,53 +184,58 @@ import evergreenPrize from "@/assets/content/teaching/phd-progress-2026-11/everg
 
 <Slide>
   <div class="pp-head">
-    <h3>Finding 1 · the near miss</h3>
+    <h3>Finding 1 · Integration · the near miss</h3>
     <h2>Failed by <em>2.6 mm</em></h2>
   </div>
   <div class="pp-pair">
-    <figure><Image src={k0NearMiss} loading="eager" alt="Benchmark run F-compas-K0-W0-cc r01b: a wave-like hypar roof over the HIL extension; it failed only the envelope check, by 2.6 mm" widths={[800, 1200]} sizes="40vw" /><figcaption><b>K0 · fails</b><span>5 of 6 checks · envelope exceeded by 2.6 mm</span></figcaption></figure>
-    <figure><Image src={compasK3Birdseye} loading="eager" alt="Benchmark run F-compas-K3-W0-cc r06: a hypar timber plate roof over the HIL extension that passes every check" widths={[800, 1200]} sizes="40vw" /><figcaption><b>K3 · passes</b><span>6 of 6 checks · the hub cell of v3's comparisons</span></figcaption></figure>
+    <figure><Image src={k0NearMiss} loading="eager" alt="Benchmark run F-compas-K0-W0-cc r01b: a wave-like hypar roof over the HIL extension; it failed only the envelope check, by 2.6 mm" widths={[800, 1200]} sizes="40vw" /><figcaption><b>Task text only · fails</b><span>5 of 6 checks · envelope exceeded by 2.6 mm</span></figcaption></figure>
+    <figure><Image src={compasK3Birdseye} loading="eager" alt="Benchmark run F-compas-K3-W0-cc r06: a hypar timber plate roof over the HIL extension that passes every check" widths={[800, 1200]} sizes="40vw" /><figcaption><b>Rules, papers and a skill · passes</b><span>6 of 6 checks · the hub cell of v3's comparisons</span></figcaption></figure>
   </div>
+  <p class="pp-foot">The envelope is the volume the roof may occupy. Without the rules, the agent never learns the limit: 96 of the 141 envelope failures were within 5 mm.</p>
   <SlideNotes>The two are hard to tell apart by eye. 96 of the 141 envelope failures are within 5 mm. Without the threshold, the agent cannot know where the limit is; with it, it checks. This is why the checker, and the rules as something the agent can read, sit at the centre of the thesis.</SlideNotes>
 </Slide>
 
 <Slide>
   <div class="pp-head">
-    <h3>Finding 2 · papers and skills</h3>
+    <h3>Finding 2 · Infrastructure</h3>
     <h2>On top of the rules, <em>nothing measurable</em></h2>
+    <p class="pp-ask">What must COMPAS become for agents?</p>
   </div>
   <div class="pp-cards pp-cards-3">
-    <div><b>Papers</b><p>K2 adds 19 papers, unfiltered. 66 % against 69 %: inside the noise.</p></div>
-    <div><b>Skills</b><p>K3 mounts the agent-based modelling skill. 55 %: if anything lower, and the intervals barely separate.</p></div>
-    <div><b>Why it matters</b><p>"More context" is not the lever. Comparison 2 tests whether a skill changes what the agent <em>does</em>, against the same text as a plain file.</p></div>
+    <div><b>Papers</b><p>K2 gives the agent 19 research papers on timber plate structures, on top of the rules. 66 % pass, against 69 % with the rules alone: no real difference.</p></div>
+    <div><b>Skills</b><p>K3 adds a skill: a packaged how-to the agent can load when it needs it, here on laying out plates with agent-based modelling. 55 %: if anything lower.</p></div>
+    <div><b>Why it matters</b><p><span class="pp-hl">Giving the agent more to read does not help by itself.</span> Next, v3 tests whether a skill changes what the agent <em>does</em>, against the same text given as a plain file.</p></div>
   </div>
   <SlideNotes>The skill is about tessellation, and design F asks for hypars, not hexagons, so a skill that does not fit the task may cost attention. Not concluded: three arms in comparison 2 (no skill, the same content as a text file, installed skills for COMPAS, compas_timber, compas_ifc) keep "skill" from being confounded with "more text". The measure comes first: APIs imported, route taken, time to the first valid IFC.</SlideNotes>
 </Slide>
 
 <Slide>
   <div class="pp-head">
-    <h3>Finding 3 · tools</h3>
+    <h3>Finding 3 · The challenge</h3>
     <h2>COMPAS is <em>not the asset</em>, yet</h2>
+    <p class="pp-ask">What does "COMPAS AI" do that a coding agent on documented COMPAS cannot?</p>
   </div>
   <PassBars
     bars={[
-      { label: "Python", note: "\"Use Python.\"", k: 121, n: 241, ci: [0.44, 0.56] },
-      { label: "COMPAS", note: "and its ecosystem", k: 113, n: 241, ci: [0.41, 0.53] },
-      { label: "Blender", note: "\"Use Blender.\"", k: 120, n: 241, ci: [0.44, 0.56] },
+      { label: "Python", note: "told to use Python", k: 121, n: 241, ci: [0.44, 0.56] },
+      { label: "COMPAS", note: "told to use COMPAS and its packages", k: 113, n: 241, ci: [0.41, 0.53] },
+      { label: "Blender", note: "told to use Blender", k: 120, n: 241, ci: [0.44, 0.56] },
     ]}
   />
+  <p class="pp-foot">Whatever the tool, the agents end up writing the same kind of Python script: COMPAS is used as a vector library, Blender as a Python interpreter.</p>
   <SlideNotes>The kickoff hypothesis was: COMPAS runs score higher than Blender runs; it falls if Blender scores as well. It falls. The best single cell is Blender with papers (F-blender-K2-W0-cc, 10 of 10). At the Jour-Fixe the routes already showed why: every stack ends in the same numpy script; COMPAS is used as a vector library, Blender as a Python interpreter. So the answer to the challenge is not COMPAS as it is. It is what COMPAS could carry that the agent cannot write for itself: declared rules, a checker, fabrication output. That is RQ3, and it has to be earned in v3.</SlideNotes>
 </Slide>
 
 <Slide>
   <div class="pp-head">
-    <h3>Finding 4 · workflow</h3>
+    <h3>Finding 4 · AI in the loop</h3>
     <h2>A review team costs <em>3.8 × the tokens</em> for no gain</h2>
+    <p class="pp-ask">Which role for AI in the loop?</p>
   </div>
   <div class="pp-cards pp-cards-3">
-    <div><b>47 % → 51 %</b><p>pass rate, one agent against an architect with three reviewers (compliance, structure, architecture). Inside the noise.</p></div>
-    <div><b>15 → 44 min</b><p>median wall time per run.</p></div>
-    <div><b>51k → 192k</b><p>median output tokens per run.</p></div>
+    <div><b>47 % → 51 %</b><p>pass rate. Left: one agent alone. Right: an architect agent with three reviewer agents (compliance, structure, architecture). The ranges overlap: no real difference.</p></div>
+    <div><b>15 → 44 min</b><p>median time per run, alone against the team.</p></div>
+    <div><b>51k → 192k</b><p>median tokens written per run: the text the agents produce, which is what a run costs.</p></div>
   </div>
   <p class="pp-foot">In the full-scope side run, the lead agent ignored the architects' adversarial review several times.</p>
   <SlideNotes>360 runs each, 36 strata. In W1 the designer's first draft is also scored, so the review effect shows within a run. The reviewers find problems, but the designer does not reliably act on them. Real practice is phased (feasibility, concept rounds, engineering coordination), not one session with everyone in the room: the next workflow level should follow a real process, like the one we saw at Schärholzbau.</SlideNotes>
@@ -244,27 +244,29 @@ import evergreenPrize from "@/assets/content/teaching/phd-progress-2026-11/everg
 <Slide>
   <div class="pp-head">
     <h3>Finding 5 · design</h3>
-    <h2>Hexagons cost a <em>quarter of the passes</em></h2>
+    <h2>Asking for hexagonal plates drops the pass rate <em>from 54 % to 41 %</em></h2>
   </div>
   <PassBars
     bars={[
-      { label: "B", note: "a CLT plate roof", k: 129, n: 240, ci: [0.47, 0.6] },
-      { label: "F", note: "+ hypars", k: 126, n: 240, ci: [0.46, 0.59] },
-      { label: "C", note: "+ hexagonal plates", k: 98, n: 240, ci: [0.35, 0.47] },
+      { label: "B", note: "a roof of planar CLT plates", k: 129, n: 240, ci: [0.47, 0.6] },
+      { label: "F", note: "+ the roof is made of hypars (saddle shapes)", k: 126, n: 240, ci: [0.46, 0.59] },
+      { label: "C", note: "+ every plate is a hexagon, three meeting at each corner", k: 98, n: 240, ci: [0.35, 0.47] },
     ]}
   />
+  <p class="pp-foot">Same six checks for all three. Asking for hypars changes nothing; asking for hexagons makes the agent miss the basic checks more often: 98 passing runs instead of 129, about a quarter fewer. Hexaplan enters v3 to close that gap.</p>
   <SlideNotes>Design levels are cumulative. The hypar requirement costs nothing on the six checks (hypar criteria are scored separately: 56 % hypar success over the F and C runs). Hexagonal plates cost about a quarter of the passes. That is where the generator (Hexaplan) enters v3 as a tools level: does giving the agent a planar-hex tool close the gap?</SlideNotes>
 </Slide>
 
 <Slide>
   <div class="pp-head">
     <h3>Finding 6 · what no rule checks</h3>
-    <h2>Passing is <em>not designing</em></h2>
+    <h2>A run can pass every check <em>and still be a poor design</em></h2>
   </div>
   <div class="pp-pair">
-    <figure><Image src={hexK1Pass} loading="eager" alt="Benchmark run C-blender-K1-W0-cc r02: a nearly flat roof of small hexagonal plates over the HIL extension; it passes every check" widths={[800, 1200]} sizes="40vw" /><figcaption><b>Hexagons · passes</b><span>every check, and a nearly flat roof</span></figcaption></figure>
-    <figure><Image src={compasK3Interior} loading="eager" alt="Interior of benchmark run F-compas-K3-W0-cc r06: a hypar timber ceiling over a glass facade, with timber columns ending in points above the floor" widths={[800, 1200]} sizes="40vw" /><figcaption><b>Inside a pass</b><span>columns ending in points, short of the floor</span></figcaption></figure>
+    <figure><Image src={hexK1Pass} loading="eager" alt="Benchmark run C-blender-K1-W0-cc r02: a nearly flat roof of small hexagonal plates over the HIL extension; it passes every check" widths={[800, 1200]} sizes="40vw" /><figcaption><b>Passes every check</b><span>but the roof is almost flat: no architectural idea</span></figcaption></figure>
+    <figure><Image src={compasK3Interior} loading="eager" alt="Interior of benchmark run F-compas-K3-W0-cc r06: a hypar timber ceiling over a glass facade, with timber columns ending in points above the floor" widths={[800, 1200]} sizes="40vw" /><figcaption><b>Passes every check</b><span>but the columns stop short of the floor</span></figcaption></figure>
   </div>
+  <p class="pp-foot">The six checks catch what can be measured. What they do not measure, the agent does not care about. Next: agents that render and look at their own design, and architects rating designs blind.</p>
   <SlideNotes>At the Jour-Fixe this was a v1 observation: what no rule checks comes out thin. 741 runs later it holds. The checker measures what it measures. A pass can be architecturally thin (a flat field of hexagons) or physically odd (columns that do not reach the ground, because no rule asks them to). Only 5 % of runs close the building. Two arms tested whether agents look at their own design: untimed, 7 of 10 pass at 48 min and 191k tokens; render-allowed, 4 of 10, and the median run made zero renders. Agents do not look unless told. Render-check (render, look, fix) is built and runs next. This is the taste track: blind ratings by architects, judged in an arena.</SlideNotes>
 </Slide>
 
@@ -272,33 +274,6 @@ import evergreenPrize from "@/assets/content/teaching/phd-progress-2026-11/everg
 
 <Slide>
   <SectionCover n="04" title="Thesis Outline" rows={["reframe"]} />
-</Slide>
-
----
-text: |
-  ### The reframe · 4 November
-
-  ## The thesis is
-
-  # *LLMs for architectural design.*
-
-  Timber plates are the sandbox. The checker and the generator stay central, as tools the LLM uses.
-notes: "Agreed with the supervisors on 4 November. The chip-design analogy still carries it: a parametric discipline that became reliable by pairing a description language with verification. Chips and buildings differ in scale, purpose and material, but both must take a final physical shape. The SNF project stays: plates are the missing piece of the ecosystem, and the collaboration with IBK is unchanged."
----
-
-<Slide>
-  <div class="pp-head">
-    <h3>The axis of the thesis</h3>
-    <h2>Four places <em>knowledge can live</em></h2>
-  </div>
-  <div class="pp-places">
-    <div class="is-done"><em>measured</em><b>Context</b><p>rules, papers, skills: K0 to K3</p></div>
-    <div class="is-done"><em>measured</em><b>Loop</b><p>checker feedback, review teams: W0, W1</p></div>
-    <div><em>v3</em><b>Tools</b><p>the generator, an optimiser, the checker, called by the agent</p></div>
-    <div><em>2027</em><b>Weights</b><p>fine-tuning, RL against the checker, an office constitution</p></div>
-  </div>
-  <p class="pp-foot">Claim shape: knowledge placed in X beats Y on measures the checker never saw. Falsifier: training gives no gain over a frontier agent with the skills.</p>
-  <SlideNotes>A literature search found no paper comparing all four places head to head, in any domain. The measures must be ones the checker never saw: FE validated on Antonia's tests, blind architect ratings, held-out briefs. A gain on the checker's own score alone would be circular. The agentic strand carries the chapter alone if training fails: those findings are a complete result, not preliminary work. The first training experiment is a gate: an open-weight control row in the same harness, planned for January 2027.</SlideNotes>
 </Slide>
 
 <Slide>
@@ -314,12 +289,40 @@ notes: "Agreed with the supervisors on 4 November. The chip-design analogy still
         <tr><td>3</td><td><b>Plate strategies</b>The membrane to folded spectrum, and creasing as the control along it</td></tr>
         <tr><td>4</td><td><b>The generator</b>Producing plate layouts: planar hex panelisation, morphogenetic design</td></tr>
         <tr class="is-hot"><td>5</td><td><b>Admissibility</b>The core: cheap checks gating expensive ones, calibrated on tests, down to BTLx</td></tr>
-        <tr><td>6</td><td><b>The case study</b>The HIL roof, designed, checked and produced as BTLx</td></tr>
+        <tr class="is-hot"><td>6</td><td><b>The case study</b>The HIL roof, designed, checked and produced as BTLx</td></tr>
         <tr class="is-hot"><td>7</td><td><b>Agents</b>Skills, the benchmark, the brief generator, training against the checker</td></tr>
       </tbody>
     </table>
   </div>
   <SlideNotes>Fabrication is not a chapter of its own: it is one of admissibility's dimensions, and the case study closes the loop to BTLx. Acoustics also moved into admissibility. The admissible region (the set of designs every module accepts, which the architect navigates) is the main part of chapter 5, no longer the whole thesis. Each chapter has its own Zotero collection.</SlideNotes>
+</Slide>
+
+<Slide>
+  <div class="pp-head">
+    <h3>Chapter 1 · the claim · provisional</h3>
+    <h2>An LLM's designs can be trusted <em>inside a system built for it</em></h2>
+    <p class="pp-ask">An operational system for architectural design, not a harness bolted onto existing tools.</p>
+  </div>
+  <div class="pp-cards pp-cards-3">
+    <div><b>Skills</b><p>carry the knowledge: how a timber plate shell is designed, checked and built</p></div>
+    <div><b>Properties</b><p>state what a design must meet, independently of any one software</p></div>
+    <div><b>Checker and generator</b><p>the tools the LLM calls to propose designs and to show they are admissible</p></div>
+  </div>
+  <SlideNotes>Reframed on 4 November: the thesis is LLMs for architectural design, timber plates as the sandbox. The checker is no longer the core on its own but stays central as a tool. The admissible-region claim from v2 is not the thesis claim any more; it survives as the main part of the admissibility chapter. The parametric null (a parametric-only row, or a coding agent on documented COMPAS) is the comparison the benchmark has to include; Finding 3 is a first look at it.</SlideNotes>
+</Slide>
+
+<Slide>
+  <div class="pp-head">
+    <h3>The axis of the thesis · how the claim is tested</h3>
+    <h2>Four places <em>knowledge can live</em></h2>
+  </div>
+  <div class="pp-places">
+    <div class="is-done"><em>measured</em><b>Context</b><p>what the agent reads: the rules, papers, a skill (Findings 1 and 2)</p></div>
+    <div class="is-done"><em>measured</em><b>Loop</b><p>help while it works: the checker's feedback, a review team (Finding 4)</p></div>
+    <div><em>v3</em><b>Tools</b><p>programs the agent can call: the generator, an optimiser, the checker</p></div>
+    <div><em>2027</em><b>Weights</b><p>the model itself, trained against the checker</p></div>
+  </div>
+  <SlideNotes>A literature search found no paper comparing all four places head to head, in any domain. The measures must be ones the checker never saw: FE validated on Antonia's tests, blind architect ratings, held-out briefs. A gain on the checker's own score alone would be circular. The agentic strand carries the chapter alone if training fails: those findings are a complete result, not preliminary work. The first training experiment is a gate: an open-weight control row in the same harness, planned for January 2027.</SlideNotes>
 </Slide>
 
 {/* ───────────────────────────── In progress ───────────────────────────── */}
@@ -331,14 +334,12 @@ notes: "Agreed with the supervisors on 4 November. The chip-design analogy still
 <Slide>
   <div class="pp-head">
     <h3>A domain-specific language (DSL) for AEC · in progress</h3>
-    <h2>Not a new model, <em>not a new syntax</em></h2>
+    <h2>A plate, <em>declared with its rules</em></h2>
   </div>
-  <div class="pp-cards pp-cards-3">
-    <div><b>What it is</b><p>A small embedded-Python layer over COMPAS that declares a plate system's shared variables, couplings and rules. It compiles to a cheapest-first checker cascade and lowers to IFC, BTLx and IDS. The agent keeps writing COMPAS.</p></div>
-    <div><b>Four verdicts</b><p>Admissible · violated · <em>unchecked</em> · overridden. Outside a rule's validity, or with no checker: unchecked, never pass. The rule library is read-only, so the agent cannot weaken a rule to pass.</p></div>
-    <div><b>What is open</b><p>Rule checking with DSLs and joint-first timber languages exist. Declared couplings with provenance, and a measured DSL against library, MCP and rules-as-checks, do not.</p></div>
+  <div class="pp-cards pp-cards-code">
+    <div class="pp-bare"><pre class="pp-code pp-code-lg"><span class="tk-o">{"class"}</span>{" "}<span class="tk-f">{"Plate"}</span><span class="tk-d">{"("}</span><span class="tk-p">{"uf"}</span><span class="tk-d">{"."}</span><span class="tk-p">{"Component"}</span><span class="tk-d">{")"}</span><span class="tk-d">{":"}</span>{"\n    "}<span class="tk-c">{"\"\"\"A planar CLT plate of the shell.\"\"\""}</span>{"\n    "}<span class="tk-p">{"thickness"}</span>{" "}<span class="tk-o">{"="}</span>{" "}<span class="tk-p">{"uf"}</span><span class="tk-d">{"."}</span><span class="tk-f">{"Signal"}</span><span class="tk-d">{"("}</span><span class="tk-p">{"mm"}</span><span class="tk-d">{","}</span>{" "}<span class="tk-p">{"range"}</span><span class="tk-o">{"="}</span><span class="tk-d">{"("}</span><span class="tk-t">{"100"}</span><span class="tk-d">{","}</span>{" "}<span class="tk-t">{"200"}</span><span class="tk-d">{")"}</span><span class="tk-d">{")"}</span>{"\n    "}<span class="tk-p">{"size"}</span>{"      "}<span class="tk-o">{"="}</span>{" "}<span class="tk-p">{"uf"}</span><span class="tk-d">{"."}</span><span class="tk-f">{"Signal"}</span><span class="tk-d">{"("}</span><span class="tk-p">{"m"}</span><span class="tk-d">{","}</span>{" "}<span class="tk-p">{"max"}</span><span class="tk-o">{"="}</span><span class="tk-d">{"("}</span><span class="tk-t">{"3.0"}</span><span class="tk-d">{","}</span>{" "}<span class="tk-t">{"13.0"}</span><span class="tk-d">{")"}</span><span class="tk-d">{")"}</span>{"\n\n    "}<span class="tk-o">{"def"}</span>{" "}<span class="tk-f">{"elaborate"}</span><span class="tk-d">{"("}</span><span class="tk-p">{"self"}</span><span class="tk-d">{","}</span>{" "}<span class="tk-p">{"platform"}</span><span class="tk-d">{")"}</span><span class="tk-d">{":"}</span>{"\n        "}<span class="tk-p">{"m"}</span>{" "}<span class="tk-o">{"="}</span>{" "}<span class="tk-p">{"uf"}</span><span class="tk-d">{"."}</span><span class="tk-f">{"Module"}</span><span class="tk-d">{"("}</span><span class="tk-d">{")"}</span>{"\n        "}<span class="tk-p">{"m"}</span><span class="tk-d">{"."}</span><span class="tk-p">{"d"}</span><span class="tk-d">{"."}</span><span class="tk-p">{"geometry"}</span>{" "}<span class="tk-o">{"+"}</span><span class="tk-o">{"="}</span>{" "}<span class="tk-d">{"["}</span>{"\n            "}<span class="tk-f">{"planar"}</span><span class="tk-d">{"("}</span><span class="tk-p">{"self"}</span><span class="tk-d">{","}</span>{" "}<span class="tk-p">{"tol"}</span><span class="tk-o">{"="}</span><span class="tk-t">{"1"}</span>{" "}<span class="tk-o">{"*"}</span>{" "}<span class="tk-p">{"mm"}</span><span class="tk-d">{")"}</span><span class="tk-d">{","}</span>{"\n            "}<span class="tk-f">{"inside"}</span><span class="tk-d">{"("}</span><span class="tk-p">{"self"}</span><span class="tk-d">{","}</span>{" "}<span class="tk-p">{"platform"}</span><span class="tk-d">{"."}</span><span class="tk-p">{"envelope"}</span><span class="tk-d">{")"}</span><span class="tk-d">{","}</span>{"\n        "}<span class="tk-d">{"]"}</span>{"\n        "}<span class="tk-p">{"m"}</span><span class="tk-d">{"."}</span><span class="tk-p">{"d"}</span><span class="tk-d">{"."}</span><span class="tk-p">{"structural"}</span>{" "}<span class="tk-o">{"+"}</span><span class="tk-o">{"="}</span>{" "}<span class="tk-d">{"["}</span>{"\n            "}<span class="tk-f">{"joint_ok"}</span><span class="tk-d">{"("}</span><span class="tk-p">{"self"}</span><span class="tk-d">{"."}</span><span class="tk-p">{"joints"}</span><span class="tk-d">{")"}</span><span class="tk-d">{","}</span>{"  "}<span class="tk-c">{"# admissibility"}</span>{"\n        "}<span class="tk-d">{"]"}</span>{"\n        "}<span class="tk-p">{"m"}</span><span class="tk-d">{"."}</span><span class="tk-p">{"d"}</span><span class="tk-d">{"."}</span><span class="tk-p">{"fabrication"}</span>{" "}<span class="tk-o">{"+"}</span><span class="tk-o">{"="}</span>{" "}<span class="tk-d">{"["}</span>{"\n            "}<span class="tk-f">{"fits_machine"}</span><span class="tk-d">{"("}</span><span class="tk-p">{"self"}</span><span class="tk-d">{","}</span>{" "}<span class="tk-t">{"\"BTLx\""}</span><span class="tk-d">{")"}</span><span class="tk-d">{","}</span>{"\n        "}<span class="tk-d">{"]"}</span>{"\n        "}<span class="tk-o">{"return"}</span>{" "}<span class="tk-p">{"m"}</span></pre></div>
+    <div class="pp-bare pp-explain"><p><code>Plate</code>A building element, with its parameters and their allowed ranges.</p><p><code>elaborate</code>The rules it must meet, grouped by domain; each becomes a check, cheapest first.</p></div>
   </div>
-  <p class="pp-foot">First probe, days: write the benchmark rules, TS3 clauses and hex gates as rules. A low fraction kills the DSL as a contribution.</p>
   <SlideNotes>Seven research passes, checked against Zotero. The old urform-hdl prototype was dissected: keep the idioms, rewrite the code (it checks one pinned point, not a region; its Eurocode 5 encodings are dimensionally wrong; couplings are inexpressible). Prior art to cite includes KBimCode, VCCL, extended IDS, Joint Descriptive Modeling, and a BIM rule-checking paper that borrows the semiconductor analogy, but without coupling declaration: that half of the chip pitch is still open. Reading list of 12 papers is in Zotero. The research passes ran on 18 and 19 November; I am still going through them, so this slide is the current reading, not a conclusion.</SlideNotes>
 </Slide>
 
@@ -425,24 +426,6 @@ notes: "Agreed with the supervisors on 4 November. The chip-design analogy still
     </table>
   </div>
   <SlideNotes>No HS26 course: coursework moved after the colloquium, and the course choice will be redone for the LLM direction. The doctoral plan's submission week still needs confirming with the Study Secretariat. The HIL case study has no date: it needs an owner on the ETH side first.</SlideNotes>
-</Slide>
-
-<Slide>
-  <div class="pp-head">
-    <h3>For you</h3>
-    <h2>Four decisions <em>I need from this room</em></h2>
-  </div>
-  <div class="pp-table-wrap">
-    <table class="pp-table">
-      <tbody>
-        <tr><td>1</td><td><b>The benchmark as a deliverable?</b>A public release with a held-out split and the harness: a verifiable track scored by the checker, a taste track judged by architects</td></tr>
-        <tr><td>2</td><td><b>A taste pilot inside GKR?</b>Pairwise votes on benchmark designs, to test whether an office shares a taste: the first falsifier of the office-constitution route</td></tr>
-        <tr><td>3</td><td><b>Compute and a collaborator for training</b>Euler, CSCS or the next SDSC round; who does what</td></tr>
-        <tr><td>4</td><td><b>The HIL roof: who owns it?</b>The case study needs an owner and a date before it can be scored</td></tr>
-      </tbody>
-    </table>
-  </div>
-  <SlideNotes>Each of these changes what happens next. 1 decides whether the benchmark is a chapter's instrument or a contribution in its own right; no go-to AEC benchmark with geometry exists. 2 is cheap and can run on GKR members first, but it needs consent wording that states the training use. 3 decides whether the weights strand starts in 2027. 4 has waited since September.</SlideNotes>
 </Slide>
 
 {/* ───────────────────────────── Next ───────────────────────────── */}
@@ -607,6 +590,7 @@ notes: "Agreed with the supervisors on 4 November. The chip-design analogy still
     z-index: 10;
   }
   #deck .pp-head h3 { margin-bottom: 1rem; }
+  #deck .pp-head .pp-ask { margin: -1rem 0 0; font-family: "Poppins", sans-serif; font-weight: 300; font-style: italic; font-size: clamp(0.85rem, 1.2vw, 1.05rem); color: var(--pp-dim); max-width: 60em; }
 
   /* Cards */
   #deck .pp-cards {
@@ -919,8 +903,8 @@ notes: "Agreed with the supervisors on 4 November. The chip-design analogy still
   #deck .pln-items .is-hot { border-color: var(--pp-amber); background: rgba(224, 164, 88, 0.08); color: var(--pp-amber); }
   #deck .pp-foot {
     position: absolute;
-    left: clamp(3rem, 8vw, 9rem);
-    right: clamp(3rem, 8vw, 9rem);
+    left: clamp(4rem, 12vw, 14rem);
+    right: clamp(4rem, 12vw, 14rem);
     bottom: clamp(2rem, 6vh, 4rem);
     z-index: 10;
     margin: 0;
@@ -1217,6 +1201,19 @@ notes: "Agreed with the supervisors on 4 November. The chip-design analogy still
     white-space: pre;
     overflow-x: auto;
   }
+  #deck .pp-cards-1 { grid-template-columns: 1fr; }
+  #deck .pp-cards-code { grid-template-columns: 1.15fr 1fr; align-items: center; }
+  #deck .pp-explain { gap: 1.2rem; }
+  #deck .pp-explain code { display: block; margin-bottom: 0.3rem; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-weight: 600; font-size: clamp(0.9rem, 1.3vw, 1.2rem); color: var(--pp-amber); }
+  #deck .pp-cards .pp-explain-note { font-size: clamp(0.8rem, 1.1vw, 1rem); font-style: italic; }
+  #deck .pp-cards > div.pp-bare { border-top: 0; padding-top: 0; }
+  #deck .pp-code-lg { font-size: clamp(0.85rem, 1.35vw, 1.25rem); padding: 1.2rem 1.5rem; }
+  #deck .pp-code .tk-f { color: var(--pp-amber); font-weight: 600; }
+  #deck .pp-code .tk-p { color: var(--pp-ink); }
+  #deck .pp-code .tk-d { color: var(--pp-dim); }
+  #deck .pp-code .tk-o { color: #d98e73; }
+  #deck .pp-code .tk-t { color: #8fc1b5; }
+  #deck .pp-code .tk-c { color: #7d766b; font-style: italic; }
   #deck .pp-pair {
     position: absolute;
     inset: clamp(11rem, 27vh, 14.5rem) clamp(3rem, 8vw, 9rem) clamp(2.5rem, 7vh, 4.5rem);
@@ -1282,6 +1279,25 @@ notes: "Agreed with the supervisors on 4 November. The chip-design analogy still
   #deck .pp-places .is-done em { color: var(--pp-amber); }
   #deck .pp-places b { font-weight: 600; font-size: clamp(1.2rem, 2.1vw, 1.9rem); color: var(--pp-ink); }
   #deck .pp-places p { margin: 0; font-weight: 300; font-size: clamp(0.9rem, 1.3vw, 1.15rem); line-height: 1.45; color: var(--pp-dim); }
+  #deck .pp-docs { position: absolute; inset: clamp(10rem, 24vh, 13rem) clamp(4rem, 12vw, 14rem) clamp(3rem, 8vh, 5rem); z-index: 10; display: grid; grid-template-columns: 1.25fr 1fr; gap: clamp(1.5rem, 3vw, 3rem); align-content: center; font-family: "Poppins", sans-serif; }
+  #deck .pp-doc-h { display: block; margin-bottom: 0.8rem; padding-bottom: 0.6rem; border-bottom: 1px solid rgba(224, 164, 88, 0.45); font-family: "Montserrat", sans-serif; font-size: clamp(0.62rem, 0.85vw, 0.78rem); letter-spacing: 0.18em; text-transform: uppercase; color: var(--pp-ink); }
+  #deck .pp-doc-h i { font-style: normal; color: var(--pp-dim); letter-spacing: 0.1em; }
+  #deck .pp-doc { margin: 0; white-space: pre-wrap; font-weight: 300; font-size: clamp(0.68rem, 0.95vw, 0.88rem); line-height: 1.5; color: var(--pp-dim); }
+  #deck .pp-docs mark { background: rgba(224, 164, 88, 0.18); color: var(--pp-amber); padding: 0 0.15em; border-radius: 2px; }
+  #deck .pp-docs-1 { grid-template-columns: 1fr; }
+  #deck .pp-docs-3 { grid-template-columns: 1fr 1.15fr 1fr; align-content: start; }
+  #deck .pp-doc-cols { column-count: 2; column-gap: clamp(1.5rem, 3vw, 3rem); font-size: clamp(0.75rem, 1.05vw, 0.98rem); }
+  #deck .pp-k { margin-right: 0.3em; font-family: "Montserrat", sans-serif; font-size: 0.65em; font-weight: 600; letter-spacing: 0.08em; vertical-align: super; }
+  #deck .pp-papers { padding-left: 1.4em; white-space: normal; font-size: clamp(0.58rem, 0.78vw, 0.74rem); line-height: 1.4; }
+  #deck .pp-papers li { margin-bottom: 0.15rem; }
+  #deck .pp-doc-note { margin-top: 0.8rem; font-style: italic; }
+  #deck .pp-hl { color: var(--pp-amber); font-weight: 500; }
+  #deck .pp-v2 { position: absolute; inset: clamp(10rem, 25vh, 13.5rem) clamp(4rem, 12vw, 14rem) clamp(2.5rem, 7vh, 4.5rem); z-index: 10; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: clamp(1rem, 3vh, 2rem); font-family: "Poppins", sans-serif; }
+  #deck .pp-v2 img { width: 100%; height: 100%; min-height: 0; object-fit: cover; object-position: top; border-radius: 4px; }
+  #deck .pp-v2-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(1rem, 2.4vw, 2.2rem); }
+  #deck .pp-v2-stats div { border-top: 1px solid rgba(224, 164, 88, 0.45); padding-top: 0.8rem; }
+  #deck .pp-v2-stats b { display: block; font-weight: 200; font-size: clamp(1.6rem, 3vw, 2.8rem); line-height: 1; color: var(--pp-ink); }
+  #deck .pp-v2-stats p { margin: 0.4rem 0 0; font-weight: 300; font-size: clamp(0.85rem, 1.2vw, 1.05rem); color: var(--pp-dim); }
   #deck .pp-stats b { font-weight: 200; font-size: clamp(2rem, 4.2vw, 3.8rem); line-height: 1; }
   #deck .pp-outline td { padding-top: clamp(0.35rem, 1.2vh, 0.8rem); padding-bottom: clamp(0.35rem, 1.2vh, 0.8rem); }
   #deck .pp-outline td:first-child { font-size: clamp(1.2rem, 2vw, 1.8rem); }
