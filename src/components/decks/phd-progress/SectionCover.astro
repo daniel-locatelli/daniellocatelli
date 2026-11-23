@@ -1,0 +1,144 @@
+---
+// Section break for the November progress deck: a large number and title,
+// and the timeline as a single strip with only this section's bars lit, so
+// every break points back to the timeline slide.
+import { NOVEMBER_ROWS, NOVEMBER_MILESTONES, NOVEMBER_NOW, MONTHS, pct } from "./gantt-data";
+
+interface Props {
+  n: string;
+  title: string;
+  /** Timeline rows this section covers; none shows the bare strip. */
+  rows?: string[];
+  /** Line under the title; defaults to the rows' dates. */
+  sub?: string;
+}
+
+const { n, title, rows = [], sub } = Astro.props;
+const lit = NOVEMBER_ROWS.filter((r) => rows.includes(r.id));
+
+const monthStarts = ["2026-07-01", "2026-08-01", "2026-09-01", "2026-10-01", "2026-11-01", "2026-12-01"];
+const fmt = (d: string) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+const dates =
+  lit.length === 0
+    ? ""
+    : (() => {
+        const start = lit.map((r) => r.start).sort()[0];
+        const open = lit.some((r) => r.kind !== "done");
+        const end = lit.map((r) => r.end).sort().at(-1)!;
+        return open ? `Since ${fmt(start)} · ongoing` : `${fmt(start)} to ${fmt(end)}`;
+      })();
+---
+
+<div class="ps-cover">
+  <span class="ps-n">{n}</span>
+  <h2 class="ps-title">{title}</h2>
+  {(sub ?? dates) && <p class="ps-sub">{sub ?? dates}</p>}
+  <div class="ps-strip" aria-hidden="true">
+    <div class="ps-track">
+      {monthStarts.map((d) => <i class="ps-grid" style={`left:${pct(d)}%`} />)}
+      {NOVEMBER_ROWS.map((r) => (
+        <span
+          class:list={["ps-bar", { "is-lit": rows.includes(r.id) }]}
+          style={`left:${pct(r.start)}%;width:max(${pct(r.end) - pct(r.start)}%, 3px)`}
+        />
+      ))}
+      {NOVEMBER_MILESTONES.map((m) => <i class="ps-mile" style={`left:${pct(m.date)}%`} />)}
+      <i class="ps-now" style={`left:${pct(NOVEMBER_NOW)}%`} />
+    </div>
+    <div class="ps-months">
+      {MONTHS.map((m, i) => <span style={`left:${pct(monthStarts[i])}%`}>{m}</span>)}
+    </div>
+  </div>
+</div>
+
+<style is:global>
+  #deck .ps-cover {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0 clamp(2.5rem, 8vw, 9rem) 0 clamp(4rem, 12vw, 14rem);
+    background: radial-gradient(70% 90% at 80% 50%, rgba(224, 164, 88, 0.07) 0%, transparent 70%);
+  }
+  #deck .ps-n {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 200;
+    font-size: clamp(4rem, min(11vw, 18vh), 10rem);
+    line-height: 0.9;
+    color: var(--pp-amber);
+    text-shadow: 0 0 40px rgba(224, 164, 88, 0.45);
+  }
+  #deck .ps-title {
+    margin-top: clamp(1rem, 3vh, 2rem);
+    font-family: "Poppins", sans-serif;
+    font-weight: 700;
+    font-size: clamp(2rem, min(4.6vw, 7.5vh), 4.6rem);
+    line-height: 1.05;
+    letter-spacing: -0.015em;
+    color: var(--pp-ink);
+    max-width: 22ch;
+  }
+  #deck .ps-sub {
+    margin-top: 0.9rem;
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.24em;
+    font-size: clamp(0.7rem, 1vw, 0.9rem);
+    color: var(--pp-dim);
+  }
+  #deck .ps-strip {
+    margin-top: clamp(2.5rem, 8vh, 5rem);
+    width: min(100%, 60rem);
+  }
+  #deck .ps-track {
+    position: relative;
+    height: clamp(2.4rem, 6vh, 3.4rem);
+  }
+  #deck .ps-grid {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: rgba(242, 239, 233, 0.07);
+  }
+  #deck .ps-bar {
+    position: absolute;
+    top: 50%;
+    height: 4px;
+    margin-top: -2px;
+    border-radius: 999px;
+    background: rgba(242, 239, 233, 0.12);
+  }
+  #deck .ps-bar.is-lit {
+    height: 8px;
+    margin-top: -4px;
+    background: var(--pp-amber);
+    box-shadow: 0 0 18px rgba(224, 164, 88, 0.6);
+    z-index: 1;
+  }
+  #deck .ps-mile,
+  #deck .ps-now {
+    position: absolute;
+    top: -0.1rem;
+    bottom: -0.1rem;
+    width: 2px;
+  }
+  #deck .ps-mile { background: rgba(242, 239, 233, 0.22); }
+  #deck .ps-now { background: var(--pp-amber); }
+  #deck .ps-months {
+    position: relative;
+    height: 1.4rem;
+    margin-top: 0.5rem;
+  }
+  #deck .ps-months span {
+    position: absolute;
+    font-family: "Montserrat", sans-serif;
+    font-size: clamp(0.6rem, 0.85vw, 0.75rem);
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--pp-dim);
+  }
+</style>

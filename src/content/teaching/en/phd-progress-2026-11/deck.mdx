@@ -13,6 +13,7 @@ import SlideNotes from "@/components/slides/SlideNotes.astro";
 
 import PhdGantt from "@/components/decks/phd-progress/PhdGantt.astro";
 import PassBars from "@/components/decks/phd-progress/PassBars.astro";
+import SectionCover from "@/components/decks/phd-progress/SectionCover.astro";
 import { NOVEMBER_ROWS, NOVEMBER_MILESTONES, NOVEMBER_NOW } from "@/components/decks/phd-progress/gantt-data";
 
 import coverGlow from "@/assets/content/teaching/phd-progress-2026-11/cover-glow-run-3.jpg";
@@ -22,6 +23,7 @@ import compasK3Interior from "@/assets/content/teaching/phd-progress-2026-11/com
 import hexK1Pass from "@/assets/content/teaching/phd-progress-2026-11/hex-k1-pass-birdseye.jpg";
 import processLifecycle from "@/assets/content/teaching/phd-progress-2026-11/process-lifecycle.png";
 import processFirmChain from "@/assets/content/teaching/phd-progress-2026-11/process-firm-chain.png";
+import hexaplanSurfaces from "@/assets/content/teaching/phd-progress-2026-11/hexaplan-five-surfaces.png";
 import evergreenPrize from "@/assets/content/teaching/phd-progress-2026-11/evergreen-prize-header.png";
 
 {/* ───────────────────────────── Cover ───────────────────────────── */}
@@ -49,6 +51,23 @@ import evergreenPrize from "@/assets/content/teaching/phd-progress-2026-11/everg
 {/* ───────────────────────────── Planar meshing and admissibility ───────────────────────────── */}
 
 <Slide>
+  <SectionCover n="01" title="Planar meshing" rows={["plates"]} />
+</Slide>
+
+<Slide>
+  <div class="pp-head">
+    <h3>Hexaplan 0.11.0</h3>
+    <h2>Planar hexagonal meshing</h2>
+  </div>
+  <figure class="pp-diagram pp-hexaplan">
+    <Image src={hexaplanSurfaces} alt="Five planar hexagonal meshes produced by Hexaplan, drawn as amber lines: a sphere cap, a paraboloid, a hyperbolic paraboloid, a wavy freeform surface whose four corners sit at different heights, and a torus" widths={[1600, 3200]} sizes="84vw" />
+    <figcaption><span>Sphere cap</span><span>Paraboloid</span><span>Hypar</span><span>Freeform</span><span>Torus</span></figcaption>
+  </figure>
+  <p class="pp-foot pp-hexaplan-foot">Inspired by <a href="zotero://select/library/items/YXX2ULZY">PH-CPF</a> (Pluta et al., 2021) · built as a Grasshopper plugin, shipped on <a href="https://pypi.org/project/hexaplan/">PyPI</a></p>
+  <SlideNotes>Five surfaces from the command line: gen (or an OFF triangle mesh), then pipeline. All with a coarser element size than the default (eta 1.1 to 1.2 %), 100 to 140 panels per open surface and 234 on the torus. The hypar is z = 0.6 (x² - y²). The freeform is a wavy surface with its four corners at different heights, so it is not ruled; it mixes bowl and saddle regions, and the panels change from convex hexagons to brick and bow-tie hexagons across it. Every face is a hexagon and every face is planar after the final snap (max planarity error below 0.0001 %). The open surfaces are trimmed to a square, as the Edge Panels component does; a vertical cut keeps a planar panel planar. The sphere cap and the paraboloid come out fully convex; the hypar, the saddle parts of the freeform and the torus's inner ring need non-convex and bow-tie hexagons where the curvature is negative, as PH-CPF §5.3 predicts. PH-CPF: Pluta, Edelstein, Vaxman, Ben-Chen, ACM Transactions on Graphics 40(4), 2021, doi.org/10.1145/3450626.3459770. Hexaplan is an independent implementation, MIT licensed, version 0.11.0 on PyPI.</SlideNotes>
+</Slide>
+
+<Slide>
   <div class="pp-head">
     <h3>The generator</h3>
     <h2>Hexaplan ships; <em>growth is next</em></h2>
@@ -58,6 +77,10 @@ import evergreenPrize from "@/assets/content/teaching/phd-progress-2026-11/everg
     <div><b>Morphogenetic creased shell</b><ul><li>Every planar-plate method starts from a surface. Reverse it: grow from one hexagon to the boundary</li><li>Structural feedback decides where the mesh creases into ribs</li><li>Hexaplan becomes the projection step inside the loop</li><li>Smallest killing test: a square on four supports, against Hexaplan on a form-found surface</li></ul></div>
   </div>
   <SlideNotes>The generator's gap is control: many algorithms exist, but none gives reliable control of the panel-size distribution, and an LLM cannot yet go from intent to a working algorithm in the user's software. The LLM decides, an optimiser satisfies the continuous constraints. For the growth idea, Achim Menges' morphogenetic design is the reference; crease paths could follow the load path as cheapest paths on a stress-weighted graph, so a crease is always a chain of plate edges. Metrics against the baseline: deflection per kg, peak stress, planarity, plate count, unique plates.</SlideNotes>
+</Slide>
+
+<Slide>
+  <SectionCover n="02" title="Structural analysis · admissibility" rows={["structure"]} />
 </Slide>
 
 <Slide>
@@ -91,6 +114,10 @@ import evergreenPrize from "@/assets/content/teaching/phd-progress-2026-11/everg
 </Slide>
 
 {/* ───────────────────────────── The benchmark ───────────────────────────── */}
+
+<Slide>
+  <SectionCover n="03" title="Agentic Design Benchmark v1 & v2" rows={["bench-v1", "bench-v2"]} />
+</Slide>
 
 <Slide>
   <div class="pp-head">
@@ -241,6 +268,10 @@ import evergreenPrize from "@/assets/content/teaching/phd-progress-2026-11/everg
 
 {/* ───────────────────────────── The reframe ───────────────────────────── */}
 
+<Slide>
+  <SectionCover n="04" title="Thesis Outline" rows={["reframe"]} />
+</Slide>
+
 ---
 text: |
   ### The reframe · 4 November
@@ -292,6 +323,10 @@ notes: "Agreed with the supervisors on 4 November. The chip-design analogy still
 {/* ───────────────────────────── In progress ───────────────────────────── */}
 
 <Slide>
+  <SectionCover n="05" title="Domain-specific language (DSL) for AEC" rows={["dsl"]} />
+</Slide>
+
+<Slide>
   <div class="pp-head">
     <h3>A domain-specific language (DSL) for AEC · in progress</h3>
     <h2>Not a new model, <em>not a new syntax</em></h2>
@@ -303,6 +338,10 @@ notes: "Agreed with the supervisors on 4 November. The chip-design analogy still
   </div>
   <p class="pp-foot">First probe, days: write the benchmark rules, TS3 clauses and hex gates as rules. A low fraction kills the DSL as a contribution.</p>
   <SlideNotes>Seven research passes, checked against Zotero. The old urform-hdl prototype was dissected: keep the idioms, rewrite the code (it checks one pinned point, not a region; its Eurocode 5 encodings are dimensionally wrong; couplings are inexpressible). Prior art to cite includes KBimCode, VCCL, extended IDS, Joint Descriptive Modeling, and a BIM rule-checking paper that borrows the semiconductor analogy, but without coupling declaration: that half of the chip pitch is still open. Reading list of 12 papers is in Zotero. The research passes ran on 18 and 19 November; I am still going through them, so this slide is the current reading, not a conclusion.</SlideNotes>
+</Slide>
+
+<Slide>
+  <SectionCover n="06" title="Timber process mapping" rows={["process"]} />
 </Slide>
 
 <Slide>
@@ -329,6 +368,10 @@ notes: "Agreed with the supervisors on 4 November. The chip-design analogy still
 </Slide>
 
 {/* ───────────────────────────── Benchmark v3 ───────────────────────────── */}
+
+<Slide>
+  <SectionCover n="07" title="Agentic Design Benchmark v3" rows={["bench-v3"]} />
+</Slide>
 
 <Slide>
   <div class="pp-head">
@@ -358,6 +401,10 @@ notes: "Agreed with the supervisors on 4 November. The chip-design analogy still
 </Slide>
 
 {/* ───────────────────────────── Dates ───────────────────────────── */}
+
+<Slide>
+  <SectionCover n="08" title="What comes next" rows={[]} sub="Dates · decisions · a call" />
+</Slide>
 
 <Slide>
   <div class="pp-head">
@@ -1191,6 +1238,11 @@ notes: "Agreed with the supervisors on 4 November. The chip-design analogy still
     justify-content: center;
   }
   #deck .pp-prize { bottom: clamp(6rem, 16vh, 9rem); }
+  #deck .pp-hexaplan { flex-direction: column; bottom: clamp(6rem, 16vh, 9rem); }
+  #deck .pp-hexaplan img { border-radius: 0; width: 100%; max-height: none; }
+  #deck .pp-hexaplan figcaption { display: grid; grid-template-columns: repeat(5, 1fr); width: 100%; margin-top: 0.4rem; text-align: center; font-family: "Montserrat", sans-serif; font-size: clamp(0.65rem, 0.9vw, 0.8rem); letter-spacing: 0.22em; text-transform: uppercase; color: var(--pp-dim); }
+  #deck .pp-hexaplan-foot { text-align: center; left: 0; right: 0; }
+  #deck .pp-hexaplan-foot a { color: var(--pp-amber); }
   #deck .pp-prize-sub { margin-top: 0.6rem; font-family: "Poppins", sans-serif; font-weight: 300; font-size: clamp(1rem, 1.55vw, 1.35rem); color: var(--pp-dim); }
   #deck .pp-prize-foot { text-align: center; left: 0; right: 0; }
   #deck .pp-prize-foot a { color: var(--pp-amber); }
