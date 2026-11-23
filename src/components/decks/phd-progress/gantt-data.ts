@@ -131,3 +131,27 @@ export const BENCHMARK_ROWS: GanttRow[] = [
 ];
 
 export const BENCHMARK_MILESTONES = [{ date: "2026-10-14", label: "Technical meeting" }];
+
+/**
+ * The November progress deck (2026-11-23): what happened since the 09-28
+ * kickoff, one row per section of that talk. Dates from the thoughts store,
+ * the phd repo and the agent-design-benchmark history.
+ */
+export const NOVEMBER_NOW = "2026-11-23";
+export const NOVEMBER_ROWS: GanttRow[] = [
+  // The October deck's rows first (BENCHMARK_ROWS, same labels), brought up to date.
+  { id: "compas", label: "COMPAS study · PRs", start: "2026-07-09", end: "2026-09-07", kind: "done", acts: [] },
+  { id: "plates", label: "Planar meshing", start: "2026-08-12", end: "2026-12-31", kind: "ongoing", acts: [] },
+  { id: "acoustics", label: "Acoustics & Assembly", start: "2026-09-10", end: "2026-09-11", kind: "done", acts: [] },
+  { id: "structure", label: "Structural analysis · admissibility", start: "2026-09-10", end: "2026-11-09", kind: "ongoing", acts: [] },
+  { id: "bench-v1", label: "Agentic Design Benchmark v1", start: "2026-10-02", end: "2026-10-20", kind: "done", acts: [] },
+  // New since the Jour-Fixe.
+  { id: "bench-v2", label: "Agentic Design Benchmark v2", start: "2026-10-20", end: "2026-11-10", kind: "done", acts: [] },
+  { id: "reframe", label: "Thesis Outline", start: "2026-11-01", end: "2026-11-17", kind: "done", acts: [] },
+  { id: "dsl", label: "Domain-specific language (DSL) for AEC", start: "2026-11-18", end: "2026-12-31", kind: "ongoing", acts: [] },
+  { id: "process", label: "Timber process mapping", start: "2026-11-18", end: "2026-12-31", kind: "ongoing", acts: [] },
+  { id: "bench-v3", label: "Agentic Design Benchmark v3", start: "2026-11-19", end: "2026-12-31", kind: "now", acts: [] },
+];
+export const NOVEMBER_MILESTONES = [
+  { date: "2026-09-28", label: "Kickoff" },
+];

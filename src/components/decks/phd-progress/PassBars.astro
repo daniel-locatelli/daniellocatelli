@@ -1,0 +1,167 @@
+---
+// Pass-rate bars for the phd-progress decks: one horizontal bar per factor
+// level, its 95 % Wilson interval as a whisker, k/n and the rate as direct
+// labels. One series, so no legend; the slide title names the measure.
+interface Bar {
+  label: string;
+  /** Passing runs. */
+  k: number;
+  /** Runs. */
+  n: number;
+  /** 95 % interval, as fractions. */
+  ci: [number, number];
+  /** Short note under the label (e.g. the level's meaning). */
+  note?: string;
+  /** Draw the bar muted (a reference, not the focus). */
+  muted?: boolean;
+}
+
+interface Props {
+  bars: Bar[];
+  /** Axis caption under the chart. */
+  caption?: string;
+}
+
+const { bars, caption = "Runs passing all six checks · whisker: 95 % interval" } = Astro.props;
+const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
+---
+
+<div class="pb-chart" role="table" aria-label={caption}>
+  {
+    bars.map((b) => {
+      const rate = b.k / b.n;
+      return (
+        <div class={`pb-row${b.muted ? " is-muted" : ""}`} role="row" title={`${b.label}: ${b.k} of ${b.n} runs pass (${Math.round(rate * 100)} %), 95 % interval ${Math.round(b.ci[0] * 100)} to ${Math.round(b.ci[1] * 100)} %`}>
+          <span class="pb-label" role="rowheader">
+            <b>{b.label}</b>
+            {b.note && <i>{b.note}</i>}
+          </span>
+          <span class="pb-track" role="cell">
+            <span class="pb-bar" style={`width:${pct(rate)}`} />
+            <span class="pb-ci" style={`left:${pct(b.ci[0])};width:${pct(b.ci[1] - b.ci[0])}`} />
+          </span>
+          <span class="pb-value" role="cell">
+            <b>{Math.round(rate * 100)} %</b>
+            <i>
+              {b.k}/{b.n}
+            </i>
+          </span>
+        </div>
+      );
+    })
+  }
+  <div class="pb-axis" aria-hidden="true">
+    <span></span>
+    <span class="pb-ticks">
+      {[0, 25, 50, 75, 100].map((t) => <i style={`left:${t}%`}>{t}</i>)}
+    </span>
+    <span></span>
+  </div>
+  <p class="pb-caption">{caption}</p>
+</div>
+
+<style>
+  .pb-chart {
+    position: absolute;
+    inset: clamp(12rem, 30vh, 16rem) clamp(4rem, 12vw, 14rem) clamp(3rem, 9vh, 5.5rem);
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: clamp(0.6rem, 2vh, 1.4rem);
+    font-family: "Poppins", sans-serif;
+  }
+  .pb-row,
+  .pb-axis {
+    display: grid;
+    grid-template-columns: minmax(9rem, 22%) 1fr 7.5rem;
+    align-items: center;
+    gap: 1.5rem;
+  }
+  .pb-label {
+    display: flex;
+    flex-direction: column;
+  }
+  .pb-label b {
+    font-weight: 600;
+    font-size: clamp(1rem, 1.6vw, 1.45rem);
+    color: var(--pp-ink, #f2efe9);
+  }
+  .pb-label i,
+  .pb-value i {
+    font-style: normal;
+    font-weight: 300;
+    font-size: clamp(0.75rem, 1vw, 0.95rem);
+    color: var(--pp-dim, #a49e92);
+  }
+  .pb-track {
+    position: relative;
+    height: clamp(1.6rem, 4.4vh, 2.6rem);
+    border-left: 1px solid rgba(242, 239, 233, 0.35);
+    background: repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), rgba(242, 239, 233, 0.07) calc(25% - 1px) 25%);
+  }
+  .pb-bar {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    min-width: 3px;
+    background: var(--pp-amber, #e0a458);
+    border-radius: 0 4px 4px 0;
+  }
+  .is-muted .pb-bar {
+    background: rgba(224, 164, 88, 0.4);
+  }
+  .pb-ci {
+    position: absolute;
+    top: 50%;
+    height: 2px;
+    margin-top: -1px;
+    background: var(--pp-ink, #f2efe9);
+    opacity: 0.85;
+  }
+  .pb-ci::before,
+  .pb-ci::after {
+    content: "";
+    position: absolute;
+    top: -6px;
+    width: 2px;
+    height: 14px;
+    background: inherit;
+  }
+  .pb-ci::before {
+    left: 0;
+  }
+  .pb-ci::after {
+    right: 0;
+  }
+  .pb-value {
+    display: flex;
+    flex-direction: column;
+  }
+  .pb-value b {
+    font-weight: 600;
+    font-size: clamp(1.1rem, 1.8vw, 1.6rem);
+    color: var(--pp-ink, #f2efe9);
+  }
+  .pb-ticks {
+    position: relative;
+    height: 1.2rem;
+  }
+  .pb-ticks i {
+    position: absolute;
+    transform: translateX(-50%);
+    font-style: normal;
+    font-family: "Montserrat", sans-serif;
+    font-size: 0.75rem;
+    color: var(--pp-dim, #a49e92);
+  }
+  .pb-caption {
+    margin: 0;
+    font-family: "Montserrat", sans-serif;
+    font-size: clamp(0.7rem, 0.95vw, 0.85rem);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--pp-dim, #a49e92);
+  }
+</style>

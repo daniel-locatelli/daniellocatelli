@@ -1,0 +1,1230 @@
+---
+Name: "Where Should Design Knowledge Live? PhD Progress, Five Months In"
+Description: "Unlisted deck for the PhD progress meeting with the professors on 2026-11-23, following the 2026-10-12 Jour-Fixe: the Agentic Design Benchmark's 741 v2 runs and what they answer from the kickoff, the reframe to LLMs for architectural design, the thesis outline, the v3 pre-registration, the generator, admissibility, a DSL for AEC, the tandem with Antonia and the dates ahead."
+DateStart: "2026-11-23"
+Event: PhD progress meeting
+Language: English
+---
+
+import { Image } from "astro:assets";
+import Slide from "@/components/slides/Slide.astro";
+import SlideMarkdown from "@/components/slides/SlideMarkdown.astro";
+import SlideNotes from "@/components/slides/SlideNotes.astro";
+
+import PhdGantt from "@/components/decks/phd-progress/PhdGantt.astro";
+import PassBars from "@/components/decks/phd-progress/PassBars.astro";
+import { NOVEMBER_ROWS, NOVEMBER_MILESTONES, NOVEMBER_NOW } from "@/components/decks/phd-progress/gantt-data";
+
+import coverGlow from "@/assets/content/teaching/phd-progress-2026-11/cover-glow-run-3.jpg";
+import k0NearMiss from "@/assets/content/teaching/phd-progress-2026-11/k0-near-miss-birdseye.jpg";
+import compasK3Birdseye from "@/assets/content/teaching/phd-progress-2026-11/compas-k3-birdseye.jpg";
+import compasK3Interior from "@/assets/content/teaching/phd-progress-2026-11/compas-k3-interior.jpg";
+import hexK1Pass from "@/assets/content/teaching/phd-progress-2026-11/hex-k1-pass-birdseye.jpg";
+import processLifecycle from "@/assets/content/teaching/phd-progress-2026-11/process-lifecycle.png";
+import processFirmChain from "@/assets/content/teaching/phd-progress-2026-11/process-firm-chain.png";
+import evergreenPrize from "@/assets/content/teaching/phd-progress-2026-11/evergreen-prize-header.png";
+
+{/* ───────────────────────────── Cover ───────────────────────────── */}
+
+<Slide image={coverGlow} imageAlt="Line drawing of an agent's design, a wave-like hypar roof of timber plates over a glass facade in glowing amber edges, on top of the existing building drawn in faint grey lines" overlay="black/10">
+  <div class="pp-cover">
+    <h3>PhD progress · 23 November 2026</h3>
+    <h1>Where should design<br />knowledge live?</h1>
+    <h2>LLMs for architectural design · timber plates as the sandbox</h2>
+  </div>
+  <SlideNotes>The drawing is a real benchmark run: Claude Code in Blender, with the rules and the papers (cell F-blender-K2-W0-cc, repeat 5). It passed every check. The title is the question the thesis now asks, after the 4 November reframe: where an LLM system's design knowledge should be placed so that its designs can be trusted.</SlideNotes>
+</Slide>
+
+{/* ───────────────────────────── Since the kickoff ───────────────────────────── */}
+
+<Slide>
+  <div class="pp-head">
+    <h3>Five months in</h3>
+    <h2>What has been done</h2>
+  </div>
+  <PhdGantt rows={NOVEMBER_ROWS} milestones={NOVEMBER_MILESTONES} now={NOVEMBER_NOW} labelWidth="calc(21.5 * clamp(0.98rem, 1.44vw, 1.31rem))" />
+  <SlideNotes>At the Jour-Fixe on 12 October: the first 223 runs and four findings, and the plan to fix the benchmark before running more. Then v2 of the benchmark: a revised task on the real HIL building, 741 matrix runs between 20 October and 10 November. In parallel: the reframe and the thesis outline (1 to 17 November), Hexaplan 0.11.0, the reduced-model formula with Antonia, and a two-day research run on a DSL for AEC (18 and 19 November). The v3 pre-registration was frozen today.</SlideNotes>
+</Slide>
+
+{/* ───────────────────────────── Planar meshing and admissibility ───────────────────────────── */}
+
+<Slide>
+  <div class="pp-head">
+    <h3>The generator</h3>
+    <h2>Hexaplan ships; <em>growth is next</em></h2>
+  </div>
+  <div class="pp-cards pp-cards-2">
+    <div><b>Hexaplan 0.11.0</b><ul><li>PH-CPF as a Grasshopper plugin: dual, planariser, curvature regions, guiding field, CPF solve, hex mesh</li><li>PH Mesh runs the whole chain in one component</li><li>Known limit: the 1 % planarity bound holds on curvature-aligned meshes only</li><li>Enters v3 as a tools level</li></ul></div>
+    <div><b>Morphogenetic creased shell</b><ul><li>Every planar-plate method starts from a surface. Reverse it: grow from one hexagon to the boundary</li><li>Structural feedback decides where the mesh creases into ribs</li><li>Hexaplan becomes the projection step inside the loop</li><li>Smallest killing test: a square on four supports, against Hexaplan on a form-found surface</li></ul></div>
+  </div>
+  <SlideNotes>The generator's gap is control: many algorithms exist, but none gives reliable control of the panel-size distribution, and an LLM cannot yet go from intent to a working algorithm in the user's software. The LLM decides, an optimiser satisfies the continuous constraints. For the growth idea, Achim Menges' morphogenetic design is the reference; crease paths could follow the load path as cheapest paths on a stress-weighted graph, so a crease is always a chain of plate edges. Metrics against the baseline: deflection per kg, peak stress, planarity, plate count, unique plates.</SlideNotes>
+</Slide>
+
+<Slide>
+  <div class="pp-head">
+    <h3>Admissibility · with Antonia</h3>
+    <h2>A formula as a hypothesis, <em>built in now, swapped later</em></h2>
+  </div>
+  <div class="pp-cards pp-cards-2">
+    <div><b>The skeleton</b><pre class="pp-code">{`joint_ok(
+    force_angle,   # at the glue interface
+    force, bending,
+    angles_panel_1, angles_panel_2,
+    safety_margin,
+) -> bool`}</pre><p>A flat slab first, one thickness, and not the orthogonal standard. Output: the capacity of each gap.</p></div>
+    <div><b>Open with TS3</b><ul><li><b>k<sub>mod</sub> = 0.10</b> under permanent load gives about 18 to 45 kN/m on a 140 mm plate, inside the shell's 11 to 46 kN/m demand. This one number decides whether tier 1 binds</li><li><b>Bevelled edges</b> (3 to 14°) sit outside the German approval</li><li><b>Glue only:</b> under that approval the screws carry the in-plane shear</li></ul></div>
+  </div>
+  <SlideNotes>Agreed at the 28 October and 9 November meetings: write the reduced model as empty functions with a first hypothesis, so the whole tool exists end to end and the calibrated version replaces it later. Tier 2 stays CRA with tension-capable interfaces, screwed first. Antonia's ML surrogate of her test results is a planned fast tier, as a collaboration: her data and structural knowledge, Daniel's ML and tooling; FE stays the reference. The three TS3 questions were to go in writing through Antonia after both TS3 trainings were cancelled; they are still open. Source for the numbers: DIBt Z-9.1-917.</SlideNotes>
+</Slide>
+
+<Slide>
+  <div class="pp-head">
+    <h3>Tandem</h3>
+    <h2>Data from the specimens, <em>planned before testing</em></h2>
+  </div>
+  <div class="pp-cards pp-cards-3">
+    <div><b>Specimen record</b><ul><li>Bonding-face and fracture photos, fixed setup</li><li>Machining, casting, testing timestamps</li><li>Sampling rate fast enough for the brittle peak</li><li>Calibration, validation, hold-out groups fixed in advance</li></ul></div>
+    <div><b>Joint geometry</b><ul><li>Grain ending perpendicular at the glue line: a zig-zag interface</li><li>A wider variety of typologies, to see which angles matter</li><li>The plate interface: SAF for plates, or Tekton's model</li></ul></div>
+    <div><b>Where to publish</b><ul><li>IASS 2027: abstract 22 January, conference 5 July</li><li>ICBBM, bio-based materials</li><li>CompWood: too early</li></ul></div>
+  </div>
+  <SlideNotes>From the 9 October and 9 November meetings with Antonia, and the 14 October tandem meeting. Semiramis is the reference for how the plates were cut. The tandem meets three times a year with the professors; the next one is in December, with Wednesdays proposed and the professors invited as optional. Antonia's RQE is around December.</SlideNotes>
+</Slide>
+
+{/* ───────────────────────────── The benchmark ───────────────────────────── */}
+
+<Slide>
+  <div class="pp-head">
+    <h3>What the kickoff asked · 28 September</h3>
+    <h2>Three questions, <em>one measurement</em></h2>
+  </div>
+  <div class="pp-table-wrap">
+    <table class="pp-table">
+      <thead><tr><th></th><th>The ask</th><th>Answered by</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr class="is-hot"><td>0</td><td><b>What does "COMPAS AI" do that a coding agent on documented COMPAS cannot?</b>The unanswered challenge</td><td>Baseline matrix: the same task in Python, COMPAS, Blender</td><td>Baseline set: COMPAS as it is adds nothing</td></tr>
+        <tr><td>1</td><td><b>Integration</b>What structure- and fabrication-aware design has to integrate</td><td>The checker's rules, given to the agent or not</td><td>The largest effect measured</td></tr>
+        <tr><td>2</td><td><b>AI in the loop</b>Role, method and mode of interaction</td><td>One agent against a review team</td><td>No gain from the team yet</td></tr>
+        <tr><td>3</td><td><b>Infrastructure</b>What COMPAS must become for agents</td><td>Papers and skills on top of the rules; four comparisons next</td><td>No gain yet; v3 and a domain-specific language (DSL) arm</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <SlideNotes>From the kickoff transcript: formulate something COMPAS cannot do now, or is the argument only "quicker"? And: do small experiments, analyse what fails, don't build a castle. The three cornerstones (integration, AI in the loop, infrastructure) were turned into hypotheses that can break, all answered by one Agentic Design Benchmark. The hypothesis written on 2 October for the challenge: COMPAS runs score higher than Blender runs; it falls if Blender scores as well. It did fall, next slides.</SlideNotes>
+</Slide>
+
+{/* ───────────────────────────── Benchmark v2 ───────────────────────────── */}
+
+<Slide>
+  <div class="pp-head">
+    <h3>The measurement · Agentic Design Benchmark</h3>
+    <h2>One task, <em>one factor at a time</em></h2>
+  </div>
+  <div class="pp-cards pp-cards-4">
+    <div><b>1 · The task</b><p>A CLT plate roof with a glass facade on the HIL extension. Given: the existing building and the allowed envelope as IFC, and a written program.</p></div>
+    <div><b>2 · The agent</b><p>Claude Code or Codex in a fresh container: no access to my repos or notes. Model and tool versions logged.</p></div>
+    <div><b>3 · The output</b><p>One IFC 4.3 file. Whatever route the agent takes to get there is its own.</p></div>
+    <div><b>4 · The checker</b><p>Six checks, by geometry, never by the agent's labels. Same checker for every run: pass or fail.</p></div>
+  </div>
+  <p class="pp-foot">Each factor level changes one passage of the task text. A cell is one combination of levels, run 10 times.</p>
+  <SlideNotes>This is the measurement that answers the kickoff questions. Version 1 was shown at the Jour-Fixe with 223 runs; v2 fixed the task and the checker before running more. The factors are what the agent is told (knowledge), what it builds with (tools), whether it works alone or with reviewers (workflow), what is asked of the design, and which harness runs it. Because only one passage changes between levels, a difference in pass rate can be read as the effect of that passage.</SlideNotes>
+</Slide>
+
+<Slide>
+  <div class="pp-head">
+    <h3>Benchmark v2 · 20 October to 10 November</h3>
+    <h2>741 runs on <em>one real building</em></h2>
+  </div>
+  <div class="pp-cards pp-cards-4 pp-stats">
+    <div><b>741</b><p>scored runs. 72 Claude Code cells × 10 repeats, plus 21 exploratory Codex runs.</p></div>
+    <div><b>5</b><p>factors: design (B, F hypar, C hexagons) · tools (py, COMPAS, Blender) · knowledge (K0 to K3) · workflow (one agent, review team) · harness</p></div>
+    <div><b>48 %</b><p>pass all six checks: envelope, bearing, connectivity, planarity ≤ 1 mm, plate size, coverage ≥ 95 %.</p></div>
+    <div><b>5 %</b><p>close the building watertight (37 of 738). No check asked for it: v3 does.</p></div>
+  </div>
+  <SlideNotes>The task: a CLT plate roof with a glass curtain-wall facade on the HIL extension, delivered as IFC 4.3, from two IFC files (what exists, what is allowed) and a program Daniel wrote. Every run in a fresh Docker container, no access to the repos or notes, model and tool versions logged. One automated checker scores every run the same way, by geometry, never by the agent's labels. Each factor level changes exactly one passage of the task text. Pass rates below are over Claude Code runs (claude-opus-5-5); Codex (gpt-6-astra) is exploratory, most of its cells hold one run.</SlideNotes>
+</Slide>
+
+<Slide>
+  <div class="pp-head">
+    <h3>Finding 1 · knowledge</h3>
+    <h2>Without the rules, <em>almost nothing passes</em></h2>
+  </div>
+  <PassBars
+    bars={[
+      { label: "K0", note: "the bare task", k: 11, n: 180, ci: [0.03, 0.11] },
+      { label: "K1", note: "+ the rules file", k: 124, n: 180, ci: [0.62, 0.75] },
+      { label: "K2", note: "+ 19 papers", k: 119, n: 180, ci: [0.59, 0.73], muted: true },
+      { label: "K3", note: "+ one skill", k: 99, n: 180, ci: [0.48, 0.62], muted: true },
+    ]}
+  />
+  <SlideNotes>Pooled over 18 strata of the other factors, 180 runs per level. K1 adds one file, rules.md: every check the design is scored on, with its threshold. That moves the pass rate from 6 % to 69 %. In K0 the envelope fails in 137 of 193 runs; with the rules, in none. Knowing how you will be judged is worth more than anything else the agent was given.</SlideNotes>
+</Slide>
+
+<Slide>
+  <div class="pp-head">
+    <h3>Finding 1 · the near miss</h3>
+    <h2>Failed by <em>2.6 mm</em></h2>
+  </div>
+  <div class="pp-pair">
+    <figure><Image src={k0NearMiss} loading="eager" alt="Benchmark run F-compas-K0-W0-cc r01b: a wave-like hypar roof over the HIL extension; it failed only the envelope check, by 2.6 mm" widths={[800, 1200]} sizes="40vw" /><figcaption><b>K0 · fails</b><span>5 of 6 checks · envelope exceeded by 2.6 mm</span></figcaption></figure>
+    <figure><Image src={compasK3Birdseye} loading="eager" alt="Benchmark run F-compas-K3-W0-cc r06: a hypar timber plate roof over the HIL extension that passes every check" widths={[800, 1200]} sizes="40vw" /><figcaption><b>K3 · passes</b><span>6 of 6 checks · the hub cell of v3's comparisons</span></figcaption></figure>
+  </div>
+  <SlideNotes>The two are hard to tell apart by eye. 96 of the 141 envelope failures are within 5 mm. Without the threshold, the agent cannot know where the limit is; with it, it checks. This is why the checker, and the rules as something the agent can read, sit at the centre of the thesis.</SlideNotes>
+</Slide>
+
+<Slide>
+  <div class="pp-head">
+    <h3>Finding 2 · papers and skills</h3>
+    <h2>On top of the rules, <em>nothing measurable</em></h2>
+  </div>
+  <div class="pp-cards pp-cards-3">
+    <div><b>Papers</b><p>K2 adds 19 papers, unfiltered. 66 % against 69 %: inside the noise.</p></div>
+    <div><b>Skills</b><p>K3 mounts the agent-based modelling skill. 55 %: if anything lower, and the intervals barely separate.</p></div>
+    <div><b>Why it matters</b><p>"More context" is not the lever. Comparison 2 tests whether a skill changes what the agent <em>does</em>, against the same text as a plain file.</p></div>
+  </div>
+  <SlideNotes>The skill is about tessellation, and design F asks for hypars, not hexagons, so a skill that does not fit the task may cost attention. Not concluded: three arms in comparison 2 (no skill, the same content as a text file, installed skills for COMPAS, compas_timber, compas_ifc) keep "skill" from being confounded with "more text". The measure comes first: APIs imported, route taken, time to the first valid IFC.</SlideNotes>
+</Slide>
+
+<Slide>
+  <div class="pp-head">
+    <h3>Finding 3 · tools</h3>
+    <h2>COMPAS is <em>not the asset</em>, yet</h2>
+  </div>
+  <PassBars
+    bars={[
+      { label: "Python", note: "\"Use Python.\"", k: 121, n: 241, ci: [0.44, 0.56] },
+      { label: "COMPAS", note: "and its ecosystem", k: 113, n: 241, ci: [0.41, 0.53] },
+      { label: "Blender", note: "\"Use Blender.\"", k: 120, n: 241, ci: [0.44, 0.56] },
+    ]}
+  />
+  <SlideNotes>The kickoff hypothesis was: COMPAS runs score higher than Blender runs; it falls if Blender scores as well. It falls. The best single cell is Blender with papers (F-blender-K2-W0-cc, 10 of 10). At the Jour-Fixe the routes already showed why: every stack ends in the same numpy script; COMPAS is used as a vector library, Blender as a Python interpreter. So the answer to the challenge is not COMPAS as it is. It is what COMPAS could carry that the agent cannot write for itself: declared rules, a checker, fabrication output. That is RQ3, and it has to be earned in v3.</SlideNotes>
+</Slide>
+
+<Slide>
+  <div class="pp-head">
+    <h3>Finding 4 · workflow</h3>
+    <h2>A review team costs <em>3.8 × the tokens</em> for no gain</h2>
+  </div>
+  <div class="pp-cards pp-cards-3">
+    <div><b>47 % → 51 %</b><p>pass rate, one agent against an architect with three reviewers (compliance, structure, architecture). Inside the noise.</p></div>
+    <div><b>15 → 44 min</b><p>median wall time per run.</p></div>
+    <div><b>51k → 192k</b><p>median output tokens per run.</p></div>
+  </div>
+  <p class="pp-foot">In the full-scope side run, the lead agent ignored the architects' adversarial review several times.</p>
+  <SlideNotes>360 runs each, 36 strata. In W1 the designer's first draft is also scored, so the review effect shows within a run. The reviewers find problems, but the designer does not reliably act on them. Real practice is phased (feasibility, concept rounds, engineering coordination), not one session with everyone in the room: the next workflow level should follow a real process, like the one we saw at Schärholzbau.</SlideNotes>
+</Slide>
+
+<Slide>
+  <div class="pp-head">
+    <h3>Finding 5 · design</h3>
+    <h2>Hexagons cost a <em>quarter of the passes</em></h2>
+  </div>
+  <PassBars
+    bars={[
+      { label: "B", note: "a CLT plate roof", k: 129, n: 240, ci: [0.47, 0.6] },
+      { label: "F", note: "+ hypars", k: 126, n: 240, ci: [0.46, 0.59] },
+      { label: "C", note: "+ hexagonal plates", k: 98, n: 240, ci: [0.35, 0.47] },
+    ]}
+  />
+  <SlideNotes>Design levels are cumulative. The hypar requirement costs nothing on the six checks (hypar criteria are scored separately: 56 % hypar success over the F and C runs). Hexagonal plates cost about a quarter of the passes. That is where the generator (Hexaplan) enters v3 as a tools level: does giving the agent a planar-hex tool close the gap?</SlideNotes>
+</Slide>
+
+<Slide>
+  <div class="pp-head">
+    <h3>Finding 6 · what no rule checks</h3>
+    <h2>Passing is <em>not designing</em></h2>
+  </div>
+  <div class="pp-pair">
+    <figure><Image src={hexK1Pass} loading="eager" alt="Benchmark run C-blender-K1-W0-cc r02: a nearly flat roof of small hexagonal plates over the HIL extension; it passes every check" widths={[800, 1200]} sizes="40vw" /><figcaption><b>Hexagons · passes</b><span>every check, and a nearly flat roof</span></figcaption></figure>
+    <figure><Image src={compasK3Interior} loading="eager" alt="Interior of benchmark run F-compas-K3-W0-cc r06: a hypar timber ceiling over a glass facade, with timber columns ending in points above the floor" widths={[800, 1200]} sizes="40vw" /><figcaption><b>Inside a pass</b><span>columns ending in points, short of the floor</span></figcaption></figure>
+  </div>
+  <SlideNotes>At the Jour-Fixe this was a v1 observation: what no rule checks comes out thin. 741 runs later it holds. The checker measures what it measures. A pass can be architecturally thin (a flat field of hexagons) or physically odd (columns that do not reach the ground, because no rule asks them to). Only 5 % of runs close the building. Two arms tested whether agents look at their own design: untimed, 7 of 10 pass at 48 min and 191k tokens; render-allowed, 4 of 10, and the median run made zero renders. Agents do not look unless told. Render-check (render, look, fix) is built and runs next. This is the taste track: blind ratings by architects, judged in an arena.</SlideNotes>
+</Slide>
+
+{/* ───────────────────────────── The reframe ───────────────────────────── */}
+
+---
+text: |
+  ### The reframe · 4 November
+
+  ## The thesis is
+
+  # *LLMs for architectural design.*
+
+  Timber plates are the sandbox. The checker and the generator stay central, as tools the LLM uses.
+notes: "Agreed with the supervisors on 4 November. The chip-design analogy still carries it: a parametric discipline that became reliable by pairing a description language with verification. Chips and buildings differ in scale, purpose and material, but both must take a final physical shape. The SNF project stays: plates are the missing piece of the ecosystem, and the collaboration with IBK is unchanged."
+---
+
+<Slide>
+  <div class="pp-head">
+    <h3>The axis of the thesis</h3>
+    <h2>Four places <em>knowledge can live</em></h2>
+  </div>
+  <div class="pp-places">
+    <div class="is-done"><em>measured</em><b>Context</b><p>rules, papers, skills: K0 to K3</p></div>
+    <div class="is-done"><em>measured</em><b>Loop</b><p>checker feedback, review teams: W0, W1</p></div>
+    <div><em>v3</em><b>Tools</b><p>the generator, an optimiser, the checker, called by the agent</p></div>
+    <div><em>2027</em><b>Weights</b><p>fine-tuning, RL against the checker, an office constitution</p></div>
+  </div>
+  <p class="pp-foot">Claim shape: knowledge placed in X beats Y on measures the checker never saw. Falsifier: training gives no gain over a frontier agent with the skills.</p>
+  <SlideNotes>A literature search found no paper comparing all four places head to head, in any domain. The measures must be ones the checker never saw: FE validated on Antonia's tests, blind architect ratings, held-out briefs. A gain on the checker's own score alone would be circular. The agentic strand carries the chapter alone if training fails: those findings are a complete result, not preliminary work. The first training experiment is a gate: an open-weight control row in the same harness, planned for January 2027.</SlideNotes>
+</Slide>
+
+<Slide>
+  <div class="pp-head">
+    <h3>Thesis outline · provisional</h3>
+    <h2>Seven chapters</h2>
+  </div>
+  <div class="pp-table-wrap">
+    <table class="pp-table pp-outline">
+      <tbody>
+        <tr><td>1</td><td><b>The claim</b>What the thesis argues, and the objections it has to survive</td></tr>
+        <tr><td>2</td><td><b>Representation</b>What an LLM needs to act on a building: definitions, not a shared model</td></tr>
+        <tr><td>3</td><td><b>Plate strategies</b>The membrane to folded spectrum, and creasing as the control along it</td></tr>
+        <tr><td>4</td><td><b>The generator</b>Producing plate layouts: planar hex panelisation, morphogenetic design</td></tr>
+        <tr class="is-hot"><td>5</td><td><b>Admissibility</b>The core: cheap checks gating expensive ones, calibrated on tests, down to BTLx</td></tr>
+        <tr><td>6</td><td><b>The case study</b>The HIL roof, designed, checked and produced as BTLx</td></tr>
+        <tr class="is-hot"><td>7</td><td><b>Agents</b>Skills, the benchmark, the brief generator, training against the checker</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <SlideNotes>Fabrication is not a chapter of its own: it is one of admissibility's dimensions, and the case study closes the loop to BTLx. Acoustics also moved into admissibility. The admissible region (the set of designs every module accepts, which the architect navigates) is the main part of chapter 5, no longer the whole thesis. Each chapter has its own Zotero collection.</SlideNotes>
+</Slide>
+
+{/* ───────────────────────────── In progress ───────────────────────────── */}
+
+<Slide>
+  <div class="pp-head">
+    <h3>A domain-specific language (DSL) for AEC · in progress</h3>
+    <h2>Not a new model, <em>not a new syntax</em></h2>
+  </div>
+  <div class="pp-cards pp-cards-3">
+    <div><b>What it is</b><p>A small embedded-Python layer over COMPAS that declares a plate system's shared variables, couplings and rules. It compiles to a cheapest-first checker cascade and lowers to IFC, BTLx and IDS. The agent keeps writing COMPAS.</p></div>
+    <div><b>Four verdicts</b><p>Admissible · violated · <em>unchecked</em> · overridden. Outside a rule's validity, or with no checker: unchecked, never pass. The rule library is read-only, so the agent cannot weaken a rule to pass.</p></div>
+    <div><b>What is open</b><p>Rule checking with DSLs and joint-first timber languages exist. Declared couplings with provenance, and a measured DSL against library, MCP and rules-as-checks, do not.</p></div>
+  </div>
+  <p class="pp-foot">First probe, days: write the benchmark rules, TS3 clauses and hex gates as rules. A low fraction kills the DSL as a contribution.</p>
+  <SlideNotes>Seven research passes, checked against Zotero. The old urform-hdl prototype was dissected: keep the idioms, rewrite the code (it checks one pinned point, not a region; its Eurocode 5 encodings are dimensionally wrong; couplings are inexpressible). Prior art to cite includes KBimCode, VCCL, extended IDS, Joint Descriptive Modeling, and a BIM rule-checking paper that borrows the semiconductor analogy, but without coupling declaration: that half of the chip pitch is still open. Reading list of 12 papers is in Zotero. The research passes ran on 18 and 19 November; I am still going through them, so this slide is the current reading, not a conclusion.</SlideNotes>
+</Slide>
+
+<Slide>
+  <div class="pp-head">
+    <h3>Timber process mapping · in progress</h3>
+    <h2>Who decides, <em>phase by phase</em></h2>
+  </div>
+  <figure class="pp-diagram">
+    <Image src={processLifecycle} loading="eager" alt="Swimlane of a Swiss and German timber building project: client, architect, engineer, timber firm and authority lanes across six phase groups, with nine decision gates from go/no-go to Abnahme. The architect's internal critique is where the benchmark sits; a costly late-redesign loop runs from the timber firm's production release back to the architect." widths={[1600, 2480]} sizes="84vw" />
+  </figure>
+  <SlideNotes>The benchmark asks for a full design in one run. A real project moves through gates, each owned by someone, and the design evolves gradually. The benchmark sits at one gate: the architect's internal critique. The orange loop is the expensive one: the timber firm finds at production release what the architect could not see at concept. Sources are SIA 102/112, HOAI and RIBA, crosswalked in the study's README.</SlideNotes>
+</Slide>
+
+<Slide>
+  <div class="pp-head">
+    <h3>Inside a timber firm · Schärholzbau</h3>
+    <h2>Every handoff <em>passes four eyes</em></h2>
+  </div>
+  <figure class="pp-diagram">
+    <Image src={processFirmChain} loading="eager" alt="Swimlane of a Swiss timber firm's internal planning chain across three coordination levels (Prozesskoordination, Gesamtkoordination, Arbeitskoordination): component catalogue, detail catalogue and workshop drawings each pass a four-eyes review before a release; a rejection loops back to information gathering." widths={[1600, 2480]} sizes="84vw" />
+  </figure>
+  <p class="pp-foot">Level 2 has no norm, no fee basis and no tool. That is where an agent could sit.</p>
+  <SlideNotes>Simplified from the Schärholzbau process board. The three levels come from the Swiss BIMwood project (HSLU, Innosuisse 42874.1-IP). Two findings from the board: at Schärholzbau one person may hold levels 1 and 2, and the production release and quality management sit on level 2. Mapping: the human gate on level 1, a reviewer agent on level 2, worker agents on level 3. 4AP read here as Vier-Augen-Prinzip; Vier-Achs-Planung is the other reading, neither sourced yet.</SlideNotes>
+</Slide>
+
+{/* ───────────────────────────── Benchmark v3 ───────────────────────────── */}
+
+<Slide>
+  <div class="pp-head">
+    <h3>Benchmark v3 · frozen today</h3>
+    <h2>Pre-registered, <em>before the first run</em></h2>
+  </div>
+  <div class="pp-cards pp-cards-3">
+    <div><b>The task</b><ul><li>The plates are the structure, glued edge to edge</li><li>Each plate an IfcPlate with 140 mm CLT layers</li><li>A watertight envelope, a wall zone</li><li>No time limit stated</li></ul></div>
+    <div><b>The grid</b><ul><li>60 cells: design × tools × K0 to K2 × workflow</li><li>+ Hexaplan as a tool for the hexagon task</li><li>Pilot: 3 runs per cell (180)</li><li>Then 10 per cell (600)</li></ul></div>
+    <div><b>The rules</b><ul><li>Four questions, all two-sided</li><li>No direction predicted</li><li>Any change after the tag is a dated deviation</li></ul></div>
+  </div>
+  <SlideNotes>v2 is near its ceiling on the six checks, so v3 makes the task harder where v2 was too easy (watertightness, plates as the structure) and pre-registers everything: questions, cells, run counts, the checker version and hash, the image, the package hashes. Tag v3-prereg. Paraphrases of each level passage are drawn per run, so no result hangs on one wording.</SlideNotes>
+</Slide>
+
+<Slide>
+  <div class="pp-head">
+    <h3>After v3</h3>
+    <h2>Four comparisons, <em>one hub cell</em></h2>
+  </div>
+  <div class="pp-cards pp-cards-4">
+    <div><b>1 · IFCX</b><p>IFC 5 instead of IFC 4.3: little training data, few libraries. Does the agent find its own route?</p></div>
+    <div><b>2 · Skills</b><p>None, plain text, installed skills: does a skill change what the agent does?</p></div>
+    <div><b>3 · DSL</b><p>A construction DSL as a tools level, against writing the model directly. Closest to the claim.</p></div>
+    <div><b>4 · BTLx</b><p>Can the agent turn its finished design into data a timber CNC accepts?</p></div>
+  </div>
+  <SlideNotes>All four hang off F-compas-K3-W0-cc (confirmed 18 November), so they are comparable with each other. The DSL comparison runs after IFCX, since the DSL lowers to IFCX. A side run with the richest context and no limits on tools, time or subagents (lead architect and engineer of a construction company) is finished and waits to be scored: an upper reference for the matrix, one run, so a mark, not a rate.</SlideNotes>
+</Slide>
+
+{/* ───────────────────────────── Dates ───────────────────────────── */}
+
+<Slide>
+  <div class="pp-head">
+    <h3>Dates</h3>
+    <h2>The colloquium is <em>8 June 2027</em></h2>
+  </div>
+  <div class="pp-table-wrap">
+    <table class="pp-table pp-dates">
+      <tbody>
+        <tr><td>Dec</td><td><b>v3 pilot · Antonia's RQE</b>180 pilot runs; render-check beside fresh baseline runs</td></tr>
+        <tr><td>Jan</td><td><b>IASS abstract · the training gate</b>Abstract due 22 January; the open-weight control row</td></tr>
+        <tr><td>Feb</td><td><b>First publication</b>The six-month wait asked for in August ends</td></tr>
+        <tr><td>May</td><td><b>Doctoral plan to D-ARCH</b>By the Friday of calendar week 20</td></tr>
+        <tr class="is-hot"><td>Jun</td><td><b>Aptitude colloquium · 8 June</b>The early attempt is dropped; coursework restarts after it</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <SlideNotes>No HS26 course: coursework moved after the colloquium, and the course choice will be redone for the LLM direction. The doctoral plan's submission week still needs confirming with the Study Secretariat. The HIL case study has no date: it needs an owner on the ETH side first.</SlideNotes>
+</Slide>
+
+<Slide>
+  <div class="pp-head">
+    <h3>For you</h3>
+    <h2>Four decisions <em>I need from this room</em></h2>
+  </div>
+  <div class="pp-table-wrap">
+    <table class="pp-table">
+      <tbody>
+        <tr><td>1</td><td><b>The benchmark as a deliverable?</b>A public release with a held-out split and the harness: a verifiable track scored by the checker, a taste track judged by architects</td></tr>
+        <tr><td>2</td><td><b>A taste pilot inside GKR?</b>Pairwise votes on benchmark designs, to test whether an office shares a taste: the first falsifier of the office-constitution route</td></tr>
+        <tr><td>3</td><td><b>Compute and a collaborator for training</b>Euler, CSCS or the next SDSC round; who does what</td></tr>
+        <tr><td>4</td><td><b>The HIL roof: who owns it?</b>The case study needs an owner and a date before it can be scored</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <SlideNotes>Each of these changes what happens next. 1 decides whether the benchmark is a chapter's instrument or a contribution in its own right; no go-to AEC benchmark with geometry exists. 2 is cheap and can run on GKR members first, but it needs consent wording that states the training use. 3 decides whether the weights strand starts in 2027. 4 has waited since September.</SlideNotes>
+</Slide>
+
+{/* ───────────────────────────── Next ───────────────────────────── */}
+
+<Slide copyright={{ name: "Evergreen Prize", href: "https://evergreen-prize.com/" }}>
+  <div class="pp-head">
+    <h2>Evergreen Prize for Innovation 2027</h2>
+    <p class="pp-prize-sub">Deadline: 7 February 2027, 23:59 CET</p>
+  </div>
+  <figure class="pp-diagram pp-prize">
+    <Image src={evergreenPrize} alt="Evergreen Prize for Innovation logo, a rainbow arc over the words ever green, with the gala date 14/06/2027" widths={[1000]} sizes="60vw" />
+  </figure>
+  <p class="pp-foot pp-prize-foot"><a href="https://evergreen-prize.com/">evergreen-prize.com</a></p>
+</Slide>
+
+{/*
+  Deck-local theme: warm near-black
+  canvas, timber amber accent, silicon blue for Antonia's line. Scoped to
+  #deck, and this <style> only exists on this deck's page.
+
+  Markdown mapping: h3 = kicker (the act), h2 = the slide's statement,
+  h1 = hero line, *em* = amber accent, **strong** = ink white.
+  JSX slides use .pp-head for the same kicker + statement pair.
+*/}
+
+<style>{`
+  #deck {
+    --pp-bg: #0e0c09;
+    --pp-ink: #f2efe9;
+    --pp-dim: #a49e92;
+    --pp-amber: #e0a458;
+    --pp-silicon: #85b7cb;
+  }
+
+  #deck section.slide {
+    background: radial-gradient(120% 130% at 18% 22%, #171310 0%, var(--pp-bg) 58%);
+  }
+
+  #deck section.slide:not(:has(> img)) .slide-md {
+    align-items: flex-start;
+    text-align: left;
+    padding-left: clamp(4rem, 12vw, 14rem);
+    padding-right: clamp(2.5rem, 8vw, 9rem);
+  }
+  #deck section.slide:not(:has(> img)) .slide-md > div {
+    max-width: 70rem;
+  }
+
+  #deck .slide-md h3,
+  #deck .pp-head h3 {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.28em;
+    font-size: clamp(0.7rem, 1vw, 0.85rem);
+    color: var(--pp-amber);
+    margin: 0 0 2rem 0;
+  }
+
+  #deck .slide-md h2,
+  #deck .pp-head h2 {
+    font-family: "Poppins", sans-serif;
+    font-weight: 700;
+    /* Tracks the shorter side too, so titles shrink on small or wide-but-short screens */
+    font-size: clamp(1.3rem, min(2.6vw, 4.4vh), 2.8rem);
+    line-height: 1.14;
+    letter-spacing: -0.01em;
+    color: var(--pp-ink);
+    margin: 0 0 1.8rem 0;
+    text-wrap: balance;
+  }
+
+  #deck .slide-md h1 {
+    font-family: "Poppins", sans-serif;
+    font-weight: 200;
+    text-transform: none;
+    font-size: clamp(2.2rem, 4.8vw, 4.4rem);
+    line-height: 1.18;
+    color: var(--pp-ink);
+    margin: 0.6rem 0 1.5rem 0;
+    text-wrap: balance;
+  }
+
+  #deck .slide-md p {
+    font-family: "Poppins", sans-serif;
+    font-weight: 300;
+    font-size: clamp(1rem, 1.55vw, 1.35rem);
+    line-height: 1.55;
+    color: var(--pp-dim);
+    margin: 0 0 1.1rem 0;
+    max-width: 50em;
+  }
+  #deck section.slide:has(> img) .slide-md p {
+    color: var(--pp-ink);
+  }
+
+  #deck .slide-md strong { font-weight: 400; color: var(--pp-ink); }
+  #deck .slide-md em,
+  #deck .pp-head em { font-style: normal; color: var(--pp-amber); }
+
+  #deck .slide-md ul {
+    font-family: "Poppins", sans-serif;
+    font-weight: 300;
+    font-size: clamp(1rem, 1.55vw, 1.35rem);
+    line-height: 1.5;
+    color: var(--pp-dim);
+    text-align: left;
+    list-style: disc;
+    margin: 0.4rem 0 1.4rem 0;
+    max-width: 50em;
+    padding-left: 1.4em;
+  }
+  #deck .slide-md li { margin-bottom: 0.6rem; }
+  #deck .slide-md li::marker { color: var(--pp-amber); }
+
+  /* Cover slide */
+  #deck .pp-cover {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    padding: clamp(4rem, 13vh, 8rem) clamp(2.5rem, 8vw, 9rem) 0 clamp(4rem, 12vw, 14rem);
+    /* A hard 1px shadow keeps the text from merging into the image */
+    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.9);
+  }
+  #deck .pp-cover h3 {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.28em;
+    font-size: clamp(0.7rem, 1vw, 0.85rem);
+    color: var(--pp-amber);
+    margin: 0 0 2rem 0;
+  }
+  #deck .pp-cover h1 {
+    font-family: "Poppins", sans-serif;
+    font-weight: 200;
+    font-size: clamp(2.6rem, 5.6vw, 5rem);
+    line-height: 1.18;
+    color: var(--pp-ink);
+    margin: 0 0 1.5rem 0;
+    text-wrap: balance;
+  }
+  #deck .pp-cover h2 {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.22em;
+    font-size: clamp(0.8rem, 1.3vw, 1.05rem);
+    color: var(--pp-ink);
+    margin: 0;
+  }
+
+  /* JSX slides: header block at the top-left */
+  #deck .pp-head {
+    position: absolute;
+    top: clamp(4.5rem, 11vh, 6.5rem);
+    left: clamp(4rem, 12vw, 14rem);
+    right: clamp(2.5rem, 8vw, 9rem);
+    z-index: 10;
+  }
+  #deck .pp-head h3 { margin-bottom: 1rem; }
+
+  /* Cards */
+  #deck .pp-cards {
+    position: absolute;
+    inset: clamp(11rem, 28vh, 15rem) clamp(4rem, 12vw, 14rem) clamp(3rem, 10vh, 6rem);
+    z-index: 10;
+    display: grid;
+    gap: clamp(1rem, 2.4vw, 2.2rem);
+    align-content: center;
+    font-family: "Poppins", sans-serif;
+  }
+  #deck .pp-cards-2 { grid-template-columns: repeat(2, 1fr); }
+  #deck .pp-cards-4 { grid-template-columns: repeat(4, 1fr); }
+  #deck .pp-cards-5 { grid-template-columns: repeat(5, 1fr); left: clamp(3rem, 8vw, 9rem); right: clamp(3rem, 8vw, 9rem); }
+  #deck .pp-cards > div {
+    border-top: 1px solid rgba(224, 164, 88, 0.55);
+    padding-top: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  #deck .pp-cards b {
+    font-weight: 600;
+    font-size: clamp(1.15rem, 2vw, 1.8rem);
+    color: var(--pp-ink);
+  }
+  #deck .pp-cards p,
+  #deck .pp-cards li {
+    margin: 0;
+    font-weight: 300;
+    font-size: clamp(0.95rem, 1.45vw, 1.3rem);
+    line-height: 1.5;
+    color: var(--pp-dim);
+  }
+  #deck .pp-cards-5 p { font-size: clamp(0.85rem, 1.2vw, 1.08rem); }
+  #deck .pp-cards ul { margin: 0.4rem 0 0 0; padding-left: 1.1em; list-style: disc; }
+  #deck .pp-cards li { margin-bottom: 0.45rem; }
+  #deck .pp-cards li::marker { color: var(--pp-amber); }
+  #deck .pp-pill {
+    align-self: flex-start;
+    margin-top: 0.4rem;
+    padding: 0.2rem 0.6rem;
+    border: 1px solid rgba(242, 239, 233, 0.25);
+    border-radius: 999px;
+    font-family: "Montserrat", sans-serif;
+    font-size: 0.62rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--pp-dim);
+  }
+  #deck .pp-pill.is-on { border-color: var(--pp-amber); color: var(--pp-amber); }
+
+  /* Tiers table */
+  #deck .pp-table-wrap {
+    position: absolute;
+    inset: clamp(11rem, 28vh, 15rem) clamp(4rem, 12vw, 14rem) clamp(3rem, 8vh, 5rem);
+    z-index: 10;
+    display: flex;
+    align-items: center;
+  }
+  #deck .pp-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: "Poppins", sans-serif;
+    font-weight: 300;
+    font-size: clamp(0.9rem, 1.35vw, 1.2rem);
+    color: var(--pp-dim);
+    text-align: left;
+  }
+  #deck .pp-table th {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    font-size: 0.68rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--pp-dim);
+    padding: 0 1rem 0.8rem 0;
+    border-bottom: 1px solid rgba(242, 239, 233, 0.2);
+  }
+  #deck .pp-table td {
+    padding: 1.1rem 1rem 1.1rem 0;
+    vertical-align: top;
+    border-bottom: 1px solid rgba(242, 239, 233, 0.1);
+    line-height: 1.45;
+  }
+  #deck .pp-table td:first-child {
+    font-family: "Poppins", sans-serif;
+    font-weight: 200;
+    font-size: clamp(1.6rem, 2.6vw, 2.4rem);
+    color: var(--pp-ink);
+    width: 3.5rem;
+    line-height: 1;
+  }
+  #deck .pp-table td b {
+    display: block;
+    font-weight: 600;
+    color: var(--pp-ink);
+    margin-bottom: 0.25rem;
+  }
+  #deck .pp-table tr.is-hot td:first-child,
+  #deck .pp-table tr.is-hot td b { color: var(--pp-amber); }
+
+  /* How it fits */
+  #deck .pp-fit {
+    position: absolute;
+    inset: clamp(11rem, 27vh, 14rem) clamp(4rem, 10vw, 11rem) clamp(3rem, 8vh, 5rem);
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: clamp(0.9rem, 2.8vh, 1.8rem);
+    font-family: "Poppins", sans-serif;
+  }
+  #deck .pp-fit span {
+    display: block;
+    font-weight: 300;
+    font-size: clamp(0.85rem, 1.2vw, 1.08rem);
+    color: var(--pp-dim);
+    margin-top: 0.3rem;
+  }
+  #deck .pf-top,
+  #deck .pf-ground {
+    padding: 0.9rem 1.2rem;
+    border: 1px solid rgba(242, 239, 233, 0.2);
+    border-radius: 0.6rem;
+    text-align: center;
+    font-weight: 500;
+    color: var(--pp-ink);
+    font-size: clamp(1rem, 1.6vw, 1.4rem);
+  }
+  #deck .pf-top { border-color: rgba(224, 164, 88, 0.6); }
+  #deck .pf-ground { border-color: rgba(133, 183, 203, 0.6); color: var(--pp-silicon); }
+  #deck .pf-row {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr;
+    align-items: stretch;
+    gap: 0.8rem;
+  }
+  #deck .pf-row i {
+    align-self: center;
+    font-style: normal;
+    color: var(--pp-amber);
+    font-size: 1.4rem;
+  }
+  #deck .pf-box {
+    padding: 1rem;
+    border-radius: 0.6rem;
+    background: rgba(242, 239, 233, 0.04);
+    border: 1px solid rgba(242, 239, 233, 0.14);
+  }
+  #deck .pf-box b {
+    font-weight: 600;
+    color: var(--pp-ink);
+    font-size: clamp(1.15rem, 1.9vw, 1.65rem);
+  }
+  #deck .pf-hot { border-color: var(--pp-amber); background: rgba(224, 164, 88, 0.08); }
+  #deck .pf-hot b { color: var(--pp-amber); }
+  #deck .pf-side {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.8rem;
+  }
+  #deck .pf-side > div {
+    padding: 0.2rem 0 0 1rem;
+    border-left: 2px solid rgba(224, 164, 88, 0.5);
+  }
+  #deck .pf-side b { font-weight: 600; color: var(--pp-ink); }
+
+  /* Two timelines */
+  #deck .pp-lanes {
+    position: absolute;
+    inset: clamp(11rem, 28vh, 15rem) clamp(4rem, 10vw, 11rem) clamp(3rem, 8vh, 5rem);
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1rem;
+    font-family: "Poppins", sans-serif;
+  }
+  #deck .pl-lane {
+    display: grid;
+    grid-template-columns: 7rem 1fr;
+    align-items: stretch;
+    gap: 1rem;
+  }
+  #deck .pl-name {
+    align-self: center;
+    font-family: "Montserrat", sans-serif;
+    font-size: 0.9rem;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+  }
+  #deck .pl-antonia .pl-name { color: var(--pp-silicon); }
+  #deck .pl-me .pl-name { color: var(--pp-amber); }
+  #deck .pl-items {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.6rem;
+  }
+  #deck .pl-items > div {
+    padding: 0.8rem 1rem;
+    border-radius: 0.5rem;
+    font-weight: 300;
+    font-size: clamp(0.9rem, 1.3vw, 1.15rem);
+    line-height: 1.45;
+    color: var(--pp-dim);
+  }
+  #deck .pl-antonia .pl-items > div { background: rgba(133, 183, 203, 0.1); border: 1px solid rgba(133, 183, 203, 0.35); }
+  #deck .pl-me .pl-items > div { background: rgba(224, 164, 88, 0.08); border: 1px solid rgba(224, 164, 88, 0.35); }
+  #deck .pl-items b {
+    display: block;
+    font-weight: 600;
+    color: var(--pp-ink);
+    margin-bottom: 0.2rem;
+  }
+  #deck .pl-links {
+    margin-left: 8rem;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.6rem;
+    font-family: "Montserrat", sans-serif;
+    font-size: clamp(0.72rem, 0.95vw, 0.9rem);
+    letter-spacing: 0.12em;
+    color: var(--pp-ink);
+    text-align: center;
+  }
+  /* Three cards */
+  #deck .pp-cards-3 { grid-template-columns: repeat(3, 1fr); }
+
+  /* Placeholder for images still to come */
+  #deck .pp-todo {
+    position: absolute;
+    inset: clamp(11rem, 28vh, 15rem) clamp(4rem, 12vw, 14rem) clamp(3rem, 10vh, 6rem);
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px dashed rgba(224, 164, 88, 0.5);
+    border-radius: 0.8rem;
+    font-family: "Montserrat", sans-serif;
+    font-size: clamp(0.8rem, 1.2vw, 1rem);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--pp-amber);
+    text-align: center;
+    padding: 1rem;
+  }
+
+  #deck .pe-tag {
+    display: inline-block;
+    font-family: "Montserrat", sans-serif;
+    font-size: 0.68rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--pp-dim);
+    margin-bottom: 0.7rem;
+  }
+
+  /* Agentic loop */
+  #deck .pp-loop {
+    position: absolute;
+    inset: clamp(11rem, 28vh, 15rem) clamp(4rem, 12vw, 14rem) clamp(3rem, 10vh, 6rem);
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1.2rem;
+    font-family: "Poppins", sans-serif;
+    text-align: center;
+  }
+  #deck .pl-agent { padding: 1rem; border: 1px solid var(--pp-amber); border-radius: 0.6rem; background: rgba(224, 164, 88, 0.08); color: var(--pp-amber); font-weight: 500; font-size: clamp(1rem, 1.6vw, 1.4rem); }
+  #deck .pl-tool { position: relative; margin-top: 1.4rem; padding: 1.1rem; border: 1px solid rgba(133, 183, 203, 0.6); border-radius: 0.6rem; background: rgba(133, 183, 203, 0.1); }
+  #deck .pl-tool b { display: block; font-weight: 600; color: var(--pp-silicon); font-size: clamp(1.1rem, 1.8vw, 1.6rem); }
+  #deck .pl-tool span { display: block; margin-top: 0.4rem; font-weight: 300; color: var(--pp-dim); font-size: clamp(0.85rem, 1.2vw, 1.05rem); }
+  #deck .pl-tool em,
+  #deck .pl-checks em { position: absolute; left: 0; top: -1.4rem; font-style: normal; font-family: "Montserrat", sans-serif; letter-spacing: 0.18em; text-transform: uppercase; font-size: clamp(0.62rem, 0.85vw, 0.75rem); color: var(--pp-dim); }
+  #deck .pl-tool em { color: var(--pp-silicon); }
+  #deck .pl-checks { position: relative; margin-top: 1.4rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+  #deck .pl-checks > div { padding: 1.1rem; border: 1px solid rgba(242, 239, 233, 0.18); border-radius: 0.6rem; background: rgba(242, 239, 233, 0.04); }
+  #deck .pl-checks b { display: block; font-weight: 600; color: var(--pp-ink); font-size: clamp(1.1rem, 1.8vw, 1.6rem); }
+  #deck .pl-checks span { display: block; margin-top: 0.4rem; font-weight: 300; color: var(--pp-dim); font-size: clamp(0.85rem, 1.2vw, 1.05rem); }
+  #deck .pl-back { font-family: "Montserrat", sans-serif; letter-spacing: 0.16em; text-transform: uppercase; font-size: clamp(0.72rem, 1vw, 0.9rem); color: var(--pp-amber); }
+
+  /* Planar mesh lineage */
+  #deck .pp-lineage {
+    position: absolute;
+    inset: clamp(10.5rem, 26vh, 14rem) clamp(3rem, 8vw, 9rem) clamp(5rem, 14vh, 8rem);
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.7rem;
+    font-family: "Poppins", sans-serif;
+  }
+  #deck .pln-lane { display: grid; grid-template-columns: 12rem 1fr; align-items: center; gap: 1rem; }
+  #deck .pln-name { font-family: "Montserrat", sans-serif; font-size: 0.8rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--pp-dim); }
+  #deck .pln-items { display: flex; align-items: center; gap: 1.4rem; }
+  #deck .pln-items > div {
+    position: relative;
+    flex: 0 1 15rem;
+    padding: 0.5rem 0.8rem;
+    border: 1px solid rgba(242, 239, 233, 0.18);
+    border-radius: 0.5rem;
+    font-weight: 500;
+    color: var(--pp-ink);
+    font-size: clamp(0.9rem, 1.35vw, 1.2rem);
+  }
+  #deck .pln-items > div + div::before { content: "→"; position: absolute; left: -0.7rem; top: 50%; transform: translate(-50%, -50%); color: var(--pp-amber); }
+  #deck .pln-items i { display: block; font-style: normal; font-weight: 300; color: var(--pp-dim); font-size: 0.8em; }
+  #deck .pln-items .is-hot { border-color: var(--pp-amber); background: rgba(224, 164, 88, 0.08); color: var(--pp-amber); }
+  #deck .pp-foot {
+    position: absolute;
+    left: clamp(3rem, 8vw, 9rem);
+    right: clamp(3rem, 8vw, 9rem);
+    bottom: clamp(2rem, 6vh, 4rem);
+    z-index: 10;
+    margin: 0;
+    font-family: "Poppins", sans-serif;
+    font-weight: 300;
+    font-size: clamp(0.9rem, 1.3vw, 1.15rem);
+    color: var(--pp-dim);
+  }
+
+  /* Three tiers as a funnel */
+  #deck .pp-tiers {
+    position: absolute;
+    inset: clamp(11rem, 28vh, 15rem) clamp(4rem, 12vw, 14rem) clamp(3rem, 10vh, 6rem);
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.8rem;
+    font-family: "Poppins", sans-serif;
+  }
+  #deck .pt-tier {
+    width: var(--w);
+    padding: 1rem 1.4rem;
+    border: 1px solid rgba(242, 239, 233, 0.2);
+    border-radius: 0.6rem;
+    background: rgba(242, 239, 233, 0.04);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.2rem 1.5rem;
+    align-items: baseline;
+  }
+  #deck .pt-tier b { font-weight: 600; color: var(--pp-ink); font-size: clamp(1.05rem, 1.7vw, 1.5rem); }
+  #deck .pt-tier span { grid-column: 1; font-weight: 300; color: var(--pp-dim); font-size: clamp(0.85rem, 1.2vw, 1.05rem); }
+  #deck .pt-tier i { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-style: normal; font-family: "Montserrat", sans-serif; font-size: 0.7rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--pp-dim); text-align: right; }
+  #deck .pt-tier.is-hot { border-color: var(--pp-amber); background: rgba(224, 164, 88, 0.08); }
+  #deck .pt-tier.is-hot b { color: var(--pp-amber); }
+  /* HIL module drawings: white renders framed on the dark deck */
+  #deck .pp-module {
+    position: absolute;
+    inset: clamp(11rem, 28vh, 15rem) clamp(4rem, 12vw, 14rem) clamp(3rem, 8vh, 5rem);
+    z-index: 10;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    gap: clamp(1rem, 2vw, 2rem);
+  }
+  #deck .pp-module-2 { grid-template-columns: 1fr 1fr; align-items: center; }
+  #deck .pp-module img {
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    background: #fff;
+    border-radius: 0.8rem;
+    min-height: 0;
+  }
+  #deck .pp-module-2 img { height: auto; }
+  /* Onboarding: title, then the screenshot centred below it */
+  #deck .pp-shot-center { position: absolute; inset: clamp(12rem, 29vh, 15.5rem) clamp(3rem, 8vw, 9rem) clamp(3rem, 8vh, 5rem); z-index: 10; display: flex; align-items: center; justify-content: center; }
+  #deck .pp-shot-center img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; border-radius: 0.6rem; border: 1px solid rgba(242, 239, 233, 0.18); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5); }
+
+  /* Issues found vs acted on */
+  #deck .pp-issues {
+    position: absolute;
+    top: clamp(11rem, 28vh, 15rem);
+    bottom: clamp(6rem, 16vh, 9rem);
+    left: 50%;
+    width: min(100% - 2 * clamp(3rem, 8vw, 9rem), 75rem);
+    transform: translateX(-50%);
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1rem;
+    font-family: "Poppins", sans-serif;
+  }
+  #deck .pi-legend { display: flex; flex-wrap: wrap; gap: 0.75rem 2.25rem; margin-bottom: 0.75rem; font-family: "Montserrat", sans-serif; font-size: clamp(0.85rem, 1.2vw, 1.02rem); letter-spacing: 0.16em; text-transform: uppercase; color: var(--pp-dim); }
+  #deck .pi-legend span::before { content: ""; display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.5em; border-radius: 0.2em; vertical-align: -0.05em; background: var(--c); border: 1px dashed var(--b, transparent); }
+  #deck .pi-row { display: grid; grid-template-columns: 14rem 1fr 8.1rem 8.6rem; align-items: center; gap: 1.5rem; }
+  #deck .pi-row.pi-head > span { font-family: "Montserrat", sans-serif; font-size: clamp(0.78rem, 1.06vw, 0.94rem); letter-spacing: 0.16em; text-transform: uppercase; }
+  #deck .pi-row b { font-weight: 500; color: var(--pp-ink); font-size: clamp(1.19rem, 1.75vw, 1.56rem); text-align: right; }
+  #deck .pi-row > span { white-space: nowrap; font-weight: 300; color: var(--pp-dim); font-size: clamp(1.19rem, 1.75vw, 1.56rem); }
+  #deck .pi-bar { display: flex; gap: 4px; height: clamp(2.25rem, 5.6vh, 3.25rem); }
+  #deck .pi-bar i { flex: 0 1 calc(var(--n) / 31 * 100%); display: flex; align-items: center; justify-content: center; border-radius: 0.45rem; font-style: normal; font-weight: 600; font-size: clamp(1rem, 1.4vw, 1.25rem); color: #1a1714; background: var(--c); border: 1px dashed var(--b, transparent); }
+  #deck .pi-solved { --c: var(--pp-amber); }
+  #deck .pi-progress { --c: rgba(224, 164, 88, 0.45); }
+  #deck .pi-closed { --c: rgba(242, 239, 233, 0.3); }
+  #deck .pi-open { --c: rgba(242, 239, 233, 0.05); --b: rgba(242, 239, 233, 0.45); }
+  #deck .pi-bar i.pi-open { color: var(--pp-dim); }
+  /* compas_ai at the centre of the COMPAS ecosystem */
+  #deck .pp-hub {
+    position: absolute;
+    inset: clamp(10rem, 25vh, 13rem) clamp(4rem, 10vw, 12rem) clamp(2.5rem, 7vh, 4.5rem);
+    z-index: 10;
+    font-family: "Poppins", sans-serif;
+  }
+  #deck .pp-hub svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  #deck .pp-hub line { vector-effect: non-scaling-stroke; stroke-width: 1.5; }
+  #deck .pp-hub line.is-used { stroke: var(--pp-amber); }
+  #deck .pp-hub line.is-planned { stroke: rgba(242, 239, 233, 0.4); stroke-dasharray: 5 5; }
+  #deck .ph-node,
+  #deck .ph-core {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    border-radius: 0.6rem;
+    background: #1a1714;
+    white-space: nowrap;
+  }
+  #deck .ph-node { padding: 0.55rem 1rem; border: 1px solid rgba(242, 239, 233, 0.35); }
+  #deck .ph-node.is-planned { border-style: dashed; }
+  #deck .ph-node b { display: block; font-weight: 500; color: var(--pp-ink); font-size: clamp(0.85rem, 1.25vw, 1.1rem); }
+  #deck .ph-node.is-planned b { color: var(--pp-dim); }
+  #deck .ph-node span { display: block; font-weight: 300; color: var(--pp-dim); font-size: clamp(0.7rem, 0.95vw, 0.85rem); }
+  #deck .ph-core { left: 50%; top: 50%; padding: 1.1rem 1.8rem; border: 1px solid var(--pp-amber); background: #2a2118; box-shadow: 0 0 40px rgba(224, 164, 88, 0.25); }
+  #deck .ph-core b { display: block; font-weight: 600; color: var(--pp-amber); font-size: clamp(1.4rem, 2.4vw, 2.2rem); }
+  #deck .ph-core span { display: block; font-weight: 300; color: var(--pp-ink); font-size: clamp(0.8rem, 1.1vw, 1rem); }
+  #deck .ph-legend { position: absolute; right: 0; bottom: -0.5rem; display: flex; gap: 1.4rem; font-family: "Montserrat", sans-serif; font-size: 0.68rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--pp-dim); }
+  #deck .ph-legend span::before { content: ""; display: inline-block; width: 1.6rem; margin-right: 0.5rem; vertical-align: middle; border-top: 1.5px solid var(--pp-amber); }
+  #deck .ph-legend .is-planned::before { border-top: 1.5px dashed rgba(242, 239, 233, 0.5); }
+  /* Gantt, a quarter larger than the shared component's default */
+  #deck .pg-full { width: min(100% - 2 * clamp(3rem, 8vw, 9rem), 90rem); gap: clamp(0.3rem, 1.1vh, 0.75rem); }
+  #deck .pg-full .pg-head,
+  #deck .pg-full .pg-row { gap: 1.55rem; }
+  #deck .pg-full .pg-track { height: clamp(1rem, 2.75vh, 1.63rem); }
+  #deck .pg-full .pg-label { font-size: clamp(0.98rem, 1.44vw, 1.31rem); }
+  #deck .pg-full .pg-month,
+  #deck .pg-full .pg-foot b { font-size: clamp(0.75rem, 1.06vw, 0.94rem); }
+  #deck .pg-full .pg-foot .pg-track { height: 2rem; }
+  /* Data model -> data dictionary */
+  #deck .pp-dd {
+    position: absolute;
+    top: clamp(12rem, 29vh, 15.5rem);
+    bottom: clamp(4rem, 11vh, 6.5rem);
+    left: 50%;
+    width: min(100% - 2 * clamp(3rem, 8vw, 9rem), 96rem);
+    transform: translateX(-50%);
+    z-index: 10;
+    display: grid;
+    grid-template-columns: 1fr clamp(5rem, 8vw, 9rem) 1fr;
+    align-items: center;
+    font-family: "Poppins", sans-serif;
+  }
+  #deck .dd-panel { padding: clamp(1.5rem, 2.8vw, 3rem); border-radius: 0.9rem; border: 1px solid rgba(242, 239, 233, 0.3); background: rgba(26, 23, 20, 0.85); }
+  #deck .dd-dict { border-color: var(--pp-amber); background: rgba(42, 33, 24, 0.85); box-shadow: 0 0 40px rgba(224, 164, 88, 0.18); }
+  #deck .dd-tag { display: block; margin-bottom: 1.5rem; font-family: "Montserrat", sans-serif; font-size: clamp(0.8rem, 1.1vw, 1.05rem); letter-spacing: 0.18em; text-transform: uppercase; color: var(--pp-dim); }
+  #deck .dd-dict .dd-tag { color: var(--pp-amber); }
+  #deck .dd-model pre { margin: 0; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: clamp(1.05rem, 1.75vw, 1.65rem); line-height: 1.65; color: var(--pp-dim); white-space: pre; }
+  #deck .dd-model pre b { font-weight: 600; color: var(--pp-ink); }
+  #deck .dd-dict dl { margin: 0; display: grid; gap: 1.3rem; }
+  #deck .dd-dict dt { font-weight: 500; color: var(--pp-ink); font-size: clamp(1.15rem, 1.8vw, 1.7rem); }
+  #deck .dd-dict dd { margin: 0.15rem 0 0; font-weight: 300; color: var(--pp-dim); font-size: clamp(1rem, 1.5vw, 1.4rem); line-height: 1.45; }
+  #deck .dd-arrow { position: relative; height: 3px; margin: 0 1.2rem; background: var(--pp-amber); }
+  #deck .dd-arrow::after { content: ""; position: absolute; right: -2px; top: 50%; width: 1.2rem; height: 1.2rem; border-top: 3px solid var(--pp-amber); border-right: 3px solid var(--pp-amber); transform: translateY(-50%) rotate(45deg); }
+  /* Skill as a document */
+  #deck .pp-skill {
+    position: absolute;
+    top: clamp(12rem, 29vh, 15.5rem);
+    bottom: 0;
+    left: 50%;
+    width: min(100% - 2 * clamp(3rem, 8vw, 9rem), 62rem);
+    transform: translateX(-50%);
+    z-index: 10;
+    -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent 97%);
+    mask-image: linear-gradient(to bottom, #000 70%, transparent 97%);
+  }
+  #deck .sk-doc { border-radius: 0.6rem 0.6rem 0 0; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55); overflow: hidden; }
+  #deck .sk-tab { display: flex; align-items: baseline; gap: 1rem; padding: 0.7rem 1.4rem; background: #2a2622; border-bottom: 1px solid rgba(0, 0, 0, 0.4); font-family: "Montserrat", sans-serif; }
+  #deck .sk-tab b { font-weight: 600; font-size: clamp(0.85rem, 1.1vw, 1rem); color: var(--pp-amber); }
+  #deck .sk-tab span { font-size: clamp(0.7rem, 0.9vw, 0.82rem); letter-spacing: 0.08em; color: var(--pp-dim); }
+  #deck .sk-page { padding: clamp(1.4rem, 2.6vw, 2.6rem) clamp(1.6rem, 3.4vw, 3.4rem); background: #f4f0e8; color: #3a352e; font-family: "Poppins", sans-serif; font-weight: 300; font-size: clamp(0.9rem, 1.25vw, 1.15rem); line-height: 1.55; }
+  #deck .sk-page p { margin: 0 0 0.8rem; }
+  #deck .sk-page strong { font-weight: 500; color: #1d1a16; }
+  #deck .sk-page i { font-style: normal; color: #c08033; }
+  #deck .sk-front { margin-bottom: 1.2rem; padding: 0.7rem 1rem; border-radius: 0.4rem; background: #e9e3d7; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 0.85em; line-height: 1.5; }
+  #deck .sk-front b { font-weight: 600; color: #7a5a2e; }
+  #deck .sk-page .sk-h1 { margin: 0 0 1rem; font-weight: 600; font-size: 1.6em; line-height: 1.2; color: #1d1a16; }
+  #deck .sk-page .sk-h2 { margin: 1.3rem 0 0.5rem; font-weight: 600; font-size: 1.2em; color: #1d1a16; }
+  #deck .sk-page ol,
+  #deck .sk-page ul { margin: 0 0 0.8rem; padding-left: 1.4em; list-style: decimal; }
+  #deck .sk-page ul { list-style: disc; }
+  #deck .sk-page li::marker { color: #c08033; }
+  #deck .sk-page code { padding: 0.05em 0.35em; border-radius: 0.25rem; background: #e9e3d7; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 0.88em; }
+  #deck .sk-page table { width: 100%; border-collapse: collapse; font-size: 0.92em; }
+  #deck .sk-page th { text-align: left; font-weight: 600; color: #1d1a16; border-bottom: 1.5px solid #c9c0b0; padding: 0.3rem 0.6rem; }
+  #deck .sk-page td { border-bottom: 1px solid #ddd5c6; padding: 0.3rem 0.6rem; }
+  /* Planar meshes: the three figures centred in the space below the title */
+  #deck .pv-row { top: clamp(12rem, 29vh, 15.5rem); align-content: center; }
+  /* Planar mesh lineage: the three highlighted methods as figures */
+  #deck .pln-lane { grid-template-columns: 13rem 1fr; }
+  #deck .pln-items { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.4rem; }
+  #deck .pln-items > div + div::before { left: -1.2rem; }
+  #deck .pp-lineage { bottom: clamp(15rem, 36vh, 24rem); gap: 0.5rem; }
+  #deck .pln-shots {
+    position: absolute;
+    left: clamp(3rem, 8vw, 9rem);
+    right: clamp(3rem, 8vw, 9rem);
+    bottom: clamp(5rem, 12vh, 7.5rem);
+    z-index: 10;
+    display: grid;
+    /* columns in proportion to each figure's aspect ratio, so all three share one height uncropped */
+    grid-template-columns: 2.8fr 3.11fr 4.66fr;
+    align-items: end;
+    gap: 1.4rem;
+  }
+  #deck .pln-shots figure { margin: 0; min-height: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+  #deck .pln-shots img { display: block; width: 100%; height: auto; border-radius: 0.5rem; border: 1px solid var(--pp-amber); }
+  #deck .pln-shots figcaption { font-family: "Montserrat", sans-serif; font-size: clamp(0.62rem, 0.85vw, 0.75rem); letter-spacing: 0.16em; text-transform: uppercase; color: var(--pp-amber); }
+  /* Tekton: three FEA screenshots in a row, columns in proportion to each image's aspect ratio */
+  #deck .pp-tekton {
+    position: absolute;
+    top: clamp(12rem, 29vh, 15.5rem);
+    bottom: clamp(3rem, 8vh, 5rem);
+    left: clamp(3rem, 8vw, 9rem);
+    right: clamp(3rem, 8vw, 9rem);
+    z-index: 10;
+    display: grid;
+    grid-template-columns: 2.245fr 1.604fr 1.825fr;
+    align-content: center;
+    align-items: center;
+    gap: 1.2rem;
+  }
+  #deck .pp-tekton img { display: block; width: 100%; height: auto; border-radius: 0.5rem; }
+  /* Acoustics: a round dome in section, focusing sound between two people */
+  #deck .pp-dome {
+    position: absolute;
+    top: clamp(11rem, 26vh, 14rem);
+    bottom: clamp(3rem, 8vh, 5rem);
+    left: clamp(4rem, 12vw, 14rem);
+    right: clamp(4rem, 12vw, 14rem);
+    z-index: 10;
+  }
+  #deck .pp-dome svg { width: 100%; height: 100%; overflow: visible; font-family: "Montserrat", sans-serif; }
+  #deck .pp-dome line { stroke: rgba(224, 164, 88, 0.7); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  #deck .pp-dome .dm-floor { stroke: rgba(242, 239, 233, 0.3); }
+  #deck .pp-dome .dm-shell { fill: none; stroke: var(--pp-ink); stroke-width: 4.5; stroke-linejoin: round; }
+  #deck .pp-dome .dm-person { fill: #e5484d; filter: drop-shadow(0 0 8px rgba(229, 72, 77, 0.7)); }
+  #deck .pp-dome text { fill: #e5484d; font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; }
+  /* Acoustics 2 of 2: added panels (image) beside the embedded alternative (cards) */
+  #deck .pp-ac2 { position: absolute; inset: clamp(11rem, 26vh, 14rem) clamp(4rem, 12vw, 14rem) clamp(3rem, 8vh, 5rem); z-index: 10; display: grid; grid-template-columns: 1fr 1.3fr; gap: clamp(2rem, 4vw, 4rem); align-items: center; }
+  #deck .pp-ac2 .ac2-shot { margin: 0; height: 100%; display: flex; align-items: center; justify-content: center; }
+  #deck .pp-ac2 .ac2-shot img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; border-radius: 0.5rem; border: 1px solid rgba(242, 239, 233, 0.18); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5); }
+  #deck .pp-ac2 .pp-cards { position: static; inset: auto; grid-template-columns: 1fr; gap: clamp(0.8rem, 2vh, 1.4rem); }
+  /* Assembly 2 of 3: one diagram above each card */
+  #deck .at-fig { width: 100%; height: auto; max-height: 32vh; margin-bottom: 0.8rem; overflow: visible; font-family: "Montserrat", sans-serif; }
+  #deck .at-fig .at-ghost { fill: none; stroke: rgba(242, 239, 233, 0.35); stroke-width: 1.2; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+  #deck .at-fig .at-built { fill: rgba(242, 239, 233, 0.16); stroke: var(--pp-ink); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  #deck .at-fig .at-next { fill: rgba(224, 164, 88, 0.25); stroke: var(--pp-amber); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  #deck .at-fig .at-glue { fill: rgba(224, 164, 88, 0.75); }
+  #deck .at-fig .at-scan { fill: var(--pp-silicon); }
+  #deck .at-fig .at-dim { stroke: rgba(242, 239, 233, 0.35); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  #deck .at-text { display: flex; flex-direction: column; gap: 0.6rem; }
+  #deck .at-fig text { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; }
+  #deck .at-fig .at-l-ghost { fill: var(--pp-dim); }
+  #deck .at-fig .at-l-built { fill: var(--pp-ink); }
+  #deck .at-fig .at-l-next { fill: var(--pp-amber); }
+  /* Assembly 3 of 3: reference projects above the cards */
+  #deck .pp-asm { position: absolute; inset: clamp(10rem, 24vh, 13rem) clamp(4rem, 12vw, 14rem) clamp(2.5rem, 7vh, 4.5rem); z-index: 10; display: flex; flex-direction: column; justify-content: center; gap: clamp(1.5rem, 4vh, 3rem); }
+  #deck .pp-asm .asm-shots { display: grid; grid-template-columns: 1.842fr 1.842fr 1.5fr; gap: clamp(1rem, 2vw, 2rem); align-items: end; }
+  #deck .pp-asm figure { margin: 0; }
+  #deck .pp-asm img { display: block; width: 100%; height: auto; border-radius: 0.5rem; border: 1px solid rgba(242, 239, 233, 0.18); }
+  #deck .pp-asm figcaption { margin-top: 0.5rem; font-family: "Montserrat", sans-serif; font-size: clamp(0.6rem, 0.8vw, 0.72rem); letter-spacing: 0.16em; text-transform: uppercase; color: var(--pp-dim); }
+  #deck .pp-asm .pp-cards { position: static; inset: auto; }
+  /* HIL concept: bullets beside Candela's Los Manantiales */
+  #deck .pp-candela { position: absolute; inset: clamp(11rem, 26vh, 14rem) clamp(4rem, 12vw, 14rem) clamp(3rem, 8vh, 5rem); z-index: 10; display: grid; grid-template-columns: 1fr 1.25fr; gap: clamp(2rem, 4vw, 4rem); align-items: center; font-family: "Poppins", sans-serif; }
+  #deck .pp-candela ul { margin: 0; padding-left: 1.1em; list-style: disc; }
+  #deck .pp-candela li { margin-bottom: 1rem; font-weight: 300; font-size: clamp(1rem, 1.6vw, 1.45rem); line-height: 1.5; color: var(--pp-ink); }
+  #deck .pp-candela li::marker { color: var(--pp-amber); }
+  #deck .pp-candela figure { margin: 0; min-height: 0; max-height: 100%; display: flex; flex-direction: column; }
+  #deck .pp-candela img { display: block; width: 100%; height: auto; max-height: 100%; object-fit: contain; border-radius: 0.5rem; border: 1px solid rgba(242, 239, 233, 0.18); }
+  #deck .pp-candela figcaption { margin-top: 0.5rem; font-family: "Montserrat", sans-serif; font-size: clamp(0.6rem, 0.8vw, 0.72rem); letter-spacing: 0.16em; text-transform: uppercase; color: var(--pp-dim); }
+  /* Coursework: one image per course */
+  #deck .pp-courses { position: absolute; inset: clamp(10rem, 24vh, 13rem) clamp(3rem, 8vw, 9rem) clamp(3rem, 8vh, 5rem); z-index: 10; display: grid; grid-template-columns: 1fr 1fr; gap: clamp(1.5rem, 3vw, 3rem); align-items: center; font-family: "Poppins", sans-serif; }
+  #deck .pp-courses figure { margin: 0; min-height: 0; max-height: 100%; display: flex; flex-direction: column; }
+  #deck .pp-courses img { display: block; width: 100%; height: auto; min-height: 0; object-fit: contain; border-radius: 0.5rem; border: 1px solid rgba(242, 239, 233, 0.18); }
+  #deck .pp-courses figcaption { margin-top: 0.8rem; }
+  #deck .pp-courses figcaption b { display: block; font-weight: 500; font-size: clamp(0.95rem, 1.45vw, 1.3rem); color: var(--pp-ink); }
+  #deck .pp-courses figcaption span { display: block; margin-top: 0.2rem; font-family: "Montserrat", sans-serif; font-size: clamp(0.6rem, 0.8vw, 0.72rem); letter-spacing: 0.16em; text-transform: uppercase; color: var(--pp-dim); }
+`}</style>
+
+<style>{`
+  /* November deck additions */
+  #deck .pp-cards li b { display: inline; font-size: inherit; font-weight: 500; }
+  #deck .pp-code {
+    margin: 0.4rem 0 0.6rem 0;
+    padding: 1rem 1.2rem;
+    border-radius: 0.5rem;
+    background: rgba(26, 23, 20, 0.85);
+    border: 1px solid rgba(242, 239, 233, 0.2);
+    font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+    font-size: clamp(0.8rem, 1.15vw, 1.05rem);
+    line-height: 1.5;
+    color: var(--pp-ink);
+    white-space: pre;
+    overflow-x: auto;
+  }
+  #deck .pp-pair {
+    position: absolute;
+    inset: clamp(11rem, 27vh, 14.5rem) clamp(3rem, 8vw, 9rem) clamp(2.5rem, 7vh, 4.5rem);
+    z-index: 10;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: clamp(1rem, 2.4vw, 2.4rem);
+    align-items: center;
+  }
+  #deck .pg-full .pg-foot .pg-mile b,
+  #deck .pg-full .pg-foot .pg-now b { transform: translateX(-50%); }
+  #deck .pg-full .pg-grid-now,
+  #deck .pg-full .pg-grid-mile { top: -0.1rem; bottom: -0.1rem; width: 2px; }
+  #deck .pp-diagram {
+    position: absolute;
+    inset: clamp(10.5rem, 25vh, 13.5rem) clamp(3rem, 8vw, 9rem) clamp(4.5rem, 11vh, 6.5rem);
+    z-index: 10;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #deck .pp-prize { bottom: clamp(6rem, 16vh, 9rem); }
+  #deck .pp-prize-sub { margin-top: 0.6rem; font-family: "Poppins", sans-serif; font-weight: 300; font-size: clamp(1rem, 1.55vw, 1.35rem); color: var(--pp-dim); }
+  #deck .pp-prize-foot { text-align: center; left: 0; right: 0; }
+  #deck .pp-prize-foot a { color: var(--pp-amber); }
+  #deck .pp-diagram img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; border-radius: 0.5rem; }
+  #deck .pp-pair figure { margin: 0; min-height: 0; }
+  #deck .pp-pair img { display: block; width: 100%; height: auto; border-radius: 0.5rem; border: 1px solid rgba(242, 239, 233, 0.18); }
+  #deck .pp-pair figcaption { margin-top: 0.8rem; font-family: "Poppins", sans-serif; }
+  #deck .pp-pair figcaption b { display: block; font-weight: 500; font-size: clamp(0.95rem, 1.45vw, 1.3rem); color: var(--pp-ink); }
+  #deck .pp-pair figcaption span { display: block; margin-top: 0.2rem; font-family: "Montserrat", sans-serif; font-size: clamp(0.6rem, 0.85vw, 0.78rem); letter-spacing: 0.16em; text-transform: uppercase; color: var(--pp-dim); }
+  #deck .pp-places {
+    position: absolute;
+    inset: clamp(12rem, 30vh, 16rem) clamp(4rem, 12vw, 14rem) clamp(7rem, 18vh, 10rem);
+    z-index: 10;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: clamp(0.8rem, 1.8vw, 1.8rem);
+    align-content: center;
+    font-family: "Poppins", sans-serif;
+  }
+  #deck .pp-places > div {
+    padding: clamp(1rem, 2vw, 1.8rem);
+    border-radius: 0.7rem;
+    border: 1px dashed rgba(242, 239, 233, 0.35);
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  #deck .pp-places > div.is-done { border: 1px solid var(--pp-amber); background: rgba(224, 164, 88, 0.08); }
+  #deck .pp-places em { font-style: normal; font-family: "Montserrat", sans-serif; font-size: 0.72rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--pp-dim); }
+  #deck .pp-places .is-done em { color: var(--pp-amber); }
+  #deck .pp-places b { font-weight: 600; font-size: clamp(1.2rem, 2.1vw, 1.9rem); color: var(--pp-ink); }
+  #deck .pp-places p { margin: 0; font-weight: 300; font-size: clamp(0.9rem, 1.3vw, 1.15rem); line-height: 1.45; color: var(--pp-dim); }
+  #deck .pp-stats b { font-weight: 200; font-size: clamp(2rem, 4.2vw, 3.8rem); line-height: 1; }
+  #deck .pp-outline td { padding-top: clamp(0.35rem, 1.2vh, 0.8rem); padding-bottom: clamp(0.35rem, 1.2vh, 0.8rem); }
+  #deck .pp-outline td:first-child { font-size: clamp(1.2rem, 2vw, 1.8rem); }
+  #deck .pp-dates td:first-child { width: 5.5rem; font-size: clamp(1.2rem, 2vw, 1.8rem); }
+`}</style>
