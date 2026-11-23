@@ -23,6 +23,8 @@ import compasK3Interior from "@/assets/content/teaching/phd-progress-2026-11/com
 import hexK1Pass from "@/assets/content/teaching/phd-progress-2026-11/hex-k1-pass-birdseye.jpg";
 import processLifecycle from "@/assets/content/teaching/phd-progress-2026-11/process-lifecycle.png";
 import processFirmChain from "@/assets/content/teaching/phd-progress-2026-11/process-firm-chain.png";
+import vaultRelaxed from "@/assets/content/teaching/phd-progress-2026-11/generator-vault-relaxed.png";
+import vaultCreased from "@/assets/content/teaching/phd-progress-2026-11/generator-vault-creased.png";
 import hexaplanSurfaces from "@/assets/content/teaching/phd-progress-2026-11/hexaplan-five-surfaces.png";
 import evergreenPrize from "@/assets/content/teaching/phd-progress-2026-11/evergreen-prize-header.png";
 
@@ -69,18 +71,18 @@ import evergreenPrize from "@/assets/content/teaching/phd-progress-2026-11/everg
 
 <Slide>
   <div class="pp-head">
-    <h3>The generator</h3>
-    <h2>Hexaplan ships; <em>growth is next</em></h2>
+    <h3>The generator · next</h3>
+    <h2>From a relaxed vault <em>to a creased shell</em></h2>
   </div>
-  <div class="pp-cards pp-cards-2">
-    <div><b>Hexaplan 0.11.0</b><ul><li>PH-CPF as a Grasshopper plugin: dual, planariser, curvature regions, guiding field, CPF solve, hex mesh</li><li>PH Mesh runs the whole chain in one component</li><li>Known limit: the 1 % planarity bound holds on curvature-aligned meshes only</li><li>Enters v3 as a tools level</li></ul></div>
-    <div><b>Morphogenetic creased shell</b><ul><li>Every planar-plate method starts from a surface. Reverse it: grow from one hexagon to the boundary</li><li>Structural feedback decides where the mesh creases into ribs</li><li>Hexaplan becomes the projection step inside the loop</li><li>Smallest killing test: a square on four supports, against Hexaplan on a form-found surface</li></ul></div>
+  <div class="pp-pair pp-vault">
+    <figure><Image src={vaultRelaxed} alt="A relaxed quad mesh forming a vault over a square plan, anchored along two parallel sides; a sequential amber colour map shows stress rising from the supports to a peak at the middle of the plate" widths={[800, 1400]} sizes="40vw" /><figcaption><b>Relaxed · anchored on two sides</b><span>Stress peaks at the middle of the plate</span><i class="pp-ramp" aria-hidden="true"><em>low</em><em>high</em></i></figcaption></figure>
+    <figure><Image src={vaultCreased} alt="The same mesh with creases: crests and troughs run across the vault from one free side to the other, fading out at the two anchored sides, so the shell gains height and depth" widths={[800, 1400]} sizes="40vw" /><figcaption><b>Creased · same mesh</b><span>Crests and troughs from the free sides give it height</span></figcaption></figure>
   </div>
-  <SlideNotes>The generator's gap is control: many algorithms exist, but none gives reliable control of the panel-size distribution, and an LLM cannot yet go from intent to a working algorithm in the user's software. The LLM decides, an optimiser satisfies the continuous constraints. For the growth idea, Achim Menges' morphogenetic design is the reference; crease paths could follow the load path as cheapest paths on a stress-weighted graph, so a crease is always a chain of plate edges. Metrics against the baseline: deflection per kg, peak stress, planarity, plate count, unique plates.</SlideNotes>
+  <SlideNotes>Illustration, not an analysis: the left mesh is form-found by force density, anchored on two parallel sides; the colour is a sketch of where bending peaks, not an FE result. The right is the same mesh, creased: the depth the creases add is what carries the middle. Every planar-plate method starts from a surface; the idea is to reverse it, grow from one hexagon to the boundary and let structural feedback decide where the mesh creases into ribs, with Hexaplan as the projection step inside the loop. Smallest killing test: a square on supports, against Hexaplan on a form-found surface. Hexaplan 0.11.0 status: PH-CPF as a Grasshopper plugin (dual, planariser, curvature regions, guiding field, CPF solve, hex mesh), PH Mesh runs the whole chain in one component, the 1 % planarity bound holds on curvature-aligned meshes only, and it enters v3 as a tools level. The generator's gap is control: many algorithms exist, but none gives reliable control of the panel-size distribution, and an LLM cannot yet go from intent to a working algorithm in the user's software. The LLM decides, an optimiser satisfies the continuous constraints. For the growth idea, Achim Menges' morphogenetic design is the reference; crease paths could follow the load path as cheapest paths on a stress-weighted graph, so a crease is always a chain of plate edges. Metrics against the baseline: deflection per kg, peak stress, planarity, plate count, unique plates.</SlideNotes>
 </Slide>
 
 <Slide>
-  <SectionCover n="02" title="Structural analysis · admissibility" rows={["structure"]} />
+  <SectionCover n="02" title="Admissibility" rows={["structure"]} />
 </Slide>
 
 <Slide>
@@ -1248,6 +1250,11 @@ notes: "Agreed with the supervisors on 4 November. The chip-design analogy still
   #deck .pp-prize-foot a { color: var(--pp-amber); }
   #deck .pp-diagram img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; border-radius: 0.5rem; }
   #deck .pp-pair figure { margin: 0; min-height: 0; }
+  #deck .pp-pair.pp-vault { align-items: start; }
+  #deck .pp-pair.pp-vault img { border: 0; border-radius: 0; }
+  #deck .pp-vault figcaption { text-align: center; }
+  #deck .pp-ramp { display: flex; justify-content: space-between; width: min(14rem, 60%); margin: 0.6rem auto 0; padding-top: 0.55rem; background: linear-gradient(90deg, #2a1a0b, #e0a458 55%, #fbe7c2) top / 100% 6px no-repeat; border-radius: 2px; font-style: normal; }
+  #deck .pp-ramp em { font-style: normal; font-family: "Montserrat", sans-serif; font-size: clamp(0.55rem, 0.75vw, 0.7rem); letter-spacing: 0.16em; text-transform: uppercase; color: var(--pp-dim); }
   #deck .pp-pair img { display: block; width: 100%; height: auto; border-radius: 0.5rem; border: 1px solid rgba(242, 239, 233, 0.18); }
   #deck .pp-pair figcaption { margin-top: 0.8rem; font-family: "Poppins", sans-serif; }
   #deck .pp-pair figcaption b { display: block; font-weight: 500; font-size: clamp(0.95rem, 1.45vw, 1.3rem); color: var(--pp-ink); }

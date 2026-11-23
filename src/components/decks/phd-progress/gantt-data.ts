@@ -143,7 +143,7 @@ export const NOVEMBER_ROWS: GanttRow[] = [
   { id: "compas", label: "COMPAS study · PRs", start: "2026-07-09", end: "2026-09-07", kind: "done", acts: [] },
   { id: "plates", label: "Planar meshing", start: "2026-08-12", end: "2026-12-31", kind: "ongoing", acts: [] },
   { id: "acoustics", label: "Acoustics & Assembly", start: "2026-09-10", end: "2026-09-11", kind: "done", acts: [] },
-  { id: "structure", label: "Structural analysis · admissibility", start: "2026-09-10", end: "2026-11-09", kind: "ongoing", acts: [] },
+  { id: "structure", label: "Admissibility", start: "2026-09-10", end: "2026-11-09", kind: "ongoing", acts: [] },
   { id: "bench-v1", label: "Agentic Design Benchmark v1", start: "2026-10-02", end: "2026-10-20", kind: "done", acts: [] },
   // New since the Jour-Fixe.
   { id: "bench-v2", label: "Agentic Design Benchmark v2", start: "2026-10-20", end: "2026-11-10", kind: "done", acts: [] },
