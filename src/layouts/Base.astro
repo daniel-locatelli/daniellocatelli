@@ -26,6 +26,7 @@ const {
     title,
     slug,
     alternateLocales,
+    canonicalPath,
   },
 } = Astro.props;
 ---
@@ -44,6 +45,7 @@ const {
       coverAlt={coverAlt}
       title={title}
       alternateLocales={alternateLocales}
+      canonicalPath={canonicalPath}
       viewTransition={true}
       slug={slug}
     />

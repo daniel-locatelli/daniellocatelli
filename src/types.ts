@@ -28,6 +28,11 @@ export type SiteMeta = {
    * avoid pointing hreflang at non-existent (404) URLs.
    */
   alternateLocales?: readonly string[];
+  /**
+   * Root-relative path to emit as rel=canonical instead of this page's own path.
+   * Used by pages built at two URLs (the hexaplan docs' shared concept pages).
+   */
+  canonicalPath?: string;
 };
 
 /** Webmentions */

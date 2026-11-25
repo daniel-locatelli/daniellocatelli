@@ -69,7 +69,10 @@ export default defineConfig({
       filter: (page) =>
         !/-cover\/?$/.test(page) &&
         !/\/deck\/?$/.test(page) &&
-        !/\/(impressum|privacy-policy|terms-and-conditions)\/?$/.test(page),
+        !/\/(impressum|privacy-policy|terms-and-conditions)\/?$/.test(page) &&
+        // hexaplan docs: shared concept pages are built under both trees; only the
+        // Grasshopper copy is canonical (spec section 4.4).
+        !/\/hexaplan\/docs\/python\/concepts\//.test(page),
       // Stamp each URL with its source file's last git commit date. Best-effort:
       // falls back to no lastmod if git history is unavailable at build time.
       serialize: serializeLastmod,

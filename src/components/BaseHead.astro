@@ -10,7 +10,7 @@ const locale = getLocale(Astro.params, Astro.url)
 
 type Props = SiteMeta;
 
-const { articleDate, modifiedDate, description, coverImage, socialImage, coverAlt, title, viewTransition, alternateLocales } =
+const { articleDate, modifiedDate, description, coverImage, socialImage, coverAlt, title, viewTransition, alternateLocales, canonicalPath } =
   Astro.props;
 
 // hreflang alternates. Strip the current locale prefix to get the bare path,
@@ -33,7 +33,7 @@ const siteTitle =
   title === siteConfig.title
     ? siteConfig.title
     : title;
-const canonicalURL = new URL(Astro.url.pathname, Astro.site);
+const canonicalURL = new URL(canonicalPath ?? Astro.url.pathname, Astro.site);
 // Social previews need a raster image: WhatsApp, Facebook, LinkedIn and X all
 // ignore an SVG og:image and show no card at all. Pages with a vector cover
 // pass a raster twin as socialImage; anything still vectorial falls back to
