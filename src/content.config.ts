@@ -275,7 +275,7 @@ const deckSchema = z.object({
   CoverFit: z.enum(["cover", "contain"]).optional().nullable(),
 });
 
-// hexaplan docs (spec 2026-11-25-hexaplan-docs-design.md). The folder is git-ignored and
+// hexaplan docs (spec: hexaplan repo, docs/superpowers/specs/2026-11-25-hexaplan-docs-design.md). The folder is git-ignored and
 // absent in CI, so this collection is empty there and no docs route is built.
 const hexaplanDocsSchema = z.object({
   title: z.string(),

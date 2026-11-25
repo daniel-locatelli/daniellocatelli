@@ -1,6 +1,6 @@
 /**
  * Pure logic for the hexaplan documentation section (/hexaplan/docs/).
- * Spec: docs/superpowers/specs/2026-11-25-hexaplan-docs-design.md, section 4.
+ * Spec: hexaplan repo, docs/superpowers/specs/2026-11-25-hexaplan-docs-design.md, section 4.
  * The folder path is the identifier: <locale>/<tree>/<section>/<page>, or
  * <locale>/shared/concepts/<page> for a page shown in both trees.
  */
