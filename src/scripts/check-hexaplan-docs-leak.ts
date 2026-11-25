@@ -21,10 +21,13 @@ function walk(dir: string) {
     if (stat.isDirectory()) {
       if (full.replaceAll("\\", "/").includes("/hexaplan/docs")) hits.push(`${full}: docs route`);
       walk(full);
-    } else if (/\.(html|xml|txt|md|json|js|pf_meta|pf_fragment)$/.test(name) || name.includes("pagefind")) {
+    } else if (/\.(html|xml|txt|md|json|js|mjs|cjs|css|svg|webmanifest|pf_meta|pf_fragment)$/.test(name) || name.includes("pagefind")) {
       const text = fs.readFileSync(full, "utf8");
       if (text.includes(SENTINEL)) hits.push(`${full}: sentinel`);
-      if (text.includes("/hexaplan/docs/")) hits.push(`${full}: docs URL`);
+      // Server bundles carry the route pattern and URL helper as code even when the folder is
+      // absent, so only the sentinel (actual docs content) is meaningful there.
+      const isServerCode = /\.(mjs|cjs)$/.test(name);
+      if (!isServerCode && text.includes("/hexaplan/docs/")) hits.push(`${full}: docs URL`);
     }
   }
 }

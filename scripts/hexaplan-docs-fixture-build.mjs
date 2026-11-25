@@ -13,8 +13,8 @@ if (fs.existsSync(target)) {
 const sh = (cmd, env = {}) => execSync(cmd, { stdio: "inherit", env: { ...process.env, ...env } });
 const read = (p) => fs.readFileSync(p, "utf8");
 
-fs.cpSync("tests/fixtures/hexaplan-docs", target, { recursive: true });
 try {
+  fs.cpSync("tests/fixtures/hexaplan-docs", target, { recursive: true });
   sh("pnpm exec astro build", { HEXAPLAN_DOCS_LOCAL_BUILD: "1" });
   const out = "dist/client";
   const base = `${out}/hexaplan/docs`;
@@ -24,8 +24,12 @@ try {
   const py = read(`${base}/python/concepts/curvature-regions/index.html`);
   assert.match(py, /<link href="[^"]*\/hexaplan\/docs\/grasshopper\/concepts\/curvature-regions\/" rel="canonical">/);
   assert.match(py, /data-pagefind-ignore/);
+  const gh = read(`${base}/grasshopper/concepts/curvature-regions/index.html`);
+  assert.doesNotMatch(gh, /data-pagefind-ignore/, "canonical copy stays indexable");
   const sitemap = fs.readdirSync(out).filter((f) => f.startsWith("sitemap"))
     .map((f) => read(`${out}/${f}`)).join("");
+  assert.ok(sitemap.length > 0, "no sitemap file found");
+  assert.match(sitemap, /hexaplan\/docs\/grasshopper\/concepts\//, "shared page listed under grasshopper");
   assert.doesNotMatch(sitemap, /hexaplan\/docs\/python\/concepts/);
   const install = read(`${base}/grasshopper/getting-started/install/index.html`);
   assert.match(install, /href="\/hexaplan\/docs\/python\/getting-started\/quick-start\/"/, "tab switch uses the counterpart");
@@ -34,5 +38,8 @@ try {
   fs.rmSync(target, { recursive: true, force: true });
 }
 // Enabled-to-disabled: a rebuild without the fixtures must pass the leak check.
-sh("pnpm exec astro build && pnpm check:hexaplan-docs-leak");
+const cleanEnv = { ...process.env };
+delete cleanEnv.HEXAPLAN_DOCS_LOCAL_BUILD;
+execSync("pnpm exec astro build && pnpm check:hexaplan-docs-leak", { stdio: "inherit", env: cleanEnv });
+assert.ok(!fs.existsSync("dist/client/hexaplan/docs"), "docs output remains after disabled rebuild");
 console.log("fixture build: disabled rebuild clean");
