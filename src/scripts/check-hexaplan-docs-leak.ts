@@ -1,13 +1,18 @@
 /**
  * Post-build: fails if any hexaplan docs output exists (spec section 5).
  * In CI the content folder is absent, so this proves nothing leaked through the
- * sitemap, llms.txt, .md twins, Pagefind or the chat profile. Locally, with the
+ * sitemap, llms.txt, .md twins or the chat profile. Locally, with the
  * junction present, a production build fails unless HEXAPLAN_DOCS_LOCAL_BUILD=1:
  * a guard against deploying from a machine that has the draft.
  */
 import fs from "node:fs";
 import path from "node:path";
 import { SENTINEL } from "../lib/hexaplan-docs";
+
+if (!fs.existsSync("dist/client/index.html")) {
+  console.error("hexaplan docs leak check FAILED: build output missing (dist/client/index.html); run the build first.");
+  process.exit(1);
+}
 
 const allowed = process.env.HEXAPLAN_DOCS_LOCAL_BUILD === "1";
 const roots = ["dist", "src/generated/chat-profile"];

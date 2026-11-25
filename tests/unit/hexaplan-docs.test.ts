@@ -108,3 +108,18 @@ test("tab switch: shared page to its twin, counterpart, else first page", () => 
   assert.equal(switchTarget(pages, get("grasshopper/guides/sizing"))!.slug, "python/guides/sizing-eta");
   assert.equal(switchTarget(pages, get("python/guides/ifc"))!.slug, "grasshopper/getting-started/install");
 });
+
+test("prev/next find the current page by slug, not object identity", () => {
+  const { pages } = buildDocs([e("en/python/getting-started/install", 1), e("en/python/guides/a", 1)]);
+  const install = pages.find((p) => p.page === "install")!;
+  const a = pages.find((p) => p.page === "a")!;
+  assert.equal(prevNext(pages, { ...a }).prev, install);
+  assert.equal(prevNext(pages, { ...install }).next, a);
+});
+
+test("a concepts section outside shared/ is rejected", () => {
+  assert.throws(
+    () => buildDocs([e("en/python/concepts/x")]),
+    (err: Error) => /concepts.*shared/.test(err.message),
+  );
+});

@@ -233,7 +233,10 @@ async function cacheFavicon(
 }
 
 async function collectHrefs(logger: AstroIntegrationLogger): Promise<string[]> {
-  const files = await glob("src/content/**/*.{md,mdx}", { absolute: true });
+  const files = await glob("src/content/**/*.{md,mdx}", {
+    absolute: true,
+    ignore: ["src/content/hexaplan-docs/**"],
+  });
   const set = new Set<string>();
   await Promise.all(
     files.map(async (file) => {

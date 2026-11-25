@@ -1,7 +1,7 @@
 // Spec section 5 "Fixture test": with the fixtures copied in, the docs routes exist and
 // the shared-page rules hold; after removing them, a rebuild has no docs path.
 // Refuses to run if src/content/hexaplan-docs already exists (a real junction or copy).
-import { execSync } from "node:child_process";
+import { execSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import assert from "node:assert/strict";
 
@@ -36,6 +36,15 @@ try {
   console.log("fixture build: routes, canonical, pagefind-ignore, sitemap and tab switch OK");
 } finally {
   fs.rmSync(target, { recursive: true, force: true });
+}
+// Negative proof: with docs output present and the opt-in unset, the guard must fire.
+{
+  const strictEnv = { ...process.env };
+  delete strictEnv.HEXAPLAN_DOCS_LOCAL_BUILD;
+  const r = spawnSync("pnpm check:hexaplan-docs-leak", { shell: true, encoding: "utf8", env: strictEnv });
+  assert.equal(r.status, 1, `leak guard should exit 1 over docs output, got ${r.status}`);
+  assert.match(`${r.stdout}${r.stderr}`, /FAILED/, "leak guard output should say FAILED");
+  console.log("fixture build: leak guard fires on docs output");
 }
 // Enabled-to-disabled: a rebuild without the fixtures must pass the leak check.
 const cleanEnv = { ...process.env };

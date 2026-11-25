@@ -79,6 +79,7 @@ export function buildDocs(entries: DocEntry[]): { pages: DocPage[]; indexes: Map
       problems.push(`${entry.id}: unknown section "${section}"`);
       continue;
     }
+    if (section === "concepts") problems.push(`${entry.id}: concepts are shared, put the page under ${locale}/shared/concepts/`);
     pages.push({ locale, tree, section, page, slug: `${tree}/${section}/${page}`, shared: false, canonical: true, entry });
   }
 
@@ -124,7 +125,7 @@ const flat = (pages: DocPage[], locale: string, tree: Tree) => sidebarFor(pages,
 
 export function prevNext(pages: DocPage[], current: DocPage): { prev?: DocPage; next?: DocPage } {
   const list = flat(pages, current.locale, current.tree);
-  const i = list.indexOf(current);
+  const i = list.findIndex((p) => p.slug === current.slug);
   return { prev: i > 0 ? list[i - 1] : undefined, next: i >= 0 && i < list.length - 1 ? list[i + 1] : undefined };
 }
 
