@@ -1,0 +1,27 @@
+---
+import { docsUrl, type DocPage, type SectionId } from "@/lib/hexaplan-docs";
+
+interface Props {
+  sidebar: { id: SectionId; label: string; items: DocPage[] }[];
+  page: DocPage;
+  locale: string;
+}
+const { sidebar, page, locale } = Astro.props;
+---
+
+{sidebar.map((s) => (
+  <div class="mb-5">
+    <p class="mb-1 text-sm font-semibold">{s.label}</p>
+    <ul class="space-y-1 text-sm">
+      {s.items.map((p) => (
+        <li>
+          <a
+            href={docsUrl(locale, p.slug)}
+            aria-current={p === page ? "page" : undefined}
+            class:list={[p === page ? "font-medium text-neutral-900 dark:text-neutral-100" : "text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100"]}
+          >{p.entry.data.title}</a>
+        </li>
+      ))}
+    </ul>
+  </div>
+))}

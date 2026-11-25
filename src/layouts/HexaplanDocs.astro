@@ -1,0 +1,96 @@
+---
+/**
+ * Layout of the hexaplan docs (spec section 4.3): tabs, sidebar, contents list,
+ * previous/next. `page` is undefined on the overview (no tab active, no sidebar).
+ */
+import type { MarkdownHeading } from "astro";
+import Base from "@/layouts/Base.astro";
+import HexaplanDocsSidebar from "@/components/HexaplanDocsSidebar.astro";
+import {
+  TREES,
+  TREE_LABELS,
+  sidebarFor,
+  prevNext,
+  switchTarget,
+  docsUrl,
+  type DocPage,
+} from "@/lib/hexaplan-docs";
+
+interface Props {
+  page?: DocPage;
+  pages: DocPage[];
+  locale: string;
+  title: string;
+  description: string;
+  headings: MarkdownHeading[];
+  modifiedDate?: string;
+}
+const { page, pages, locale, title, description, headings, modifiedDate } = Astro.props;
+
+const tabs = TREES.map((tree) => {
+  const first = sidebarFor(pages, locale, tree)[0]?.items[0];
+  const target = page && page.tree !== tree ? switchTarget(pages, page) : page?.tree === tree ? page : first;
+  return { tree, label: TREE_LABELS[tree], href: target ? docsUrl(locale, target.slug) : undefined, active: page?.tree === tree };
+});
+const sidebar = page ? sidebarFor(pages, locale, page.tree) : [];
+const { prev, next } = page ? prevNext(pages, page) : {};
+const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const canonicalPath = page && !page.canonical ? docsUrl(locale, `grasshopper/${page.section}/${page.page}`) : undefined;
+---
+
+<Base meta={{ title, description, slug: "hexaplan/docs", modifiedDate, canonicalPath, alternateLocales: [locale] }}>
+  <div class="mx-auto max-w-7xl px-4 py-8" data-pagefind-ignore={page && !page.canonical ? "all" : undefined}>
+    <nav aria-label="Documentation" class="mb-6 flex items-center gap-6 border-b border-neutral-200 dark:border-neutral-800">
+      {tabs.map((t) =>
+        t.href ? (
+          <a
+            href={t.href}
+            aria-current={t.active ? "page" : undefined}
+            class:list={[
+              "relative -mb-px border-b-2 pb-2 text-base font-medium transition-colors",
+              t.active ? "border-current text-neutral-900 dark:text-neutral-100" : "border-transparent text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100",
+            ]}
+          >{t.label}</a>
+        ) : null,
+      )}
+    </nav>
+
+    <div class:list={["grid gap-8", page ? "lg:grid-cols-[14rem_minmax(0,1fr)_12rem]" : ""]}>
+      {page && (
+        <details class="lg:hidden">
+          <summary class="cursor-pointer text-sm font-medium">Menu</summary>
+          <div class="mt-3"><HexaplanDocsSidebar sidebar={sidebar} page={page} locale={locale} /></div>
+        </details>
+      )}
+      {page && (
+        <aside aria-label={`${TREE_LABELS[page.tree]} documentation`} class="hidden lg:block">
+          <HexaplanDocsSidebar sidebar={sidebar} page={page} locale={locale} />
+        </aside>
+      )}
+
+      <article class="prose min-w-0 max-w-none dark:prose-invert">
+        <h1>{title}</h1>
+        <slot />
+        {page && (prev || next) && (
+          <nav aria-label="Previous and next" class="not-prose mt-10 flex justify-between gap-4 text-sm">
+            {prev ? <a href={docsUrl(locale, prev.slug)}>← {prev.entry.data.title}</a> : <span />}
+            {next ? <a href={docsUrl(locale, next.slug)}>{next.entry.data.title} →</a> : <span />}
+          </nav>
+        )}
+      </article>
+
+      {page && toc.length > 0 && (
+        <aside aria-label="On this page" class="hidden text-sm lg:block">
+          <p class="mb-1 font-semibold">On this page</p>
+          <ul class="space-y-1">
+            {toc.map((h) => (
+              <li class:list={[h.depth === 3 && "pl-3"]}>
+                <a href={`#${h.slug}`} class="text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100">{h.text}</a>
+              </li>
+            ))}
+          </ul>
+        </aside>
+      )}
+    </div>
+  </div>
+</Base>
