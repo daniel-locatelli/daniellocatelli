@@ -40,8 +40,8 @@ const pickerSlug = page ? `hexaplan/docs/${page.slug}` : "hexaplan/docs";
 ---
 
 <Base meta={{ title, description, slug: pickerSlug, modifiedDate, canonicalPath, alternateLocales: [locale] }}>
-  <div class="mx-auto max-w-7xl px-4 py-8" data-pagefind-ignore={page && !page.canonical ? "all" : undefined}>
-    <nav aria-label="Documentation" class="mb-6 flex items-center gap-6 border-b border-neutral-200 dark:border-neutral-800">
+  <div class="mx-auto max-w-7xl px-4 pb-8 pt-24" data-pagefind-ignore={page && !page.canonical ? "all" : undefined}>
+    <nav aria-label="Documentation" class="mb-6 flex items-center gap-6 border-b border-zinc-800">
       {tabs.map((t) =>
         t.href ? (
           <a
@@ -49,7 +49,7 @@ const pickerSlug = page ? `hexaplan/docs/${page.slug}` : "hexaplan/docs";
             aria-current={t.active ? "page" : undefined}
             class:list={[
               "relative -mb-px border-b-2 pb-2 text-base font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-500",
-              t.active ? "border-current text-neutral-900 dark:text-neutral-100" : "border-transparent text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100",
+              t.active ? "border-green-400 text-white" : "border-transparent text-white/70 hover:text-white",
             ]}
           >{t.label}</a>
         ) : null,
@@ -86,7 +86,7 @@ const pickerSlug = page ? `hexaplan/docs/${page.slug}` : "hexaplan/docs";
           <ul class="space-y-1">
             {toc.map((h) => (
               <li class:list={[h.depth === 3 && "pl-3"]}>
-                <a href={`#${h.slug}`} class="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-500 text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100">{h.text}</a>
+                <a href={`#${h.slug}`} class="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-500 text-white/70 hover:text-white">{h.text}</a>
               </li>
             ))}
           </ul>

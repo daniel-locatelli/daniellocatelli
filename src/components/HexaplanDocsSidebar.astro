@@ -18,7 +18,7 @@ const { sidebar, page, locale } = Astro.props;
           <a
             href={docsUrl(locale, p.slug)}
             aria-current={p.slug === page.slug ? "page" : undefined}
-            class:list={["focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-500", p.slug === page.slug ? "font-medium text-neutral-900 dark:text-neutral-100" : "text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100"]}
+            class:list={["focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-500", p.slug === page.slug ? "font-semibold text-green-400" : "text-white/70 hover:text-white"]}
           >{p.entry.data.title}</a>
         </li>
       ))}
