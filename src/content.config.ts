@@ -275,6 +275,17 @@ const deckSchema = z.object({
   CoverFit: z.enum(["cover", "contain"]).optional().nullable(),
 });
 
+// hexaplan docs (spec 2026-11-25-hexaplan-docs-design.md). The folder is git-ignored and
+// absent in CI, so this collection is empty there and no docs route is built.
+const hexaplanDocsSchema = z.object({
+  title: z.string(),
+  description: z.string(),
+  order: z.number(),
+  counterpart: z.string().optional(),
+  generated: z.object({ from: z.string(), version: z.string(), commit: z.string() }).optional(),
+  Updated: z.string().optional(),
+});
+
 export const collections = {
   projects: contentCollection("./src/content/projects"),
   research: contentCollection("./src/content/research"),
@@ -305,4 +316,8 @@ export const collections = {
   scholarships: contentCollection("./src/content/scholarships"),
   certifications: contentCollection("./src/content/certifications"),
   "courses-attended": contentCollection("./src/content/courses-attended"),
+  hexaplanDocs: defineCollection({
+    loader: glob({ pattern: "{en,pt,de}/**/*.md", base: "./src/content/hexaplan-docs" }),
+    schema: hexaplanDocsSchema,
+  }),
 };
