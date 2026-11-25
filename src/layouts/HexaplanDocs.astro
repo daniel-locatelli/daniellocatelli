@@ -36,9 +36,10 @@ const sidebar = page ? sidebarFor(pages, locale, page.tree) : [];
 const { prev, next } = page ? prevNext(pages, page) : {};
 const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
 const canonicalPath = page && !page.canonical ? docsUrl(locale, `grasshopper/${page.section}/${page.page}`) : undefined;
+const pickerSlug = page ? `hexaplan/docs/${page.slug}` : "hexaplan/docs";
 ---
 
-<Base meta={{ title, description, slug: "hexaplan/docs", modifiedDate, canonicalPath, alternateLocales: [locale] }}>
+<Base meta={{ title, description, slug: pickerSlug, modifiedDate, canonicalPath, alternateLocales: [locale] }}>
   <div class="mx-auto max-w-7xl px-4 py-8" data-pagefind-ignore={page && !page.canonical ? "all" : undefined}>
     <nav aria-label="Documentation" class="mb-6 flex items-center gap-6 border-b border-neutral-200 dark:border-neutral-800">
       {tabs.map((t) =>
@@ -47,7 +48,7 @@ const canonicalPath = page && !page.canonical ? docsUrl(locale, `grasshopper/${p
             href={t.href}
             aria-current={t.active ? "page" : undefined}
             class:list={[
-              "relative -mb-px border-b-2 pb-2 text-base font-medium transition-colors",
+              "relative -mb-px border-b-2 pb-2 text-base font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-500",
               t.active ? "border-current text-neutral-900 dark:text-neutral-100" : "border-transparent text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100",
             ]}
           >{t.label}</a>
@@ -73,8 +74,8 @@ const canonicalPath = page && !page.canonical ? docsUrl(locale, `grasshopper/${p
         <slot />
         {page && (prev || next) && (
           <nav aria-label="Previous and next" class="not-prose mt-10 flex justify-between gap-4 text-sm">
-            {prev ? <a href={docsUrl(locale, prev.slug)}>← {prev.entry.data.title}</a> : <span />}
-            {next ? <a href={docsUrl(locale, next.slug)}>{next.entry.data.title} →</a> : <span />}
+            {prev ? <a href={docsUrl(locale, prev.slug)} class="underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-500">← {prev.entry.data.title}</a> : <span />}
+            {next ? <a href={docsUrl(locale, next.slug)} class="underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-500">{next.entry.data.title} →</a> : <span />}
           </nav>
         )}
       </article>
@@ -85,7 +86,7 @@ const canonicalPath = page && !page.canonical ? docsUrl(locale, `grasshopper/${p
           <ul class="space-y-1">
             {toc.map((h) => (
               <li class:list={[h.depth === 3 && "pl-3"]}>
-                <a href={`#${h.slug}`} class="text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100">{h.text}</a>
+                <a href={`#${h.slug}`} class="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-500 text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100">{h.text}</a>
               </li>
             ))}
           </ul>
