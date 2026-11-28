@@ -10,7 +10,7 @@ Tags:
 Authors:
   - Daniel Nunes Locatelli
 DateStart: "2026-08-19"
-Updated: "2026-11-11"
+Updated: "2026-11-28"
 Link:
   Text: daniel-locatelli/skills no GitHub
   Href: https://github.com/daniel-locatelli/skills
@@ -67,11 +67,12 @@ Uma skill, sobre a qualidade do que envio para repositórios de outras pessoas: 
 
 ### Pesquisa
 
-Duas skills para trabalhar com fontes, ambas públicas. A **citing-sources** entra em ação antes que qualquer citação chegue a uma resposta, a um comentário de código ou a um documento: o agente procura a obra (no Zotero, no meu próprio acervo, no Crossref, no arXiv, no OpenAlex) e copia autores, título, veículo, ano e link do registro, em vez de escrevê-los de memória, que é de onde vêm as referências inventadas. A **using-zotero** lê e escreve numa biblioteca do Zotero por sua API local: busca itens, verifica se um DOI já está lá, lê anotações, adiciona artigos e os organiza em coleções.
+Três skills para trabalhar com fontes, todas públicas. A **citing-sources** entra em ação antes que qualquer citação chegue a uma resposta, a um comentário de código ou a um documento: o agente procura a obra (no Zotero, no meu próprio acervo, no Crossref, no arXiv, no OpenAlex) e copia autores, título, veículo, ano e link do registro, em vez de escrevê-los de memória, que é de onde vêm as referências inventadas. A **searching-literature** encontra os artigos para começo de conversa: busca por palavras-chave, o que um artigo cita e quem o cita, e se um preprint do arXiv foi publicado depois, no OpenAlex e no Semantic Scholar. Cada linha mostra se o artigo já está no meu Zotero, e cada resposta diz o que não conseguiu estabelecer, em vez de adivinhar. A **using-zotero** lê e escreve numa biblioteca do Zotero por sua API local: busca itens, verifica se um DOI já está lá, lê anotações, adiciona artigos e os organiza em coleções.
 
 | Skill | O que faz |
 | --- | --- |
 | **citing-sources** | Confere cada citação antes de escrevê-la e a copia do registro |
+| **searching-literature** | Encontra trabalhos relacionados, citações e versões publicadas no OpenAlex e no Semantic Scholar |
 | **using-zotero** | Lê e escreve numa biblioteca do Zotero por sua API local |
 
 ### Pessoal

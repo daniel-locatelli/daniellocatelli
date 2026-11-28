@@ -10,7 +10,7 @@ Tags:
 Authors:
   - Daniel Nunes Locatelli
 DateStart: "2026-08-19"
-Updated: "2026-11-11"
+Updated: "2026-11-28"
 Link:
   Text: daniel-locatelli/skills auf GitHub
   Href: https://github.com/daniel-locatelli/skills
@@ -67,11 +67,12 @@ Ein Skill, der die Qualität dessen betrifft, was ich in fremde Repositories sch
 
 ### Forschung
 
-Zwei Skills für die Arbeit mit Quellen, beide öffentlich. **citing-sources** greift, bevor irgendeine Quellenangabe in eine Antwort, einen Code-Kommentar oder ein Dokument gelangt: Der Agent schlägt das Werk nach (in Zotero, meiner eigenen Bibliothek, Crossref, arXiv, OpenAlex) und übernimmt Autoren, Titel, Publikationsort, Jahr und Link aus dem Datensatz, statt sie aus dem Gedächtnis zu schreiben, denn genau daher kommen erfundene Referenzen. **using-zotero** liest und schreibt eine Zotero-Bibliothek über ihre lokale API: Einträge suchen, prüfen, ob eine DOI schon vorhanden ist, Annotationen lesen, Paper hinzufügen und in Sammlungen ablegen.
+Drei Skills für die Arbeit mit Quellen, alle öffentlich. **citing-sources** greift, bevor irgendeine Quellenangabe in eine Antwort, einen Code-Kommentar oder ein Dokument gelangt: Der Agent schlägt das Werk nach (in Zotero, meiner eigenen Bibliothek, Crossref, arXiv, OpenAlex) und übernimmt Autoren, Titel, Publikationsort, Jahr und Link aus dem Datensatz, statt sie aus dem Gedächtnis zu schreiben, denn genau daher kommen erfundene Referenzen. **searching-literature** findet die Paper überhaupt erst: Stichwortsuche, was ein Paper zitiert und wer es zitiert, und ob ein arXiv-Preprint später veröffentlicht wurde, über OpenAlex und Semantic Scholar. Jede Zeile zeigt, ob das Paper schon in meinem Zotero ist, und jede Antwort sagt, was sie nicht klären konnte, statt zu raten. **using-zotero** liest und schreibt eine Zotero-Bibliothek über ihre lokale API: Einträge suchen, prüfen, ob eine DOI schon vorhanden ist, Annotationen lesen, Paper hinzufügen und in Sammlungen ablegen.
 
 | Skill | Was er tut |
 | --- | --- |
 | **citing-sources** | Schlägt jede Quellenangabe nach, bevor sie geschrieben wird, und übernimmt sie aus dem Datensatz |
+| **searching-literature** | Findet verwandte Arbeiten, Zitationen und veröffentlichte Fassungen über OpenAlex und Semantic Scholar |
 | **using-zotero** | Liest und schreibt eine Zotero-Bibliothek über ihre lokale API |
 
 ### Persönlich
