@@ -70,10 +70,11 @@ an entry whenever Daniel corrects pt wording, in chat or by editing a file
 (see the rule in `CLAUDE.md` and the `reviewing-translations` skill). An entry
 records what was wrong, so "kept" decisions belong here too.
 
-Manual edits harvested through commit: `4099481`
+Manual edits harvested through commit: `86636fd7`
 
 | Date | Where | Before | After | Why |
 | --- | --- | --- | --- | --- |
+| 2026-11-28 | research (agent skills) | encontra os artigos para começo de conversa / busca por palavras-chave, o que um artigo cita ..., e se ... / Cada linha mostra / o que não conseguiu estabelecer | vem antes: é ela que encontra os artigos / Ela busca por palavras-chave, mostra o que um artigo cita ... e verifica se ... / Cada resultado mostra / o que não conseguiu confirmar | "Para começo de conversa" means "for starters"; a list mixing a noun with o que/se clauses; no table on the page for "linha" (en "Each row" and de fixed too); "estabelecer" calques "establish". Accepted by Daniel. |
 | 2026-11-19 | portfolio website (project) | e existe uma vez em cada idioma | e há uma versão dele em cada idioma | No clear subject; "existe uma vez" reads oddly. |
 | 2026-11-19 | portfolio website (project) | As traduções partem do sentido, não de cada palavra | As traduções partem do sentido, e não palavra por palavra | The set phrase is "palavra por palavra". |
 | 2026-11-19 | portfolio website (project) | uma mudança que estrague alguma delas aparece antes de chegar aos visitantes | uma mudança que estrague alguma delas é percebida antes que os visitantes a vejam | Read as if the change reaches the visitors. |
