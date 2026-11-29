@@ -84,7 +84,11 @@ describe("CLI fix round 1", () => {
     let out = "";
     w.stdout.on("data", (d) => (out += d));
     try {
-      await new Promise((r) => setTimeout(r, 2500));
+      await new Promise<void>((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error("no stdout within 10s")), 10_000);
+      w.stdout.once("data", () => { clearTimeout(t); resolve(); });
+    });
+    await new Promise((r) => setTimeout(r, 100)); // let the rest of the chunk arrive
     } finally { w.kill(); }
     const lines = out.split(/\r?\n/).filter((l) => l.trim());
     assert.ok(lines.length >= 1);
@@ -107,6 +111,7 @@ describe("CLI fix round 1", () => {
     assert.equal(cli(ref.root, ["log", ref.key, "m-0012", "--reply", "hi", "--status", "working"]).status, 8);
     assert.equal(cli(ref.root, ["log", ref.key, "m-9999", "--reply", "hi", "--status", "done"]).status, 2);
     assert.equal(before, 2);
+    assert.equal(mid, before + 2);
     assert.equal(readLog(ref).entries.length, mid);
   });
 
@@ -127,6 +132,9 @@ describe("watchDeck heartbeat failure", () => {
     const ref = tempDeck();
     mkdirSync(join(ref.work, "heartbeat"), { recursive: true }); // writeFileSync on it throws EISDIR
     const lines: string[] = [];
+    const errs: string[] = [];
+    const realWrite = process.stderr.write;
+    process.stderr.write = ((s: string | Uint8Array) => { errs.push(String(s)); return true; }) as typeof process.stderr.write;
     const ac = new AbortController();
     const run = watchDeck(ref, { emit: (l) => lines.push(l), intervalMs: 20, heartbeatMs: 20, signal: ac.signal });
     await new Promise((r) => setTimeout(r, 60));
@@ -134,6 +142,8 @@ describe("watchDeck heartbeat failure", () => {
     await new Promise((r) => setTimeout(r, 150));
     ac.abort();
     await run;
+    process.stderr.write = realWrite;
     assert.equal(lines.length, 1);
+    assert.ok(errs.some((e) => e.startsWith("heartbeat:")));
   });
 });

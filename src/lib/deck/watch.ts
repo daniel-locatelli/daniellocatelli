@@ -29,8 +29,9 @@ export async function watchDeck(ref: DeckRef, opts: WatchOpts): Promise<void> {
   while (!opts.signal?.aborted) {
     const now = Date.now();
     if (now - lastBeat >= (opts.heartbeatMs ?? 5000)) {
-      try { writeFileSync(join(ref.work, "heartbeat"), String(now)); lastBeat = now; }
-      catch (e) { process.stderr.write(`heartbeat: ${(e as Error)?.message ?? e}\n`); } // retried next tick
+      lastBeat = now; // also on failure: one report per beat interval, not per tick
+      try { writeFileSync(join(ref.work, "heartbeat"), String(now)); }
+      catch (e) { process.stderr.write(`heartbeat: ${(e as Error)?.message ?? e}\n`); } // retried at the next beat
     }
     try {
       const r = readLog(ref, cursor);

@@ -1,6 +1,6 @@
 /**
  * Deck CLI for agents and for hand-testing. Run from the site root:
- *   node --import tsx src/scripts/deck.ts <command> <deck key> ...   (or: pnpm deck ...)
+ *   node --import tsx src/scripts/deck.ts <command> <deck key> ...   (pnpm deck ... is humans only: pnpm adds lines to stdout)
  * DECK_ROOT overrides the site root (tests, the agent-loop slice).
  * See docs/slides/AUTHORING.md and the creating-presentations skill.
  */
