@@ -184,6 +184,11 @@ function yamlObject(body: string): Record<string, unknown> {
 
 const jsonExpr = (v: string): string => JSON.stringify(v).replace(/</g, "\\u003c");
 
+/** Whether the field is written on the slide at all, whatever its value; never parses the YAML, so never throws on it. */
+export function hasField(seg: SlideSeg, f: Field): boolean {
+  return hasRaw(seg, f);
+}
+
 function hasRaw(seg: SlideSeg, f: Field): boolean {
   if (seg.syntax === "yaml") return keyExtent(yamlParts(seg.body).inner, f) !== null;
   return attrs(openTag(seg.body).tag).some((x) => x.name === f);
