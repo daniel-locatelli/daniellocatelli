@@ -1,10 +1,10 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { tempDeck } from "./deck-helpers";
 import { compileCheck, getSlide, putSlide, insertAfter, removeSlide, outPath, SpliceError, readDeck, writeDeck } from "../../src/lib/deck/splice";
-import { getField, getNotes, setNotes, slideIndex, slideSegs, setField, type SlideSeg } from "../../src/lib/deck/blocks";
+import { replaceSlideAt, getField, getNotes, setNotes, slideIndex, slideSegs, setField, type SlideSeg } from "../../src/lib/deck/blocks";
 import { readLog } from "../../src/lib/deck/log";
 import { saveNotes } from "../../src/lib/deck/actions";
 
@@ -241,4 +241,41 @@ describe("CRLF working tree (core.autocrlf=true)", () => {
       assert.ok(allCrlf(out), "every line ending is CRLF");
     });
   }
+});
+
+describe("Windows robustness", () => {
+  const eperm = () => Object.assign(new Error("locked"), { code: "EPERM" });
+  const exdev = () => Object.assign(new Error("cross-device"), { code: "EXDEV" });
+
+  test("a locked history file does not abort the deck write", async () => {
+    const ref = tempDeck(DECK);
+    mkdirSync(join(ref.work, "history"), { recursive: true });
+    for (let k = 0; k < 105; k++) writeFileSync(join(ref.work, "history", `${String(k).padStart(4, "0")}.mdx`), "x");
+    const deck = readDeck(ref);
+    const i = slideIndex(deck, "s-0002");
+    await writeDeck(ref, replaceSlideAt(deck, i, setField(deck.segments[i] as SlideSeg, "chapter", "Z")), { unlink: () => { throw eperm(); } });
+    assert.match(readFileSync(ref.file, "utf8"), /chapter: "Z"/);
+  });
+
+  test("the temp file lives in the runtime folder, not next to the deck", async () => {
+    const ref = tempDeck(DECK);
+    const seen: string[] = [];
+    await writeDeck(ref, readDeck(ref), { rename: (from, to) => { seen.push(from); renameSync(from, to); } });
+    assert.equal(seen.length, 1);
+    assert.ok(seen[0].startsWith(ref.work), seen[0]);
+    assert.deepEqual(readdirSync(dirname(ref.file)), ["deck.mdx"]);
+  });
+
+  test("a cross-device rename falls back to a temp file next to the deck", async () => {
+    const ref = tempDeck(DECK);
+    const seen: string[] = [];
+    await writeDeck(ref, readDeck(ref), {
+      rename: (from, to) => { seen.push(from); if (from.startsWith(ref.work)) throw exdev(); renameSync(from, to); },
+    });
+    assert.equal(seen.length, 2);
+    assert.ok(seen[1].startsWith(dirname(ref.file)));
+    assert.deepEqual(readdirSync(dirname(ref.file)), ["deck.mdx"]);
+    assert.deepEqual(readdirSync(ref.work).filter((f) => f.includes(".tmp-")), []);
+    assert.equal(readFileSync(ref.file, "utf8"), DECK);
+  });
 });

@@ -44,25 +44,46 @@ export async function compileCheck(code: string, file: string): Promise<void> {
   }
 }
 
-function snapshot(ref: DeckRef): void {
+function snapshot(ref: DeckRef, unlink: (p: string) => void): void {
   const dir = join(ref.work, "history");
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, `${Date.now()}-${process.pid}-${Math.random().toString(36).slice(2, 6)}.mdx`), readFileSync(ref.file));
   const files = readdirSync(dir).sort();
-  for (const f of files.slice(0, Math.max(0, files.length - HISTORY_KEEP))) unlinkSync(join(dir, f));
+  // Pruning is housekeeping: a locked old copy (EPERM/EBUSY on Windows) must not abort the deck write.
+  for (const f of files.slice(0, Math.max(0, files.length - HISTORY_KEEP))) {
+    try { unlink(join(dir, f)); } catch { /* retried at the next snapshot */ }
+  }
 }
 
 /** Caller holds the lock. Compile check, history copy, atomic replace. */
-export async function writeDeck(ref: DeckRef, deck: B.Deck, opts: { check?: boolean } = {}): Promise<void> {
+export interface WriteOpts {
+  check?: boolean;
+  /** Test seams for the OS calls. */
+  unlink?: (path: string) => void;
+  rename?: (from: string, to: string) => void;
+}
+
+/** The temp file is staged in ref.work (not in src/content, where the dev server watches); EXDEV falls back to a temp file next to the deck. */
+export async function writeDeck(ref: DeckRef, deck: B.Deck, opts: WriteOpts = {}): Promise<void> {
+  const rename = opts.rename ?? renameSync;
   const code = B.serializeDeck(deck);
   if (opts.check !== false) await compileCheck(code, ref.file);
-  snapshot(ref);
-  const tmp = `${ref.file}.tmp-${process.pid}`;
+  snapshot(ref, opts.unlink ?? unlinkSync);
+  let tmp = join(ref.work, `deck.mdx.tmp-${process.pid}`);
+  let crossDevice = false;
   writeFileSync(tmp, code);
   for (let attempt = 0; ; attempt++) {
-    try { renameSync(tmp, ref.file); return; }
+    try { rename(tmp, ref.file); return; }
     catch (e) {
       const c = (e as NodeJS.ErrnoException).code;
+      if (c === "EXDEV" && !crossDevice) {
+        crossDevice = true;
+        try { unlinkSync(tmp); } catch { /* already gone */ }
+        tmp = `${ref.file}.tmp-${process.pid}`;
+        writeFileSync(tmp, code);
+        attempt--;
+        continue;
+      }
       if (attempt >= RENAME_RETRIES || (c !== "EPERM" && c !== "EBUSY" && c !== "EACCES")) {
         try { unlinkSync(tmp); } catch { /* already gone */ }
         throw e;
