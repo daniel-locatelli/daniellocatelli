@@ -138,3 +138,45 @@ describe("chapters, ids, edits", () => {
     assert.notEqual(hashBody("a\n"), hashBody("b\n"));
   });
 });
+
+describe("fix round 1", () => {
+  const bad = "---\nid: s-0001\ntitle: [unclosed\n---\n";
+  const badDeck = () => parseDeck(["---", "Name: T", "---", "", bad].join("\n"));
+  test("invalid YAML throws from getField and ensureIds", () => {
+    assert.throws(() => getField(yaml(bad), "id"), /YAML/);
+    assert.throws(() => ensureIds(badDeck()), /segment \d+/);
+  });
+  test("a present but invalid id throws and leaves the input alone", () => {
+    const d = parseDeck("---\nName: T\n---\n\n---\nid: 123\ntitle: x\n---\n");
+    const before = serializeDeck(d);
+    assert.throws(() => ensureIds(d), /id/);
+    assert.equal(serializeDeck(d), before);
+    const j = parseDeck('---\nName: T\n---\n\n<Slide id={x}>\n  y\n</Slide>\n');
+    assert.throws(() => ensureIds(j), /id/);
+  });
+  test("ensureIds leaves identified slides byte-identical", () => {
+    const text = "---\nName: T\n---\n\n---\nid: s-0001\ntitle: x\n---\n\n<Slide id=\"s-0002\">\n  y\n</Slide>\n";
+    const r = ensureIds(parseDeck(text));
+    assert.equal(r.changed, false);
+    assert.equal(serializeDeck(r.deck), text);
+  });
+  test("index arguments are checked", () => {
+    const d = parseDeck(DECK);
+    assert.throws(() => replaceSlideAt(d, 0, d.segments[1] as SlideSeg), /slide/);
+    assert.throws(() => replaceSlideAt(d, 99, d.segments[1] as SlideSeg), /slide/);
+    assert.throws(() => deleteSlideAt(d, 0), /slide/);
+    assert.throws(() => deleteSlideAt(d, -1), /slide/);
+    assert.throws(() => insertSlideAfter(d, -1, d.segments[1] as SlideSeg), /index/);
+    assert.throws(() => insertSlideAfter(d, 99, d.segments[1] as SlideSeg), /index/);
+    assert.equal(slideSegs(insertSlideAfter(d, 0, d.segments[1] as SlideSeg)).length, 5);
+  });
+  test("special characters round-trip in JSX notes and fields", () => {
+    const s = jsx("<Slide>\n  <p>x</p>\n</Slide>\n");
+    const n = setNotes(s, "a </SlideNotes> b");
+    assert.equal(getNotes(n), "a </SlideNotes> b");
+    assert.equal(n.body.match(/<\/SlideNotes>/g)?.length, 1);
+    const f = setField(s, "prompt", "R&D <x>");
+    assert.equal(getField(f, "prompt"), "R&D <x>");
+    assert.ok(!f.body.slice(0, f.body.indexOf("\n")).includes("<x>"));
+  });
+});

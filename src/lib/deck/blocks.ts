@@ -172,12 +172,21 @@ function yamlParts(body: string) {
 }
 
 function yamlObject(body: string): Record<string, unknown> {
+  let v: unknown;
   try {
-    const v = parseYaml(yamlParts(body).inner.join(""));
-    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
-  } catch {
-    return {};
+    v = parseYaml(yamlParts(body).inner.join(""));
+  } catch (e) {
+    const first = bare(splitLines(body)[1] ?? "").slice(0, 40);
+    throw new Error(`slide YAML does not parse (near "${first}"): ${(e as Error).message.split("\n")[0]}`);
   }
+  return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+}
+
+const jsonExpr = (v: string): string => JSON.stringify(v).replace(/</g, "\\u003c");
+
+function hasRaw(seg: SlideSeg, f: Field): boolean {
+  if (seg.syntax === "yaml") return keyExtent(yamlParts(seg.body).inner, f) !== null;
+  return attrs(openTag(seg.body).tag).some((x) => x.name === f);
 }
 
 function keyExtent(inner: string[], key: string): [number, number] | null {
@@ -269,7 +278,7 @@ function setJsxAttr(body: string, name: string, value: string | undefined): stri
     t = t.slice(0, s) + t.slice(a.end);
   }
   if (value !== undefined) {
-    const v = /^[^"\n\r{}<>\\]*$/.test(value) ? `"${value}"` : `{${JSON.stringify(value)}}`;
+    const v = /^[^"\n\r{}<>&\\]*$/.test(value) ? `"${value}"` : `{${jsonExpr(value)}}`;
     let pos = "<Slide".length;
     for (const k of META_ORDER.slice(0, META_ORDER.indexOf(name as Field))) {
       const b = attrs(t).find((x) => x.name === k);
@@ -314,7 +323,7 @@ export function getNotes(seg: SlideSeg): string | undefined {
 export function setNotes(seg: SlideSeg, v: string | undefined, eol = "\n"): SlideSeg {
   if (seg.syntax === "yaml") return { ...seg, body: setYaml(seg.body, "notes", v, eol, "end") };
   const body = seg.body;
-  const el = v === undefined ? "" : `<SlideNotes>{${JSON.stringify(v)}}</SlideNotes>`;
+  const el = v === undefined ? "" : `<SlideNotes>{${jsonExpr(v)}}</SlideNotes>`;
   const m = body.match(NOTES_RE);
   if (m) {
     if (el) return { ...seg, body: body.replace(NOTES_RE, () => el) };
@@ -390,7 +399,12 @@ export function chaptersOf(deck: Deck): { chapterId: string; title: string; segI
   return out;
 }
 
+function assertSlideIndex(deck: Deck, i: number): void {
+  if (deck.segments[i]?.kind !== "slide") throw new Error(`segment ${i} is not a slide`);
+}
+
 export function replaceSlideAt(deck: Deck, i: number, seg: SlideSeg): Deck {
+  assertSlideIndex(deck, i);
   const segments = [...deck.segments];
   segments[i] = seg;
   return { ...deck, segments };
@@ -402,6 +416,13 @@ export function ensureIds(deck: Deck): { deck: Deck; changed: boolean } {
   d.segments.forEach((s, i) => {
     if (s.kind !== "slide") return;
     let seg = d.segments[i] as SlideSeg;
+    try {
+      for (const f of ["id", "chapterId"] as const) {
+        if (hasRaw(seg, f) && !getField(seg, f)) throw new Error(`${f} is present but not a non-empty string`);
+      }
+    } catch (e) {
+      throw new Error(`segment ${i}: ${(e as Error).message}`);
+    }
     if (!getField(seg, "id")) { seg = setField(seg, "id", newSlideId(d), d.eol); changed = true; }
     if (getField(seg, "chapter") !== undefined && !getField(seg, "chapterId")) {
       seg = setField(seg, "chapterId", newChapterId(d), d.eol);
@@ -413,6 +434,8 @@ export function ensureIds(deck: Deck): { deck: Deck; changed: boolean } {
 }
 
 export function insertSlideAfter(deck: Deck, i: number, seg: SlideSeg): Deck {
+  const k = deck.segments[i]?.kind;
+  if (k !== "slide" && k !== "header") throw new Error(`index ${i} is not a slide or header segment`);
   const segments = [...deck.segments];
   segments.splice(i + 1, 0, seg);
   return { ...deck, segments };
@@ -420,6 +443,7 @@ export function insertSlideAfter(deck: Deck, i: number, seg: SlideSeg): Deck {
 
 /** Deletes a slide; a chapter opener hands chapter/chapterId to the chapter's next slide. */
 export function deleteSlideAt(deck: Deck, i: number): Deck {
+  assertSlideIndex(deck, i);
   const seg = deck.segments[i] as SlideSeg;
   let d = deck;
   const title = getField(seg, "chapter");
