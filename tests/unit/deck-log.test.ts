@@ -1,0 +1,78 @@
+import { describe, test } from "node:test";
+import assert from "node:assert/strict";
+import { appendFileSync, mkdirSync, writeFileSync, existsSync } from "node:fs";
+import { join } from "node:path";
+import { resolveDeck } from "../../src/lib/deck/paths";
+import { withLock } from "../../src/lib/deck/lock";
+import { appendLog, readLog, project } from "../../src/lib/deck/log";
+import { tempDeck } from "./deck-helpers";
+
+describe("resolveDeck", () => {
+  test("rejects bad keys and missing decks", () => {
+    const ref = tempDeck();
+    assert.throws(() => resolveDeck(ref.root, "../etc"), /bad deck key/);
+    assert.throws(() => resolveDeck(ref.root, "teaching/en/nope"), /no deck/);
+    assert.ok(ref.work.endsWith(join(".deck-work", "teaching", "en", "t")));
+  });
+});
+
+describe("withLock", () => {
+  test("serializes and releases", async () => {
+    const ref = tempDeck();
+    const order: number[] = [];
+    await Promise.all([
+      withLock(ref.work, async () => { order.push(1); await new Promise((r) => setTimeout(r, 50)); order.push(2); }),
+      withLock(ref.work, async () => { order.push(3); }),
+    ]);
+    assert.deepEqual(order, [1, 2, 3]);
+    assert.equal(existsSync(join(ref.work, "lock")), false);
+  });
+  test("breaks a stale lock whose pid is dead", async () => {
+    const ref = tempDeck();
+    mkdirSync(ref.work, { recursive: true });
+    writeFileSync(join(ref.work, "lock"), JSON.stringify({ pid: 2 ** 22 + 7, ts: Date.now() - 60_000 }));
+    assert.equal(await withLock(ref.work, () => 42), 42);
+  });
+  test("waits for a fresh lock and times out", async () => {
+    const ref = tempDeck();
+    mkdirSync(ref.work, { recursive: true });
+    writeFileSync(join(ref.work, "lock"), JSON.stringify({ pid: process.pid, ts: Date.now() }));
+    await assert.rejects(withLock(ref.work, () => 1, { timeoutMs: 200, staleMs: 10_000 }), /locked/);
+  });
+});
+
+describe("log", () => {
+  test("append, read from an offset, ignore a torn last line", () => {
+    const ref = tempDeck();
+    appendLog(ref, { type: "deck-message", msgId: "m-0001", text: "a" });
+    const first = readLog(ref);
+    appendLog(ref, { type: "deck-message", msgId: "m-0002", text: "b" });
+    appendFileSync(join(ref.work, "log.jsonl"), '{"type":"deck-mess');
+    const next = readLog(ref, first.end);
+    assert.equal(next.entries.length, 1);
+    assert.equal((next.entries[0].entry as { msgId: string }).msgId, "m-0002");
+    assert.equal(next.entries[0].entry.deck, "teaching/en/t");
+  });
+
+  test("projection: threads, statuses, cancel, terminal states", () => {
+    const ref = tempDeck();
+    appendLog(ref, { type: "chapter-send", chapterId: "c-meth", chapter: "Method", msgs: [
+      { id: "s-0001", msgId: "m-0001", prompt: "p1" }, { id: "s-0002", msgId: "m-0002", prompt: "p2" }] });
+    appendLog(ref, { type: "slide-message", chapterId: "c-meth", id: "s-0001", msgId: "m-0003", text: "more" });
+    appendLog(ref, { type: "status", msgId: "m-0001", status: "working" });
+    appendLog(ref, { type: "reply", msgId: "m-0001", text: "done it" });
+    appendLog(ref, { type: "status", msgId: "m-0001", status: "done" });
+    appendLog(ref, { type: "status", msgId: "m-0001", status: "working" });
+    appendLog(ref, { type: "cancel", msgId: "m-0002" });
+    appendLog(ref, { type: "cancel", msgId: "m-0001" });
+    appendLog(ref, { type: "reply", chapterId: "c-meth", text: "summary" });
+    const p = project(readLog(ref).entries.map((e) => e.entry));
+    assert.deepEqual(p.threads.get("s-0001"), ["m-0001", "m-0003"]);
+    assert.equal(p.messages.get("m-0001")!.status, "done");
+    assert.deepEqual(p.messages.get("m-0001")!.replies, ["done it"]);
+    assert.equal(p.messages.get("m-0002")!.status, "cancelled");
+    assert.equal(p.messages.get("m-0003")!.status, "queued");
+    assert.ok(p.liveChapters.has("c-meth"));
+    assert.deepEqual(p.chapterReplies.get("c-meth"), ["summary"]);
+  });
+});
