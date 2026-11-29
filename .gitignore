@@ -57,3 +57,6 @@ scripts/benchmark-results.json
 # hexaplan docs draft: a junction or copy from the private hexaplan repo (docs/site/).
 # Never commit it here before publication; see that repo's docs/site/README.md.
 /src/content/hexaplan-docs
+
+# Deck editor runtime state (log, staged slides, history, lock)
+.deck-work/
