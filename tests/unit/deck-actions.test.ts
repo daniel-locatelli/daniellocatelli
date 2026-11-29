@@ -2,8 +2,9 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { tempDeck } from "./deck-helpers";
-import { sendChapter, postMessage, saveNotes, cancelMessage, repair, deckState, chapterDump } from "../../src/lib/deck/actions";
+import { sendChapter, postMessage, saveNotes, cancelMessage, repair, deckState, chapterDump, newMsgId } from "../../src/lib/deck/actions";
 import { readLog, appendLog } from "../../src/lib/deck/log";
+import { MSG_ID } from "../../src/lib/deck/paths";
 
 const DECK = [
   "---", "Name: T", "---", "",
@@ -146,5 +147,31 @@ describe("postMessage validation", () => {
   test("rejects empty or whitespace-only text", async () => {
     const ref = tempDeck(IDS_DECK);
     await assert.rejects(postMessage(ref, { kind: "deck", text: "  \n" }), /empty/);
+  });
+});
+
+describe("msgId uniqueness", () => {
+  const seq = (...ids: string[]) => { let k = 0; return () => ids[Math.min(k++, ids.length - 1)]; };
+
+  test("newMsgId carries at least 6 random bytes and fits MSG_ID", () => {
+    const id = newMsgId();
+    assert.match(id, MSG_ID);
+    assert.ok(id.length >= 2 + 12 + 1);
+  });
+
+  test("sendChapter regenerates ids that clash within the batch and with the log", async () => {
+    const ref = tempDeck(DECK);
+    await sendChapter(ref, "c-zzzz").catch(() => undefined); // no-op: unknown chapter
+    const real = deckState(ref).chapters.find((c) => c.title === "Method")!.chapterId;
+    appendLog(ref, { type: "deck-message", msgId: "m-aaaa", text: "old" });
+    const entry = await sendChapter(ref, real, seq("m-aaaa", "m-bbbb", "m-bbbb", "m-cccc"));
+    const ids = entry.type === "chapter-send" ? entry.msgs.map((m) => m.msgId) : [];
+    assert.deepEqual(ids, ["m-bbbb", "m-cccc"]);
+  });
+
+  test("postMessage regenerates an id already in the log", async () => {
+    const ref = tempDeck(DECK);
+    appendLog(ref, { type: "deck-message", msgId: "m-aaaa", text: "old" });
+    assert.equal(await postMessage(ref, { kind: "deck", text: "new" }, seq("m-aaaa", "m-bbbb")), "m-bbbb");
   });
 });

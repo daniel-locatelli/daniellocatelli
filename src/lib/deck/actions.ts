@@ -7,9 +7,23 @@ import { compileCheck, readDeck, SpliceError, writeDeck } from "./splice";
 
 export const MAX_TEXT = 65_536;
 
+/** base36 time (8 chars) + 6 random bytes: 21 chars, inside MSG_ID's 4..32. */
 export function newMsgId(): string {
-  return `m-${Date.now().toString(36)}${randomBytes(2).toString("hex")}`;
+  return `m-${Date.now().toString(36)}${randomBytes(6).toString("hex")}`;
 }
+
+export type MsgIdGen = () => string;
+
+/** An id absent from `taken` (the log's ids plus this batch's); records it in `taken`. */
+function freshMsgId(taken: Set<string>, gen: MsgIdGen): string {
+  for (let k = 0; k < 100; k++) {
+    const id = gen();
+    if (!taken.has(id)) { taken.add(id); return id; }
+  }
+  throw new Error("could not generate a unique message id");
+}
+
+const loggedMsgIds = (ref: DeckRef): Set<string> => new Set(project(readLog(ref).entries.map((e) => e.entry)).messages.keys());
 
 function checkText(text: string): void {
   const bytes = Buffer.byteLength(text, "utf8");
@@ -23,15 +37,16 @@ async function stampIds(ref: DeckRef): Promise<B.Deck> {
 }
 
 /** Order: stamp ids (write), append the log line, remove the sent prompts (write). A crash between the last two is fixed by repair(). */
-export async function sendChapter(ref: DeckRef, chapterId: string): Promise<BrowserEntry> {
+export async function sendChapter(ref: DeckRef, chapterId: string, gen: MsgIdGen = newMsgId): Promise<BrowserEntry> {
   return withLock(ref.work, async () => {
     let deck = await stampIds(ref);
     const ch = B.chaptersOf(deck).find((c) => c.chapterId === chapterId);
     if (!ch) throw new Error(`no chapter ${chapterId} in ${ref.key}`);
+    const taken = loggedMsgIds(ref);
     const msgs = ch.segIndexes
       .map((i) => deck.segments[i] as B.SlideSeg)
       .filter((s) => B.getField(s, "prompt"))
-      .map((s) => ({ id: B.getField(s, "id")!, msgId: newMsgId(), prompt: B.getField(s, "prompt")! }));
+      .map((s) => ({ id: B.getField(s, "id")!, msgId: freshMsgId(taken, gen), prompt: B.getField(s, "prompt")! }));
     if (!msgs.length) throw new Error(`chapter ${chapterId} has no draft prompts`);
     const entry: BrowserEntry = { type: "chapter-send", chapterId, chapter: ch.title, msgs };
     for (const m of msgs) {
@@ -52,10 +67,10 @@ export type MessageInput =
   | { kind: "chapter"; chapterId: string; text: string }
   | { kind: "deck"; text: string };
 
-export async function postMessage(ref: DeckRef, input: MessageInput): Promise<string> {
+export async function postMessage(ref: DeckRef, input: MessageInput, gen: MsgIdGen = newMsgId): Promise<string> {
   checkText(input.text);
   if (!input.text.trim()) throw new SpliceError("bad-input", "message text is empty");
-  const msgId = newMsgId();
+  const msgId = freshMsgId(loggedMsgIds(ref), gen);
   if (input.kind === "slide") {
     const deck = readDeck(ref);
     const i = B.slideIndex(deck, input.id);
