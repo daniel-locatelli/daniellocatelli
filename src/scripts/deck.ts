@@ -1,0 +1,132 @@
+/**
+ * Deck CLI for agents and for hand-testing. Run from the site root:
+ *   node --import tsx src/scripts/deck.ts <command> <deck key> ...   (or: pnpm deck ...)
+ * DECK_ROOT overrides the site root (tests, the agent-loop slice).
+ * See docs/slides/AUTHORING.md and the creating-presentations skill.
+ */
+import { readFileSync } from "node:fs";
+import { parseArgs } from "node:util";
+import { cancelMessage, chapterDump, deckState, postMessage, repair, saveNotes, sendChapter } from "../lib/deck/actions";
+import { appendLog, project, readLog } from "../lib/deck/log";
+import { CHAPTER_ID, MSG_ID, repoRoot, resolveDeck, SLIDE_ID } from "../lib/deck/paths";
+import { EXIT, getSlide, insertAfter, putSlide, removeSlide, SpliceError } from "../lib/deck/splice";
+import { watchDeck } from "../lib/deck/watch";
+
+class CliError extends Error { constructor(public exit: number, message: string) { super(message); } }
+
+const USAGE = `usage: deck <command> <deck key> ...
+  watch | get | put | insert-after | delete | log | status | state | chapter |
+  send-chapter | message | notes | cancel | repair   (see the plan's CLI table)`;
+
+function need(v: string | undefined, re: RegExp, what: string): string {
+  if (!v || !re.test(v)) throw new CliError(2, `bad or missing ${what}: '${v ?? ""}'`);
+  return v;
+}
+const print = (v: unknown) => process.stdout.write((typeof v === "string" ? v : JSON.stringify(v)) + "\n");
+const importsFrom = (file?: string) => (file ? readFileSync(file, "utf8").split(/\r?\n/).filter((l) => l.trim()) : undefined);
+
+async function main(): Promise<void> {
+  let parsed;
+  try {
+    parsed = parseArgs({
+    allowPositionals: true,
+    options: {
+      msg: { type: "string" }, imports: { type: "string" }, status: { type: "string" }, reason: { type: "string" },
+      reply: { type: "string" }, chapter: { type: "string" }, slide: { type: "string" }, deck: { type: "boolean" },
+      history: { type: "boolean" }, interval: { type: "string" },
+    },
+    });
+  } catch (e) { throw new CliError(2, (e as Error).message); }
+  const { values, positionals } = parsed;
+  const [cmd, key, arg, arg2] = positionals;
+  if (!cmd || !key) throw new CliError(2, USAGE);
+  let ref;
+  try { ref = resolveDeck(repoRoot(), key); } catch (e) { throw new CliError(2, (e as Error).message); }
+
+  switch (cmd) {
+    case "watch":
+      await watchDeck(ref, { emit: (l) => process.stdout.write(l + "\n"), intervalMs: Number(values.interval) > 0 ? Number(values.interval) : 500 });
+      return;
+    case "get":
+      process.stdout.write((await getSlide(ref, need(arg, SLIDE_ID, "slide id"), need(values.msg, MSG_ID, "--msg"))).body);
+      return;
+    case "put":
+      print(await putSlide(ref, need(arg, SLIDE_ID, "slide id"), need(values.msg, MSG_ID, "--msg"), { imports: importsFrom(values.imports) }));
+      return;
+    case "insert-after":
+      print({ id: await insertAfter(ref, need(arg, SLIDE_ID, "slide id"), need(values.msg, MSG_ID, "--msg"), { imports: importsFrom(values.imports) }) });
+      return;
+    case "delete":
+      await removeSlide(ref, need(arg, SLIDE_ID, "slide id"), need(values.msg, MSG_ID, "--msg"));
+      print({ ok: true });
+      return;
+    case "log": {
+      if (values.reply === undefined && !values.status) throw new CliError(2, "log needs --status or --reply");
+      if (values.reply !== undefined) {
+        if (values.chapter) appendLog(ref, { type: "reply", chapterId: need(values.chapter, CHAPTER_ID, "--chapter"), text: values.reply });
+        else appendLog(ref, { type: "reply", msgId: need(arg, MSG_ID, "message id"), text: values.reply });
+      }
+      if (values.status) {
+        const msgId = need(arg, MSG_ID, "message id");
+        const st = values.status;
+        if (st !== "working" && st !== "done" && st !== "failed") throw new CliError(2, `bad --status '${st}'`);
+        const m = project(readLog(ref).entries.map((e) => e.entry)).messages.get(msgId);
+        if (!m) throw new CliError(2, `unknown message ${msgId}`);
+        if (m.status === "cancelled") throw new CliError(7, `cancelled: Daniel cancelled ${msgId}; skip it`);
+        if (st === "working" && (m.status === "done" || m.status === "failed")) {
+          throw new CliError(8, `already-finished: ${msgId} is ${m.status}; skip it`);
+        }
+        appendLog(ref, { type: "status", msgId, status: st, reason: values.reason });
+      }
+      print({ ok: true });
+      return;
+    }
+    case "status": {
+      const m = project(readLog(ref).entries.map((e) => e.entry)).messages.get(need(arg, MSG_ID, "message id"));
+      print(m?.status ?? "unknown");
+      return;
+    }
+    case "state":
+      print(deckState(ref));
+      return;
+    case "chapter":
+      print(chapterDump(ref, need(arg, CHAPTER_ID, "chapter id"), !!values.history));
+      return;
+    case "send-chapter":
+      print(await sendChapter(ref, need(arg, CHAPTER_ID, "chapter id")));
+      return;
+    case "message": {
+      if (!arg) throw new CliError(2, "missing message text");
+      const input = values.slide
+        ? { kind: "slide" as const, id: need(values.slide, SLIDE_ID, "--slide"), text: arg }
+        : values.chapter
+          ? { kind: "chapter" as const, chapterId: need(values.chapter, CHAPTER_ID, "--chapter"), text: arg }
+          : values.deck
+            ? { kind: "deck" as const, text: arg }
+            : null;
+      if (!input) throw new CliError(2, "message needs --slide, --chapter or --deck");
+      print({ msgId: await postMessage(ref, input) });
+      return;
+    }
+    case "notes":
+      await saveNotes(ref, need(arg, SLIDE_ID, "slide id"), arg2);
+      print({ ok: true });
+      return;
+    case "cancel":
+      await cancelMessage(ref, need(arg, MSG_ID, "message id"));
+      print({ ok: true });
+      return;
+    case "repair":
+      print({ removed: await repair(ref) });
+      return;
+    default:
+      throw new CliError(2, USAGE);
+  }
+}
+
+main().catch((e: unknown) => {
+  if (e instanceof SpliceError) { process.stderr.write(`${e.code}: ${e.message}\n`); process.exitCode = EXIT[e.code]; return; }
+  if (e instanceof CliError) { process.stderr.write(`${e.message}\n`); process.exitCode = e.exit; return; }
+  process.stderr.write(`${(e as Error)?.message ?? e}\n`);
+  process.exitCode = 1;
+});
