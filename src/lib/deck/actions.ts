@@ -3,7 +3,7 @@ import * as B from "./blocks";
 import { appendLog, project, readLog, type BrowserEntry, type Message } from "./log";
 import { withLock } from "./lock";
 import type { DeckRef } from "./paths";
-import { readDeck, writeDeck } from "./splice";
+import { compileCheck, readDeck, SpliceError, writeDeck } from "./splice";
 
 export const MAX_TEXT = 65_536;
 
@@ -12,7 +12,8 @@ export function newMsgId(): string {
 }
 
 function checkText(text: string): void {
-  if (text.length > MAX_TEXT) throw new Error(`text too long (${text.length} > ${MAX_TEXT} characters)`);
+  const bytes = Buffer.byteLength(text, "utf8");
+  if (bytes > MAX_TEXT) throw new Error(`text too long (${bytes} > ${MAX_TEXT} bytes)`);
 }
 
 async function stampIds(ref: DeckRef): Promise<B.Deck> {
@@ -33,13 +34,15 @@ export async function sendChapter(ref: DeckRef, chapterId: string): Promise<Brow
       .map((s) => ({ id: B.getField(s, "id")!, msgId: newMsgId(), prompt: B.getField(s, "prompt")! }));
     if (!msgs.length) throw new Error(`chapter ${chapterId} has no draft prompts`);
     const entry: BrowserEntry = { type: "chapter-send", chapterId, chapter: ch.title, msgs };
-    appendLog(ref, entry);
     for (const m of msgs) {
       const i = B.slideIndex(deck, m.id);
       if (i < 0) throw new Error(`slide ${m.id} vanished while sending ${chapterId}`);
       deck = B.replaceSlideAt(deck, i, B.setField(deck.segments[i] as B.SlideSeg, "prompt", undefined, deck.eol));
     }
-    await writeDeck(ref, deck);
+    // Check the patched deck before logging: once the line is written the send is live, so the write after it must not fail.
+    await compileCheck(B.serializeDeck(deck), ref.file);
+    appendLog(ref, entry);
+    await writeDeck(ref, deck, { check: false });
     return entry;
   });
 }
@@ -51,6 +54,7 @@ export type MessageInput =
 
 export async function postMessage(ref: DeckRef, input: MessageInput): Promise<string> {
   checkText(input.text);
+  if (!input.text.trim()) throw new SpliceError("bad-input", "message text is empty");
   const msgId = newMsgId();
   if (input.kind === "slide") {
     const deck = readDeck(ref);
@@ -58,8 +62,10 @@ export async function postMessage(ref: DeckRef, input: MessageInput): Promise<st
     if (i < 0) throw new Error(`slide ${input.id} is not in the deck`);
     const ch = B.chaptersOf(deck).find((c) => c.segIndexes.includes(i));
     if (!ch) throw new Error(`slide ${input.id} is not in a chapter`);
+    if (!ch.chapterId) throw new SpliceError("bad-input", "chapter has no id yet; send the chapter first");
     appendLog(ref, { type: "slide-message", chapterId: ch.chapterId, id: input.id, msgId, text: input.text });
   } else if (input.kind === "chapter") {
+    if (!B.chaptersOf(readDeck(ref)).some((c) => c.chapterId === input.chapterId)) throw new Error(`no chapter ${input.chapterId} in ${ref.key}`);
     appendLog(ref, { type: "chapter-message", chapterId: input.chapterId, msgId, text: input.text });
   } else {
     appendLog(ref, { type: "deck-message", msgId, text: input.text });
@@ -78,29 +84,37 @@ export async function saveNotes(ref: DeckRef, id: string, text: string | undefin
 }
 
 export async function cancelMessage(ref: DeckRef, msgId: string): Promise<void> {
-  const m = project(readLog(ref).entries.map((e) => e.entry)).messages.get(msgId);
-  if (!m || m.status !== "queued") throw new Error(`message ${msgId} is not queued`);
-  appendLog(ref, { type: "cancel", msgId });
+  await withLock(ref.work, () => {
+    const m = project(readLog(ref).entries.map((e) => e.entry)).messages.get(msgId);
+    if (!m || m.status !== "queued") throw new Error(`message ${msgId} is not queued`);
+    appendLog(ref, { type: "cancel", msgId });
+  });
 }
 
 /** Removes prompts that a logged chapter-send already carries (crash between log append and deck patch). */
 export async function repair(ref: DeckRef): Promise<number> {
   return withLock(ref.work, async () => {
     let deck = readDeck(ref);
+    const sends = readLog(ref).entries.map((e) => e.entry).filter((e) => e.type === "chapter-send");
+    const latest = new Map<string, number>(); // slide id -> index of the latest send naming it
+    sends.forEach((e, k) => e.msgs.forEach((m) => latest.set(m.id, k)));
     let removed = 0;
-    for (const { entry } of readLog(ref).entries) {
-      if (entry.type !== "chapter-send") continue;
-      for (const m of entry.msgs) {
+    sends.forEach((entry, k) => {
+      // A crash leaves every prompt of the send in place; a retype touches one, so it needs all of them.
+      const intact = entry.msgs.every((m) => {
         const i = B.slideIndex(deck, m.id);
-        if (i < 0) continue;
-        const seg = deck.segments[i] as B.SlideSeg;
-        if (B.getField(seg, "prompt") === m.prompt) {
-          deck = B.replaceSlideAt(deck, i, B.setField(seg, "prompt", undefined, deck.eol));
-          removed++;
-        }
+        return i >= 0 && B.getField(deck.segments[i] as B.SlideSeg, "prompt") === m.prompt;
+      });
+      if (!intact) return;
+      for (const m of entry.msgs) {
+        if (latest.get(m.id) !== k) continue;
+        const i = B.slideIndex(deck, m.id);
+        deck = B.replaceSlideAt(deck, i, B.setField(deck.segments[i] as B.SlideSeg, "prompt", undefined, deck.eol));
+        removed++;
       }
-    }
-    if (removed) await writeDeck(ref, deck);
+    });
+    // Removing a prompt field cannot break MDX, and one broken slide elsewhere must not block repair.
+    if (removed) await writeDeck(ref, deck, { check: false });
     return removed;
   });
 }

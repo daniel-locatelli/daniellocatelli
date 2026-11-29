@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { tempDeck } from "./deck-helpers";
 import { sendChapter, postMessage, saveNotes, cancelMessage, repair, deckState, chapterDump } from "../../src/lib/deck/actions";
 import { readLog, appendLog } from "../../src/lib/deck/log";
@@ -72,5 +72,78 @@ describe("messages, notes, cancel, dump", () => {
     const dump = chapterDump(ref, ch.chapterId, true);
     assert.match(dump, new RegExp(`slide ${id} \\(1 of 2 in "Method"\\)`));
     assert.match(dump, /\[queued\] Daniel: tighter/);
+  });
+});
+
+// Fix round 1
+const IDS_DECK = [
+  "---", "Name: T", "---", "",
+  "---", "id: s-aaaa", "title: Cover", "---", "",
+  "---", "id: s-bbbb", "chapter: Method", "chapterId: c-mmmm", "prompt: say what the loop is", "---", "",
+  "---", "id: s-cccc", "prompt: a quote slide", "---", "",
+].join("\n");
+const BROKEN_DECK = IDS_DECK.replace("Name: T\n---\n", "Name: T\n---\n\n{ unclosed\n");
+
+describe("failure ordering", () => {
+  test("sendChapter on a deck that does not compile throws compile-error and logs nothing", async () => {
+    const ref = tempDeck(BROKEN_DECK);
+    await assert.rejects(sendChapter(ref, "c-mmmm"), (e: Error & { code?: string }) => e.code === "compile-error");
+    assert.equal(readLog(ref).entries.length, 0);
+    assert.match(readFileSync(ref.file, "utf8"), /prompt: say what/);
+  });
+  test("repair still removes leftover prompts when another slide's MDX is broken", async () => {
+    const ref = tempDeck(BROKEN_DECK);
+    appendLog(ref, { type: "chapter-send", chapterId: "c-mmmm", chapter: "Method", msgs: [
+      { id: "s-bbbb", msgId: "m-0001", prompt: "say what the loop is" },
+      { id: "s-cccc", msgId: "m-0002", prompt: "a quote slide" }] });
+    assert.equal(await repair(ref), 2);
+    assert.doesNotMatch(readFileSync(ref.file, "utf8"), /prompt:/);
+  });
+});
+
+describe("byte cap", () => {
+  test("multibyte text under 65536 characters but over 65536 bytes is rejected", async () => {
+    const ref = tempDeck(IDS_DECK);
+    const text = "é".repeat(40_000);
+    assert.ok(text.length < 65_536 && Buffer.byteLength(text) > 65_536);
+    await assert.rejects(postMessage(ref, { kind: "deck", text }), /bytes/);
+    await assert.rejects(saveNotes(ref, "s-bbbb", text), /bytes/);
+  });
+});
+
+describe("repair is conservative", () => {
+  test("a retyped prompt with the same text after a completed send is left alone", async () => {
+    const ref = tempDeck(IDS_DECK);
+    await sendChapter(ref, "c-mmmm");
+    const retyped = readFileSync(ref.file, "utf8").replace("id: s-cccc\n", "id: s-cccc\nprompt: a quote slide\n");
+    writeFileSync(ref.file, retyped);
+    assert.equal(await repair(ref), 0);
+    assert.match(readFileSync(ref.file, "utf8"), /prompt: a quote slide/);
+  });
+  test("only the latest send naming a slide is considered", async () => {
+    const ref = tempDeck(IDS_DECK);
+    const m = (id: string, msgId: string, prompt: string) => ({ id, msgId, prompt });
+    appendLog(ref, { type: "chapter-send", chapterId: "c-mmmm", chapter: "Method", msgs: [m("s-bbbb", "m-0001", "old"), m("s-cccc", "m-0002", "a quote slide")] });
+    appendLog(ref, { type: "chapter-send", chapterId: "c-mmmm", chapter: "Method", msgs: [m("s-bbbb", "m-0003", "say what the loop is"), m("s-cccc", "m-0004", "a quote slide")] });
+    assert.equal(await repair(ref), 2);
+  });
+});
+
+describe("postMessage validation", () => {
+  test("rejects a chapter message for an unknown chapter", async () => {
+    const ref = tempDeck(IDS_DECK);
+    await assert.rejects(postMessage(ref, { kind: "chapter", chapterId: "c-zzzz", text: "x" }), /no chapter/);
+    await postMessage(ref, { kind: "chapter", chapterId: "c-mmmm", text: "x" });
+  });
+  test("rejects a slide message when the chapter has no id yet", async () => {
+    const ref = tempDeck(DECK);
+    const body = readFileSync(ref.file, "utf8").replace("title: Cover", "id: s-aaaa\ntitle: Cover").replace("chapter: Method", "id: s-bbbb\nchapter: Method");
+    writeFileSync(ref.file, body);
+    await assert.rejects(postMessage(ref, { kind: "slide", id: "s-bbbb", text: "x" }), /no id yet/);
+    assert.equal(readLog(ref).entries.length, 0);
+  });
+  test("rejects empty or whitespace-only text", async () => {
+    const ref = tempDeck(IDS_DECK);
+    await assert.rejects(postMessage(ref, { kind: "deck", text: "  \n" }), /empty/);
   });
 });
