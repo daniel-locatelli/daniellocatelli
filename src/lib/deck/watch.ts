@@ -15,8 +15,7 @@ function msgIdsOf(e: LogEntry): string[] {
 
 export async function watchDeck(ref: DeckRef, opts: WatchOpts): Promise<void> {
   mkdirSync(ref.work, { recursive: true });
-  await repair(ref).catch((e: unknown) => { process.stderr.write(`repair skipped: ${(e as Error)?.message ?? e}
-`); });
+  await repair(ref).catch((e: unknown) => { process.stderr.write(`repair skipped: ${(e as Error)?.message ?? e}\n`); });
   const cursorFile = join(ref.work, "cursor");
   let cursor = existsSync(cursorFile) ? Number(readFileSync(cursorFile, "utf8")) || 0 : 0;
 
@@ -30,8 +29,8 @@ export async function watchDeck(ref: DeckRef, opts: WatchOpts): Promise<void> {
   while (!opts.signal?.aborted) {
     const now = Date.now();
     if (now - lastBeat >= (opts.heartbeatMs ?? 5000)) {
-      writeFileSync(join(ref.work, "heartbeat"), String(now));
-      lastBeat = now;
+      try { writeFileSync(join(ref.work, "heartbeat"), String(now)); lastBeat = now; }
+      catch (e) { process.stderr.write(`heartbeat: ${(e as Error)?.message ?? e}\n`); } // retried next tick
     }
     try {
       const r = readLog(ref, cursor);
@@ -41,8 +40,7 @@ export async function watchDeck(ref: DeckRef, opts: WatchOpts): Promise<void> {
         writeFileSync(cursorFile, String(cursor));
       }
     } catch (e) {
-      process.stderr.write(`watch: ${(e as Error)?.message ?? e}
-`); // transient fs error; retry next tick
+      process.stderr.write(`watch: ${(e as Error)?.message ?? e}\n`); // transient fs error; retry next tick
     }
     await sleep(opts.intervalMs ?? 500, opts.signal);
   }

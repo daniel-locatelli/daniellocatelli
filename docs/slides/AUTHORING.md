@@ -442,7 +442,7 @@ YAML values are plain data. You cannot write `${VIDEO_BASE}/media1.mp4` in YAML;
 
 The deck-level frontmatter may set `Style:` to the slug of the deck whose look Claude should imitate (e.g. `phd-progress-2026-11`), or `new`.
 
-Runtime state (chat threads, statuses, staged slides) lives in `.deck-work/<collection>/<locale>/<slug>/`, gitignored. `pnpm deck <command>` is the CLI over it; `src/lib/deck/` is the only code that edits a deck file.
+Runtime state (chat threads, statuses, staged slides) lives in `.deck-work/<collection>/<locale>/<slug>/`, gitignored. `node --import tsx src/scripts/deck.ts <command> <deck key> ...` is the CLI over it (agents and scripts must call it this way; `pnpm deck <command>` is for humans, because pnpm adds its own lines to stdout, which breaks the one JSON object per line of `watch`); `src/lib/deck/` is the only code that edits a deck file.
 
 ## JSX escape hatch
 

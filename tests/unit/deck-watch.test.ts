@@ -1,11 +1,11 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDeck } from "./deck-helpers";
 import { watchDeck } from "../../src/lib/deck/watch";
-import { appendLog } from "../../src/lib/deck/log";
+import { appendLog, readLog } from "../../src/lib/deck/log";
 
 const SCRIPT = join(import.meta.dirname, "..", "..", "src", "scripts", "deck.ts");
 const cli = (root: string, args: string[]) =>
@@ -70,5 +70,70 @@ describe("CLI", () => {
     assert.match(r.stderr, /^em-dash:/);
     assert.equal(cli(ref.root, ["get", ref.key, "s-9999", "--msg", "m-0005"]).status, 4);
     assert.equal(cli(ref.root, ["get", "nope", "s-0001", "--msg", "m-0005"]).status, 2);
+  });
+});
+
+describe("CLI fix round 1", () => {
+  const direct = (root: string, key: string, cmd: string[]) =>
+    spawn(process.execPath, ["--import", "tsx", SCRIPT, ...cmd, key], { env: { ...process.env, DECK_ROOT: root } });
+
+  test("direct node invocation: every non-empty stdout line is JSON (watch and state)", async () => {
+    const ref = tempDeck();
+    appendLog(ref, { type: "deck-message", msgId: "m-0010", text: "a" });
+    const w = direct(ref.root, ref.key, ["watch"]);
+    let out = "";
+    w.stdout.on("data", (d) => (out += d));
+    try {
+      await new Promise((r) => setTimeout(r, 2500));
+    } finally { w.kill(); }
+    const lines = out.split(/\r?\n/).filter((l) => l.trim());
+    assert.ok(lines.length >= 1);
+    for (const l of lines) JSON.parse(l);
+    const st = cli(ref.root, ["state", ref.key]);
+    assert.equal(st.status, 0);
+    for (const l of st.stdout.split(/\r?\n/).filter((x) => x.trim())) JSON.parse(l);
+    assert.doesNotThrow(() => JSON.parse(st.stdout));
+  });
+
+  test("log --reply with a failing --status appends nothing", () => {
+    const ref = tempDeck();
+    appendLog(ref, { type: "deck-message", msgId: "m-0011", text: "x" });
+    appendLog(ref, { type: "cancel", msgId: "m-0011" });
+    const before = readLog(ref).entries.length;
+    assert.equal(cli(ref.root, ["log", ref.key, "m-0011", "--reply", "hi", "--status", "working"]).status, 7);
+    appendLog(ref, { type: "deck-message", msgId: "m-0012", text: "y" });
+    appendLog(ref, { type: "status", msgId: "m-0012", status: "done" });
+    const mid = readLog(ref).entries.length;
+    assert.equal(cli(ref.root, ["log", ref.key, "m-0012", "--reply", "hi", "--status", "working"]).status, 8);
+    assert.equal(cli(ref.root, ["log", ref.key, "m-9999", "--reply", "hi", "--status", "done"]).status, 2);
+    assert.equal(before, 2);
+    assert.equal(readLog(ref).entries.length, mid);
+  });
+
+  test("notes requires text; --clear clears explicitly", () => {
+    const ref = tempDeck();
+    assert.equal(cli(ref.root, ["notes", ref.key, "s-0001", "hello"]).status, 0);
+    assert.match(readFileSync(ref.file, "utf8"), /hello/);
+    const r = cli(ref.root, ["notes", ref.key, "s-0001"]);
+    assert.equal(r.status, 2);
+    assert.match(readFileSync(ref.file, "utf8"), /hello/);
+    assert.equal(cli(ref.root, ["notes", ref.key, "s-0001", "--clear"]).status, 0);
+    assert.doesNotMatch(readFileSync(ref.file, "utf8"), /hello/);
+  });
+});
+
+describe("watchDeck heartbeat failure", () => {
+  test("a failing heartbeat write does not kill the watcher", async () => {
+    const ref = tempDeck();
+    mkdirSync(join(ref.work, "heartbeat"), { recursive: true }); // writeFileSync on it throws EISDIR
+    const lines: string[] = [];
+    const ac = new AbortController();
+    const run = watchDeck(ref, { emit: (l) => lines.push(l), intervalMs: 20, heartbeatMs: 20, signal: ac.signal });
+    await new Promise((r) => setTimeout(r, 60));
+    appendLog(ref, { type: "deck-message", msgId: "m-0013", text: "a" });
+    await new Promise((r) => setTimeout(r, 150));
+    ac.abort();
+    await run;
+    assert.equal(lines.length, 1);
   });
 });

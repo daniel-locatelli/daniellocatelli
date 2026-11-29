@@ -7,16 +7,20 @@
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { cancelMessage, chapterDump, deckState, postMessage, repair, saveNotes, sendChapter } from "../lib/deck/actions";
-import { appendLog, project, readLog } from "../lib/deck/log";
+import { appendLog, project, readLog, type NewEntry } from "../lib/deck/log";
 import { CHAPTER_ID, MSG_ID, repoRoot, resolveDeck, SLIDE_ID } from "../lib/deck/paths";
 import { EXIT, getSlide, insertAfter, putSlide, removeSlide, SpliceError } from "../lib/deck/splice";
 import { watchDeck } from "../lib/deck/watch";
+
+type LogReply = Extract<NewEntry, { type: "reply" }>;
 
 class CliError extends Error { constructor(public exit: number, message: string) { super(message); } }
 
 const USAGE = `usage: deck <command> <deck key> ...
   watch | get | put | insert-after | delete | log | status | state | chapter |
-  send-chapter | message | notes | cancel | repair   (see the plan's CLI table)`;
+  send-chapter | message | notes | cancel | repair   (see the plan's CLI table)
+exit codes beyond the table: 1 = uncoded error (message on stderr); 2 = bad or missing args, or an unknown message.
+Agents and scripts run 'node --import tsx src/scripts/deck.ts' directly: 'pnpm deck' adds its own lines to stdout.`;
 
 function need(v: string | undefined, re: RegExp, what: string): string {
   if (!v || !re.test(v)) throw new CliError(2, `bad or missing ${what}: '${v ?? ""}'`);
@@ -33,7 +37,7 @@ async function main(): Promise<void> {
     options: {
       msg: { type: "string" }, imports: { type: "string" }, status: { type: "string" }, reason: { type: "string" },
       reply: { type: "string" }, chapter: { type: "string" }, slide: { type: "string" }, deck: { type: "boolean" },
-      history: { type: "boolean" }, interval: { type: "string" },
+      history: { type: "boolean" }, clear: { type: "boolean" }, interval: { type: "string" },
     },
     });
   } catch (e) { throw new CliError(2, (e as Error).message); }
@@ -62,10 +66,8 @@ async function main(): Promise<void> {
       return;
     case "log": {
       if (values.reply === undefined && !values.status) throw new CliError(2, "log needs --status or --reply");
-      if (values.reply !== undefined) {
-        if (values.chapter) appendLog(ref, { type: "reply", chapterId: need(values.chapter, CHAPTER_ID, "--chapter"), text: values.reply });
-        else appendLog(ref, { type: "reply", msgId: need(arg, MSG_ID, "message id"), text: values.reply });
-      }
+      // Validate everything before appending anything, so a refused status leaves no stray reply.
+      let status: { msgId: string; st: "working" | "done" | "failed" } | undefined;
       if (values.status) {
         const msgId = need(arg, MSG_ID, "message id");
         const st = values.status;
@@ -76,8 +78,16 @@ async function main(): Promise<void> {
         if (st === "working" && (m.status === "done" || m.status === "failed")) {
           throw new CliError(8, `already-finished: ${msgId} is ${m.status}; skip it`);
         }
-        appendLog(ref, { type: "status", msgId, status: st, reason: values.reason });
+        status = { msgId, st };
       }
+      let reply: LogReply | undefined;
+      if (values.reply !== undefined) {
+        reply = values.chapter
+          ? { type: "reply", chapterId: need(values.chapter, CHAPTER_ID, "--chapter"), text: values.reply }
+          : { type: "reply", msgId: need(arg, MSG_ID, "message id"), text: values.reply };
+      }
+      if (reply) appendLog(ref, reply);
+      if (status) appendLog(ref, { type: "status", msgId: status.msgId, status: status.st, reason: values.reason });
       print({ ok: true });
       return;
     }
@@ -108,10 +118,18 @@ async function main(): Promise<void> {
       print({ msgId: await postMessage(ref, input) });
       return;
     }
-    case "notes":
-      await saveNotes(ref, need(arg, SLIDE_ID, "slide id"), arg2);
+    case "notes": {
+      const slide = need(arg, SLIDE_ID, "slide id");
+      if (values.clear) {
+        if (arg2 !== undefined) throw new CliError(2, "notes: give text or --clear, not both");
+        await saveNotes(ref, slide, undefined);
+      } else {
+        if (arg2 === undefined) throw new CliError(2, "notes needs text (use --clear to remove the notes)");
+        await saveNotes(ref, slide, arg2);
+      }
       print({ ok: true });
       return;
+    }
     case "cancel":
       await cancelMessage(ref, need(arg, MSG_ID, "message id"));
       print({ ok: true });
