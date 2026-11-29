@@ -1,4 +1,5 @@
 import { describe, test } from "node:test";
+import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
 import { appendFileSync, mkdirSync, writeFileSync, existsSync, readFileSync, readdirSync, utimesSync } from "node:fs";
 import { join } from "node:path";
@@ -42,7 +43,7 @@ describe("withLock", () => {
 });
 
 describe("withLock hardening", () => {
-  test("concurrent waiters on a stale lock never overlap", async () => {
+  test("basic mutual exclusion in one process, from a stale lock", async () => {
     const ref = tempDeck();
     mkdirSync(ref.work, { recursive: true });
     writeFileSync(join(ref.work, "lock"), JSON.stringify({ pid: 2 ** 22 + 7, ts: Date.now() - 60_000 }));
@@ -57,6 +58,40 @@ describe("withLock hardening", () => {
     spans.sort((x, y) => x.in - y.in);
     for (let i = 1; i < spans.length; i++) assert.ok(spans[i].in >= spans[i - 1].out, "critical sections overlapped");
     assert.deepEqual(readdirSync(ref.work).filter((f) => f.startsWith("lock")), []);
+  });
+  test("a failing create gives up at the timeout without freezing the event loop", async () => {
+    const ref = tempDeck();
+    let ticks = 0;
+    const timer = setInterval(() => { ticks++; }, 10);
+    const eperm = () => { throw Object.assign(new Error("denied"), { code: "EPERM" }); };
+    const t0 = Date.now();
+    try {
+      await assert.rejects(withLock(ref.work, () => 1, { timeoutMs: 300, create: eperm }), /locked/);
+    } finally { clearInterval(timer); }
+    assert.ok(Date.now() - t0 < 2_000, "did not give up in time");
+    assert.ok(ticks >= 5, `event loop starved (ticks=${ticks})`);
+  });
+  test("cross-process: workers on a stale lock never overlap", async () => {
+    const ref = tempDeck();
+    mkdirSync(ref.work, { recursive: true });
+    writeFileSync(join(ref.work, "lock"), JSON.stringify({ pid: 2 ** 22 + 7, ts: Date.now() - 60_000 }));
+    const out = join(ref.work, "sections.log");
+    const worker = join(import.meta.dirname, "deck-lock-worker.ts");
+    const codes = await Promise.all(Array.from({ length: 4 }, () => new Promise<number | null>((resolve, reject) => {
+      const p = spawn(process.execPath, ["--import", "tsx", worker, ref.work, out], { stdio: ["ignore", "ignore", "inherit"] });
+      p.on("error", reject);
+      p.on("close", resolve);
+    })));
+    assert.deepEqual(codes, [0, 0, 0, 0]);
+    const lines = readFileSync(out, "utf8").trim().split("\n").map((l) => l.split(" "));
+    assert.equal(lines.length, 8);
+    for (let i = 0; i < lines.length; i += 2) {
+      assert.equal(lines[i][0], "enter");
+      assert.equal(lines[i + 1][0], "exit");
+      assert.equal(lines[i][1], lines[i + 1][1], "enter and exit by different processes interleaved");
+      if (i >= 2) assert.ok(Number(lines[i][2]) >= Number(lines[i - 1][2]), "sections overlapped");
+    }
+    assert.equal(new Set(lines.map((l) => l[1])).size, 4);
   });
   test("a leftover old lock.break does not wedge acquisition", async () => {
     const ref = tempDeck();
@@ -94,9 +129,11 @@ describe("withLock hardening", () => {
 });
 
 describe("repoRoot", () => {
-  test("resolves to the repo root without import.meta.dirname", () => {
+  test("resolves to the repo root", () => {
+    const saved = process.env.DECK_ROOT;
     delete process.env.DECK_ROOT;
-    assert.ok(existsSync(join(repoRoot(), "package.json")));
+    try { assert.ok(existsSync(join(repoRoot(), "package.json"))); }
+    finally { if (saved === undefined) delete process.env.DECK_ROOT; else process.env.DECK_ROOT = saved; }
   });
 });
 

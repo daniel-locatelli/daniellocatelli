@@ -48,7 +48,12 @@ function releaseOwned(path: string, token: string): void {
 function tryBreak(path: string, staleMs: number): boolean {
   const guard = `${path}.break`;
   try {
-    if (Date.now() - statSync(guard).mtimeMs > staleMs) unlinkSync(guard); // breaker crashed holding it
+    // Breaker crashed holding the guard. Accepted residual race: two waiters can both see the old guard,
+    // one unlinks it and takes a new one, and the other then unlinks that new guard, letting a second
+    // breaker in. Each breaker still re-reads `lock` under its own guard and removes it only if it is
+    // stale right now, so a live lock is at risk only in a microsecond window after a breaker crash.
+    // The guard must stay: it is what keeps ordinary concurrent breakers from unlinking a fresh lock.
+    if (Date.now() - statSync(guard).mtimeMs > staleMs) unlinkSync(guard);
   } catch { /* no guard, or someone else removed it */ }
   const token = `${process.pid}-${randomBytes(8).toString("hex")}`;
   try { writeFileSync(guard, JSON.stringify({ pid: process.pid, ts: Date.now(), token }), { flag: "wx" }); }
@@ -60,27 +65,34 @@ function tryBreak(path: string, staleMs: number): boolean {
   return true;
 }
 
-/** One writer per deck at a time, across processes (middleware and CLI). */
+/** One writer per deck at a time, across processes (middleware and CLI). `create` is a test seam. */
 export async function withLock<T>(
   dir: string,
   fn: () => Promise<T> | T,
-  opts: Partial<{ timeoutMs: number; staleMs: number }> = {},
+  opts: Partial<{ timeoutMs: number; staleMs: number; create: (path: string, content: string) => void }> = {},
 ): Promise<T> {
-  const { timeoutMs, staleMs } = { timeoutMs: 15_000, staleMs: 10_000, ...opts };
+  const { timeoutMs, staleMs, create } = {
+    timeoutMs: 15_000,
+    staleMs: 10_000,
+    create: (path: string, content: string) => writeFileSync(path, content, { flag: "wx" }),
+    ...opts,
+  };
   mkdirSync(dir, { recursive: true });
   const path = join(dir, "lock");
   const token = `${process.pid}-${randomBytes(8).toString("hex")}`;
   const start = Date.now();
   for (;;) {
     try {
-      writeFileSync(path, JSON.stringify({ pid: process.pid, ts: Date.now(), token }), { flag: "wx" });
+      create(path, JSON.stringify({ pid: process.pid, ts: Date.now(), token }));
       break;
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== "EEXIST" && !transient(e)) throw e;
-      const raw = readRaw(path);
-      if (raw === null) continue; // released between create and read: retry now
-      if (isStale(path, raw, staleMs) && tryBreak(path, staleMs)) continue;
+      const code = (e as NodeJS.ErrnoException).code;
+      if (code !== "EEXIST" && !transient(e)) throw e;
       if (Date.now() - start > timeoutMs) throw new Error(`deck is locked (${path}); another write is in progress`);
+      if (code !== "EEXIST") { await sleep(20); continue; } // EPERM/EBUSY/EACCES: back off, never spin
+      const raw = readRaw(path);
+      if (raw === null) continue; // EEXIST, then the file is gone: retry now (deadline checked above)
+      if (isStale(path, raw, staleMs) && tryBreak(path, staleMs)) { await sleep(10); continue; }
       await sleep(50);
     }
   }
