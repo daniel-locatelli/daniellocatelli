@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDeck } from "./deck-helpers";
 import { compileCheck, getSlide, putSlide, insertAfter, removeSlide, outPath, SpliceError, readDeck, writeDeck } from "../../src/lib/deck/splice";
-import { getNotes, setNotes, slideIndex, slideSegs, setField, type SlideSeg } from "../../src/lib/deck/blocks";
+import { getField, getNotes, setNotes, slideIndex, slideSegs, setField, type SlideSeg } from "../../src/lib/deck/blocks";
 import { readLog } from "../../src/lib/deck/log";
 
 const DECK = [
@@ -129,5 +129,64 @@ describe("insert and delete", () => {
       await writeDeck(ref, d, { check: false });
     }
     assert.equal(readdirSync(join(ref.work, "history")).length, 100);
+  });
+});
+
+describe("fix round 1", () => {
+  const spliced = (ref: never) => readLog(ref).entries.filter((e) => e.entry.type === "spliced");
+
+  test("retry after a crash between write and log is idempotent", async () => {
+    const ref = tempDeck(DECK);
+    await getSlide(ref, "s-0001", "m-0001");
+    stage(ref, "m-0001", "---\ntitle: New A\nnotes: old\n---\n");
+    await putSlide(ref, "s-0001", "m-0001");
+    const logFile = join(ref.work, "log.jsonl");
+    const lines = readFileSync(logFile, "utf8").split("\n").filter(Boolean);
+    writeFileSync(logFile, lines.slice(0, -1).map((l) => l + "\n").join(""));
+    assert.equal(spliced(ref as never).length, 0);
+    assert.deepEqual(await putSlide(ref, "s-0001", "m-0001"), { merged: "none" });
+    assert.equal(spliced(ref as never).length, 1);
+    assert.equal(readdirSync(join(ref.work, "history")).length, 1);
+  });
+
+  test("a double put leaves one log entry and one history copy", async () => {
+    const ref = tempDeck(DECK);
+    await getSlide(ref, "s-0001", "m-0001");
+    stage(ref, "m-0001", "---\ntitle: New A\nnotes: old\n---\n");
+    await putSlide(ref, "s-0001", "m-0001");
+    assert.deepEqual(await putSlide(ref, "s-0001", "m-0001"), { merged: "none" });
+    assert.equal(spliced(ref as never).length, 1);
+    assert.equal(readdirSync(join(ref.work, "history")).length, 1);
+  });
+
+  const forms: [string, string][] = [
+    ["entity name", "&mdash;"], ["decimal", "&#8212;"], ["decimal zeros", "&#0008212;"],
+    ["hex lower", "&#x2014;"], ["hex upper", "&#X2014;"], ["escape text", String.raw`\u2014`], ["real character", "\u2014"],
+  ];
+  for (const [name, form] of forms) {
+    test(`escaped em dash (${name}) in the slide is refused`, async () => {
+      const ref = tempDeck(DECK);
+      await getSlide(ref, "s-0002", "m-0001");
+      stage(ref, "m-0001", `---\ntitle: A ${form} B\n---\n`);
+      assert.equal(await code(putSlide(ref, "s-0002", "m-0001")), "em-dash");
+      assert.equal(readFileSync(ref.file, "utf8"), DECK);
+    });
+    test(`escaped em dash (${name}) in imports is refused`, async () => {
+      const ref = tempDeck(DECK);
+      await getSlide(ref, "s-0002", "m-0001");
+      stage(ref, "m-0001", "---\ntitle: C\n---\n");
+      assert.equal(await code(putSlide(ref, "s-0002", "m-0001", { imports: [`import pic from "./a${form}b.jpg";`] })), "em-dash");
+    });
+  }
+
+  test("a prompt added after get is kept and does not conflict", async () => {
+    const ref = tempDeck(DECK);
+    await getSlide(ref, "s-0002", "m-0001");
+    writeFileSync(ref.file, DECK.replace("title: B\n", "title: B\nprompt: make it shorter\n"));
+    stage(ref, "m-0001", "---\ntitle: C\n---\n");
+    await putSlide(ref, "s-0002", "m-0001");
+    const d = readDeck(ref);
+    assert.equal(getField(d.segments[slideIndex(d, "s-0002")] as SlideSeg, "prompt"), "make it shorter");
+    assert.match(readFileSync(ref.file, "utf8"), /title: C/);
   });
 });

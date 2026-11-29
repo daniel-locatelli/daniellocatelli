@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { compile } from "@mdx-js/mdx";
 import { presentationSlides } from "../vite-presentation-slides";
 import * as B from "./blocks";
-import { appendLog } from "./log";
+import { appendLog, readLog } from "./log";
 import { withLock, sleep } from "./lock";
 import type { DeckRef } from "./paths";
 
@@ -14,7 +14,10 @@ export class SpliceError extends Error {
 export const EXIT: Record<SpliceCode, number> = { "bad-input": 2, conflict: 3, "not-found": 4, "compile-error": 5, "em-dash": 6 };
 
 const HISTORY_KEEP = 100;
-const EM_DASH = "\u2014";
+const RENAME_RETRIES = 10;
+// U+2014 itself, plus the ways it can be written out: the named, decimal and hex entities and the text backslash-u2014.
+const EM_DASH_RE = /\u2014|&mdash;|&#0*8212;|&#x0*2014;|\\u2014/i;
+const hasEmDash = (s: string) => EM_DASH_RE.test(s);
 
 export const outPath = (ref: DeckRef, msgId: string) => join(ref.work, "out", `${msgId}.mdx`);
 const basePath = (ref: DeckRef, msgId: string) => join(ref.work, "out", `${msgId}.base.mdx`);
@@ -60,11 +63,11 @@ export async function writeDeck(ref: DeckRef, deck: B.Deck, opts: { check?: bool
     try { renameSync(tmp, ref.file); return; }
     catch (e) {
       const c = (e as NodeJS.ErrnoException).code;
-      if (attempt >= 5 || (c !== "EPERM" && c !== "EBUSY" && c !== "EACCES")) {
+      if (attempt >= RENAME_RETRIES || (c !== "EPERM" && c !== "EBUSY" && c !== "EACCES")) {
         try { unlinkSync(tmp); } catch { /* already gone */ }
         throw e;
       }
-      await sleep(50);
+      await sleep(Math.min(50 * (attempt + 1), 400)); // 50, 100, ... 400 ms: about 2 s in total
     }
   }
 }
@@ -73,7 +76,7 @@ function readStaged(ref: DeckRef, msgId: string, eol: string): B.SlideSeg {
   const p = outPath(ref, msgId);
   if (!existsSync(p)) throw new SpliceError("bad-input", `missing ${p}: write the new slide there first`);
   const raw = readFileSync(p, "utf8").replace(/\r?\n/g, eol);
-  if (raw.includes(EM_DASH)) {
+  if (hasEmDash(raw)) {
     throw new SpliceError("em-dash", "the new slide contains an em dash (U+2014); use a comma, colon, semicolon or parentheses");
   }
   try {
@@ -114,15 +117,29 @@ export async function putSlide(
     const base: B.SlideSeg = { ...cur, body: baseBody };
 
     let seg: B.SlideSeg = { kind: "slide", leading: cur.leading, body: next.body, syntax: next.syntax };
-    seg = B.setField(seg, "prompt", undefined, eol);
+    seg = B.setField(seg, "prompt", B.getField(cur, "prompt"), eol);
     seg = B.setField(seg, "id", id, eol);
     seg = B.setField(seg, "chapter", B.getField(cur, "chapter"), eol);
     seg = B.setField(seg, "chapterId", B.getField(cur, "chapterId"), eol);
 
+    if (opts.imports?.some(hasEmDash)) {
+      throw new SpliceError("em-dash", "an import line contains an em dash (U+2014 or an escaped form)");
+    }
+
+    // Retry after a crash between write and log (or a repeated put): the block is already in place.
+    if (cur.body === seg.body) {
+      const logged = readLog(ref).entries.some(({ entry }) => entry.type === "spliced" && entry.msgId === msgId && entry.id === id);
+      if (!logged) appendLog(ref, { type: "spliced", msgId, id, previous: baseBody });
+      return { merged: "none" };
+    }
+
     let merged: "none" | "metadata" = "none";
     if (cur.body !== baseBody) {
       const strip = (s: B.SlideSeg) =>
-        B.setNotes(B.setField(B.setField(s, "chapter", undefined, eol), "chapterId", undefined, eol), undefined, eol).body;
+        B.setNotes(
+          ["prompt", "chapter", "chapterId"].reduce((t, f) => B.setField(t, f as B.Field, undefined, eol), s),
+          undefined, eol,
+        ).body;
       if (strip(cur) !== strip(base)) {
         throw new SpliceError("conflict", `slide ${id} changed since 'deck get'; run get again and redo the change on the new version`);
       }
