@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
@@ -35,18 +35,29 @@ function isStale(path: string, raw: string, staleMs: number): boolean {
 
 const transient = (e: unknown) => ["EPERM", "EBUSY", "EACCES"].includes((e as NodeJS.ErrnoException).code ?? "");
 
+/** Unlink `path` only if it still holds `token`. */
+function releaseOwned(path: string, token: string): void {
+  if (tokenOf(readRaw(path)) === token) { try { unlinkSync(path); } catch { /* already gone */ } }
+}
+
 /**
- * Break the stale lock whose content we judged to be `raw`. The rename is atomic, so only one
- * waiter ever holds the renamed file; it re-reads it and deletes it only if it is still the
- * same content. Anything else is a live lock someone just took: put it back if the path is free.
+ * Try to break a stale `lock`. Only the process that creates `lock.break` with wx may unlink
+ * `lock`, and it re-reads `lock` under that guard. Returns false when the guard is taken
+ * (treat as busy); never waits on it. Nothing renames `lock`.
  */
-async function breakStale(path: string, raw: string): Promise<void> {
-  const aside = `${path}.stale-${randomBytes(6).toString("hex")}`;
-  try { renameSync(path, aside); }
-  catch (e) { if (transient(e)) await sleep(20); return; } // gone (someone else broke it) or busy: retry the loop
-  if (readRaw(aside) === raw) { try { unlinkSync(aside); } catch { /* best effort */ } return; }
-  if (!existsSync(path)) { try { renameSync(aside, path); return; } catch { /* fall through */ } }
-  try { unlinkSync(aside); } catch { /* best effort */ }
+function tryBreak(path: string, staleMs: number): boolean {
+  const guard = `${path}.break`;
+  try {
+    if (Date.now() - statSync(guard).mtimeMs > staleMs) unlinkSync(guard); // breaker crashed holding it
+  } catch { /* no guard, or someone else removed it */ }
+  const token = `${process.pid}-${randomBytes(8).toString("hex")}`;
+  try { writeFileSync(guard, JSON.stringify({ pid: process.pid, ts: Date.now(), token }), { flag: "wx" }); }
+  catch { return false; }
+  try {
+    const raw = readRaw(path);
+    if (raw !== null && isStale(path, raw, staleMs)) { try { unlinkSync(path); } catch { /* gone */ } }
+  } finally { releaseOwned(guard, token); }
+  return true;
 }
 
 /** One writer per deck at a time, across processes (middleware and CLI). */
@@ -67,14 +78,12 @@ export async function withLock<T>(
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== "EEXIST" && !transient(e)) throw e;
       const raw = readRaw(path);
-      if (raw !== null && isStale(path, raw, staleMs)) { await breakStale(path, raw); continue; }
+      if (raw === null) continue; // released between create and read: retry now
+      if (isStale(path, raw, staleMs) && tryBreak(path, staleMs)) continue;
       if (Date.now() - start > timeoutMs) throw new Error(`deck is locked (${path}); another write is in progress`);
       await sleep(50);
     }
   }
   try { return await fn(); }
-  finally {
-    // Release only our own lock; a differing token means it was broken and retaken meanwhile.
-    if (tokenOf(readRaw(path)) === token) { try { unlinkSync(path); } catch { /* already gone */ } }
-  }
+  finally { releaseOwned(path, token); } // a differing token means it was broken and retaken meanwhile
 }

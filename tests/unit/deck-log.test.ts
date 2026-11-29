@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { appendFileSync, mkdirSync, writeFileSync, existsSync, readFileSync, readdirSync } from "node:fs";
+import { appendFileSync, mkdirSync, writeFileSync, existsSync, readFileSync, readdirSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 import { resolveDeck, repoRoot } from "../../src/lib/deck/paths";
 import { withLock } from "../../src/lib/deck/lock";
@@ -57,6 +57,25 @@ describe("withLock hardening", () => {
     spans.sort((x, y) => x.in - y.in);
     for (let i = 1; i < spans.length; i++) assert.ok(spans[i].in >= spans[i - 1].out, "critical sections overlapped");
     assert.deepEqual(readdirSync(ref.work).filter((f) => f.startsWith("lock")), []);
+  });
+  test("a leftover old lock.break does not wedge acquisition", async () => {
+    const ref = tempDeck();
+    mkdirSync(ref.work, { recursive: true });
+    writeFileSync(join(ref.work, "lock"), JSON.stringify({ pid: 2 ** 22 + 7, ts: Date.now() - 60_000 }));
+    const guard = join(ref.work, "lock.break");
+    writeFileSync(guard, "{}");
+    const old = new Date(Date.now() - 60_000);
+    utimesSync(guard, old, old);
+    assert.equal(await withLock(ref.work, () => 7, { timeoutMs: 2_000 }), 7);
+    assert.equal(existsSync(guard), false);
+  });
+  test("a fresh lock.break is not waited on: the stale lock stays and the call times out", async () => {
+    const ref = tempDeck();
+    mkdirSync(ref.work, { recursive: true });
+    writeFileSync(join(ref.work, "lock"), JSON.stringify({ pid: 2 ** 22 + 7, ts: Date.now() - 60_000 }));
+    writeFileSync(join(ref.work, "lock.break"), "{}");
+    await assert.rejects(withLock(ref.work, () => 1, { timeoutMs: 200 }), /locked/);
+    assert.ok(existsSync(join(ref.work, "lock")));
   });
   test("release leaves a lock file with a different token alone", async () => {
     const ref = tempDeck();
