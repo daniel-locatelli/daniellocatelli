@@ -6,6 +6,7 @@ import { tempDeck } from "./deck-helpers";
 import { compileCheck, getSlide, putSlide, insertAfter, removeSlide, outPath, SpliceError, readDeck, writeDeck } from "../../src/lib/deck/splice";
 import { getField, getNotes, setNotes, slideIndex, slideSegs, setField, type SlideSeg } from "../../src/lib/deck/blocks";
 import { readLog } from "../../src/lib/deck/log";
+import { saveNotes } from "../../src/lib/deck/actions";
 
 const DECK = [
   "---", "Name: T", "---", "",
@@ -200,4 +201,44 @@ describe("already-spliced", () => {
     assert.equal(await code(getSlide(ref, "s-0001", "m-0001")), "already-spliced");
     assert.equal(await code(getSlide(ref, "s-0001", "m-0002")), "ok");
   });
+});
+
+describe("CRLF working tree (core.autocrlf=true)", () => {
+  const CRLF = [
+    "---", "Name: T", "---", "",
+    'import Slide from "@/components/slides/Slide.astro";',
+    'import SlideNotes from "@/components/slides/SlideNotes.astro";', "",
+    "---", "id: s-0001", "title: A", "notes: old", "---", "",
+    '<Slide id="s-0003" title="J">',
+    "  <p>x</p>",
+    '  <SlideNotes>{"old"}</SlideNotes>',
+    "</Slide>", "",
+  ].join("\r\n");
+  const allCrlf = (t: string) => !/(?<!\r)\n/.test(t);
+  const cases: [string, string, string, string][] = [
+    ["yaml", "s-0001", "---\ntitle: New A\nnotes: old\n---\n", "title: New A"],
+    ["jsx", "s-0003", '<Slide title="New J">\n  <p>y</p>\n  <SlideNotes>{"old"}</SlideNotes>\n</Slide>\n', 'title="New J"'],
+  ];
+  for (const [kind, id, staged, marker] of cases) {
+    test(`${kind}: get then put keeps CRLF`, async () => {
+      const ref = tempDeck(CRLF);
+      await getSlide(ref, id, "m-0001");
+      stage(ref, "m-0001", staged);
+      assert.deepEqual(await putSlide(ref, id, "m-0001"), { merged: "none" });
+      const out = readFileSync(ref.file, "utf8");
+      assert.ok(out.includes(marker));
+      assert.ok(allCrlf(out), "every line ending is CRLF");
+    });
+    test(`${kind}: get, Daniel edits the notes, put merges the metadata and keeps CRLF`, async () => {
+      const ref = tempDeck(CRLF);
+      await getSlide(ref, id, "m-0001");
+      await saveNotes(ref, id, "new notes");
+      stage(ref, "m-0001", staged);
+      assert.deepEqual(await putSlide(ref, id, "m-0001"), { merged: "metadata" });
+      const out = readFileSync(ref.file, "utf8");
+      assert.ok(out.includes(marker));
+      assert.equal(getNotes(slideSegs(readDeck(ref))[kind === "yaml" ? 0 : 1]), "new notes");
+      assert.ok(allCrlf(out), "every line ending is CRLF");
+    });
+  }
 });
