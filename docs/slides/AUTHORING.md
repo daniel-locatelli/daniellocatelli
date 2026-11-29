@@ -86,6 +86,10 @@ The full field set:
 | `slideImage` | object | no | | Foreground positioned image. See [foreground composition](#foreground-composition). |
 | `slideVideo` | object | no | | Foreground positioned video. |
 | `notes` | string | no | | Emitted as `<SlideNotes>` child. Shown in notes mode. |
+| `id` | string | no | | Stable handle `s-xxxx` used by the deck editor and Claude. Never change it by hand. |
+| `chapter` | string | no | | Set on the slide that opens a chapter; the chapter's display title. |
+| `chapterId` | string | with `chapter` | | Stable chapter handle `c-xxxx`; never changes when the chapter is renamed. |
+| `prompt` | string | no | | Draft request for Claude ("what goes here"). Removed when its chapter is sent. Never rendered. |
 
 `notes:` renders as a `position: fixed` overlay and does not compete with the slide's centered content.
 
@@ -431,6 +435,14 @@ width: 50
 ### No JS expressions in YAML
 
 YAML values are plain data. You cannot write `${VIDEO_BASE}/media1.mp4` in YAML; template literals are JSX-only. Workaround: inline the full URL string.
+
+## Deck editor fields
+
+`id`, `chapter`, `chapterId` and `prompt` exist for the dev-only deck editor and the `creating-presentations` skill. They work the same as JSX props: `<Slide id="s-k7f3" chapter="02 Method" chapterId="c-m3th" prompt={"..."}>`. Production renders none of them. Slides before the first `chapter` belong to the implicit chapter `Front` (`c-front`).
+
+The deck-level frontmatter may set `Style:` to the slug of the deck whose look Claude should imitate (e.g. `phd-progress-2026-11`), or `new`.
+
+Runtime state (chat threads, statuses, staged slides) lives in `.deck-work/<collection>/<locale>/<slug>/`, gitignored. `pnpm deck <command>` is the CLI over it; `src/lib/deck/` is the only code that edits a deck file.
 
 ## JSX escape hatch
 

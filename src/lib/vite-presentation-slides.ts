@@ -25,6 +25,9 @@ import { parse as parseYaml } from "yaml";
 //      expression `image={atelier}`, referring to imports at the top of the
 //      MDX file. Path-like values (starting with `/`, `./`, `http(s)://`,
 //      `data:`, `blob:`) are emitted as string literals.
+//   - `id`, `chapter`, `chapterId`: deck-editor identity (see AUTHORING.md);
+//      emitted as props, rendered only as dev-mode data attributes.
+//   - `prompt`: a draft for Claude; never emitted.
 //   - All other fields are emitted as JSX attribute expressions wrapping
 //     JSON-stringified values, so quote-escaping is handled uniformly.
 //
@@ -73,6 +76,10 @@ const KNOWN_FIELDS: ReadonlySet<string> = new Set([
   "text",
   "images",
   "gap",
+  "id",
+  "chapter",
+  "chapterId",
+  "prompt",
 ]);
 
 const ENUM_VALUES: Record<string, readonly string[]> = {
@@ -91,6 +98,10 @@ const STRING_FIELDS: readonly string[] = [
   "notes",
   "text",
   "gap",
+  "id",
+  "chapter",
+  "chapterId",
+  "prompt",
 ];
 
 const BOOLEAN_FIELDS: readonly string[] = ["darkText"];
@@ -806,6 +817,7 @@ function buildSlideJsx(config: Record<string, unknown>): string {
     "slideVideo",
     "images",
     "text",
+    "prompt",
   ]);
 
   const attrs = Object.entries(config)

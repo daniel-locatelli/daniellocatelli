@@ -21,6 +21,12 @@ interface Props {
   fit?: "cover" | "contain";
   gap?: "none" | "sm" | "md" | "lg";
   overlay?: string;
+  /** Deck-editor identity, see docs/slides/AUTHORING.md. */
+  id?: string;
+  chapter?: string;
+  chapterId?: string;
+  /** Draft prompt for Claude; never rendered. */
+  prompt?: string;
 }
 
 const {
@@ -35,6 +41,8 @@ const {
   fit = "cover",
   gap = "sm",
   overlay,
+  id,
+  chapterId,
 } = Astro.props;
 
 let overlayStyle: string | undefined;
@@ -64,6 +72,8 @@ const isStringImage = typeof image === "string";
 
 <section
   data-slide
+  data-slide-id={import.meta.env.DEV ? id : undefined}
+  data-chapter-id={import.meta.env.DEV ? chapterId : undefined}
   class="slide relative h-svh w-full overflow-hidden bg-black text-zinc-100"
 >
   {
