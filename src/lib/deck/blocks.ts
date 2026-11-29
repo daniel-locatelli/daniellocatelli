@@ -1,3 +1,6 @@
+import { createHash, randomBytes } from "node:crypto";
+import { parse as parseYaml } from "yaml";
+
 // One parser for deck.mdx files. A deck is a list of segments whose texts,
 // concatenated, are exactly the file: a header (frontmatter, imports and
 // anything before the first slide), slides (a YAML fence or a top-level
@@ -155,4 +158,311 @@ export function parseSingleSlide(text: string): SlideSeg {
     throw new Error("the file must contain exactly one slide (a YAML fence or one <Slide>…</Slide>) and nothing else");
   }
   return { ...slides[0], leading: "" };
+}
+
+// --- Fields ---------------------------------------------------------------
+
+export type Field = "id" | "chapter" | "chapterId" | "prompt";
+const META_ORDER: Field[] = ["id", "chapter", "chapterId", "prompt"];
+export const FRONT = { chapterId: "c-front", title: "Front" } as const;
+
+function yamlParts(body: string) {
+  const lines = splitLines(body);
+  return { open: lines[0], inner: lines.slice(1, -1), close: lines[lines.length - 1] };
+}
+
+function yamlObject(body: string): Record<string, unknown> {
+  try {
+    const v = parseYaml(yamlParts(body).inner.join(""));
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function keyExtent(inner: string[], key: string): [number, number] | null {
+  const re = new RegExp(`^${key}:(\\s|$)`);
+  const s = inner.findIndex((l) => re.test(l));
+  if (s < 0) return null;
+  let e = s + 1;
+  while (e < inner.length && /^\s/.test(inner[e])) e++;
+  while (e > s + 1 && /^\r?\n$/.test(inner[e - 1])) e--;
+  return [s, e];
+}
+
+function yamlLines(key: string, value: string, eol: string): string[] {
+  if (value.includes("\n") && !/^\s/.test(value) && !value.endsWith("\n")) {
+    return [`${key}: |-${eol}`, ...value.split("\n").map((l) => (l.length ? `  ${l.replace(/\r$/, "")}` : "") + eol)];
+  }
+  return [`${key}: ${JSON.stringify(value)}${eol}`];
+}
+
+function setYaml(body: string, key: string, value: string | undefined, eol: string, at: "meta" | "end"): string {
+  const { open, inner, close } = yamlParts(body);
+  const ext = keyExtent(inner, key);
+  const out = ext ? [...inner.slice(0, ext[0]), ...inner.slice(ext[1])] : [...inner];
+  if (value !== undefined) {
+    let pos: number;
+    if (ext) pos = ext[0];
+    else if (at === "end") pos = out.length;
+    else {
+      pos = 0;
+      for (const k of META_ORDER.slice(0, META_ORDER.indexOf(key as Field))) {
+        const e2 = keyExtent(out, k);
+        if (e2) pos = Math.max(pos, e2[1]);
+      }
+    }
+    out.splice(pos, 0, ...yamlLines(key, value, eol));
+  }
+  return open + out.join("") + close;
+}
+
+interface Attr { name: string; start: number; end: number; raw: string }
+
+function openTag(body: string) {
+  const t = tagEnd(body, 0);
+  if (!t) throw new Error("unterminated <Slide> tag");
+  return { tag: body.slice(0, t.end), rest: body.slice(t.end), selfClosing: t.selfClosing };
+}
+
+function attrs(tag: string): Attr[] {
+  const out: Attr[] = [];
+  let p = "<Slide".length;
+  while (p < tag.length) {
+    while (p < tag.length && /\s/.test(tag[p])) p++;
+    if (tag[p] === "/" || tag[p] === ">" || p >= tag.length) break;
+    if (tag[p] === "{") { p = skipBraces(tag, p); continue; }
+    const s = p;
+    while (p < tag.length && /[\w:.-]/.test(tag[p])) p++;
+    if (p === s) { p++; continue; }
+    const name = tag.slice(s, p);
+    let raw = "";
+    if (tag[p] === "=") {
+      p++;
+      const vs = p;
+      if (tag[p] === '"' || tag[p] === "'") p = tag.indexOf(tag[p], p + 1) + 1;
+      else if (tag[p] === "{") p = skipBraces(tag, p);
+      raw = tag.slice(vs, p);
+    }
+    out.push({ name, start: s, end: p, raw });
+  }
+  return out;
+}
+
+function attrValue(raw: string): string | undefined {
+  if (raw.startsWith('"') || raw.startsWith("'")) return raw.slice(1, -1);
+  if (raw.startsWith("{")) {
+    const expr = raw.slice(1, -1).trim();
+    if (expr.startsWith('"')) { try { return JSON.parse(expr); } catch { return undefined; } }
+    if (/^'[^'\\]*'$/.test(expr) || /^`[^`$\\]*`$/.test(expr)) return expr.slice(1, -1);
+  }
+  return undefined;
+}
+
+function setJsxAttr(body: string, name: string, value: string | undefined): string {
+  const { tag, rest } = openTag(body);
+  let t = tag;
+  const a = attrs(t).find((x) => x.name === name);
+  if (a) {
+    let s = a.start;
+    while (s > 0 && /[ \t]/.test(t[s - 1])) s--;
+    t = t.slice(0, s) + t.slice(a.end);
+  }
+  if (value !== undefined) {
+    const v = /^[^"\n\r{}<>\\]*$/.test(value) ? `"${value}"` : `{${JSON.stringify(value)}}`;
+    let pos = "<Slide".length;
+    for (const k of META_ORDER.slice(0, META_ORDER.indexOf(name as Field))) {
+      const b = attrs(t).find((x) => x.name === k);
+      if (b) pos = Math.max(pos, b.end);
+    }
+    t = t.slice(0, pos) + ` ${name}=${v}` + t.slice(pos);
+  }
+  return t + rest;
+}
+
+export function getField(seg: SlideSeg, f: Field): string | undefined {
+  if (seg.syntax === "yaml") {
+    const v = yamlObject(seg.body)[f];
+    return typeof v === "string" ? v : undefined;
+  }
+  const a = attrs(openTag(seg.body).tag).find((x) => x.name === f);
+  return a ? attrValue(a.raw) : undefined;
+}
+
+export function setField(seg: SlideSeg, f: Field, v: string | undefined, eol = "\n"): SlideSeg {
+  const body = seg.syntax === "yaml" ? setYaml(seg.body, f, v, eol, "meta") : setJsxAttr(seg.body, f, v);
+  return { ...seg, body };
+}
+
+// --- Notes ----------------------------------------------------------------
+
+const NOTES_RE = /<SlideNotes(\s[^>]*)?>([\s\S]*?)<\/SlideNotes>/;
+
+export function getNotes(seg: SlideSeg): string | undefined {
+  if (seg.syntax === "yaml") {
+    const v = yamlObject(seg.body).notes;
+    return typeof v === "string" ? v : undefined;
+  }
+  const m = seg.body.match(NOTES_RE);
+  if (!m) return undefined;
+  const text = m[2].trim();
+  const expr = text.match(/^\{\s*("(?:[^"\\]|\\.)*")\s*\}$/s);
+  if (expr) { try { return JSON.parse(expr[1]); } catch { return text; } }
+  return text;
+}
+
+export function setNotes(seg: SlideSeg, v: string | undefined, eol = "\n"): SlideSeg {
+  if (seg.syntax === "yaml") return { ...seg, body: setYaml(seg.body, "notes", v, eol, "end") };
+  const body = seg.body;
+  const el = v === undefined ? "" : `<SlideNotes>{${JSON.stringify(v)}}</SlideNotes>`;
+  const m = body.match(NOTES_RE);
+  if (m) {
+    if (el) return { ...seg, body: body.replace(NOTES_RE, () => el) };
+    const s = m.index!;
+    const e = s + m[0].length;
+    const ls = body.lastIndexOf("\n", s - 1) + 1;
+    const le = body.indexOf("\n", e);
+    if (body.slice(ls, s).trim() === "" && le >= 0 && body.slice(e, le).trim() === "") {
+      return { ...seg, body: body.slice(0, ls) + body.slice(le + 1) };
+    }
+    return { ...seg, body: body.slice(0, s) + body.slice(e) };
+  }
+  if (!el) return seg;
+  const { tag, rest, selfClosing } = openTag(body);
+  if (selfClosing) {
+    return { ...seg, body: tag.replace(/\s*\/>$/, ">") + eol + "  " + el + eol + "</Slide>" + rest };
+  }
+  const close = body.lastIndexOf("</Slide");
+  const ls = body.lastIndexOf("\n", close - 1) + 1;
+  if (ls <= tag.length) return { ...seg, body: body.slice(0, close) + el + body.slice(close) };
+  return { ...seg, body: body.slice(0, ls) + "  " + el + eol + body.slice(ls) };
+}
+
+// --- Identity, chapters, edits --------------------------------------------
+
+export function hashBody(body: string): string {
+  return createHash("sha256").update(body.replace(/\r\n/g, "\n")).digest("hex").slice(0, 16);
+}
+
+function rand4(): string {
+  return (randomBytes(4).readUInt32BE() % 36 ** 4).toString(36).padStart(4, "0");
+}
+
+function usedIds(deck: Deck): Set<string> {
+  const ids = new Set<string>();
+  for (const s of slideSegs(deck)) {
+    for (const f of ["id", "chapterId"] as const) {
+      const v = getField(s, f);
+      if (v) ids.add(v);
+    }
+  }
+  return ids;
+}
+
+export function newSlideId(deck: Deck): string {
+  const used = usedIds(deck);
+  for (;;) { const id = `s-${rand4()}`; if (!used.has(id)) return id; }
+}
+
+export function newChapterId(deck: Deck): string {
+  const used = usedIds(deck);
+  for (;;) { const id = `c-${rand4()}`; if (!used.has(id) && id !== FRONT.chapterId) return id; }
+}
+
+export function slideIndex(deck: Deck, id: string): number {
+  return deck.segments.findIndex((s) => s.kind === "slide" && getField(s, "id") === id);
+}
+
+export function chaptersOf(deck: Deck): { chapterId: string; title: string; segIndexes: number[] }[] {
+  const out: { chapterId: string; title: string; segIndexes: number[] }[] = [];
+  let cur = { chapterId: FRONT.chapterId as string, title: FRONT.title as string, segIndexes: [] as number[] };
+  deck.segments.forEach((s, i) => {
+    if (s.kind !== "slide") return;
+    const title = getField(s, "chapter");
+    const chapterId = getField(s, "chapterId");
+    if (title !== undefined || chapterId !== undefined) {
+      if (cur.segIndexes.length) out.push(cur);
+      cur = { chapterId: chapterId ?? "", title: title ?? chapterId ?? "", segIndexes: [] };
+    }
+    cur.segIndexes.push(i);
+  });
+  if (cur.segIndexes.length) out.push(cur);
+  return out;
+}
+
+export function replaceSlideAt(deck: Deck, i: number, seg: SlideSeg): Deck {
+  const segments = [...deck.segments];
+  segments[i] = seg;
+  return { ...deck, segments };
+}
+
+export function ensureIds(deck: Deck): { deck: Deck; changed: boolean } {
+  let d = deck;
+  let changed = false;
+  d.segments.forEach((s, i) => {
+    if (s.kind !== "slide") return;
+    let seg = d.segments[i] as SlideSeg;
+    if (!getField(seg, "id")) { seg = setField(seg, "id", newSlideId(d), d.eol); changed = true; }
+    if (getField(seg, "chapter") !== undefined && !getField(seg, "chapterId")) {
+      seg = setField(seg, "chapterId", newChapterId(d), d.eol);
+      changed = true;
+    }
+    d = replaceSlideAt(d, i, seg);
+  });
+  return { deck: d, changed };
+}
+
+export function insertSlideAfter(deck: Deck, i: number, seg: SlideSeg): Deck {
+  const segments = [...deck.segments];
+  segments.splice(i + 1, 0, seg);
+  return { ...deck, segments };
+}
+
+/** Deletes a slide; a chapter opener hands chapter/chapterId to the chapter's next slide. */
+export function deleteSlideAt(deck: Deck, i: number): Deck {
+  const seg = deck.segments[i] as SlideSeg;
+  let d = deck;
+  const title = getField(seg, "chapter");
+  const cid = getField(seg, "chapterId");
+  if (title !== undefined || cid !== undefined) {
+    const next = d.segments.findIndex((s, k) => k > i && s.kind === "slide");
+    if (next >= 0) {
+      const n = d.segments[next] as SlideSeg;
+      if (getField(n, "chapter") === undefined && getField(n, "chapterId") === undefined) {
+        let moved = setField(n, "chapter", title ?? cid, d.eol);
+        if (cid) moved = setField(moved, "chapterId", cid, d.eol);
+        d = replaceSlideAt(d, next, moved);
+      }
+    }
+  }
+  const segments = [...d.segments];
+  segments.splice(i, 1);
+  return { ...d, segments };
+}
+
+const IMPORT_LINE = /^import\s.+\sfrom\s+["'][^"']+["'];?$/;
+
+export function mergeImports(deck: Deck, lines: string[]): Deck {
+  const header = deck.segments[0];
+  if (!header || header.kind !== "header") throw new Error("deck has no header segment");
+  const hl = splitLines(header.text);
+  const existing = new Set(hl.map((l) => bare(l).trim()));
+  const add: string[] = [];
+  for (const raw of lines) {
+    const l = raw.trim();
+    if (!l) continue;
+    if (!IMPORT_LINE.test(l)) throw new Error(`not an import line: ${l}`);
+    if (!existing.has(l) && !add.includes(l)) add.push(l);
+  }
+  if (!add.length) return deck;
+  let at = -1;
+  hl.forEach((l, k) => { if (/^import\s/.test(l)) at = k; });
+  if (at < 0) {
+    at = 0;
+    if (bare(hl[0] ?? "") === "---") { at = 1; while (at < hl.length && bare(hl[at]) !== "---") at++; }
+  }
+  hl.splice(at + 1, 0, ...add.map((l) => l + deck.eol));
+  const segments = [...deck.segments];
+  segments[0] = { kind: "header", text: hl.join("") };
+  return { ...deck, segments };
 }
