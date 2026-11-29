@@ -1,0 +1,133 @@
+import { describe, test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tempDeck } from "./deck-helpers";
+import { compileCheck, getSlide, putSlide, insertAfter, removeSlide, outPath, SpliceError, readDeck, writeDeck } from "../../src/lib/deck/splice";
+import { getNotes, setNotes, slideIndex, slideSegs, setField, type SlideSeg } from "../../src/lib/deck/blocks";
+import { readLog } from "../../src/lib/deck/log";
+
+const DECK = [
+  "---", "Name: T", "---", "",
+  'import Slide from "@/components/slides/Slide.astro";',
+  'import SlideNotes from "@/components/slides/SlideNotes.astro";', "",
+  "---", "id: s-0001", "chapter: Method", "chapterId: c-meth", "title: A", "notes: old", "---", "",
+  "---", "id: s-0002", "title: B", "---", "",
+].join("\n");
+
+const stage = (ref: { work: string }, msgId: string, text: string) => {
+  mkdirSync(join(ref.work, "out"), { recursive: true });
+  writeFileSync(outPath(ref as never, msgId), text);
+};
+const code = async (p: Promise<unknown>) => { try { await p; return "ok"; } catch (e) { return (e as SpliceError).code; } };
+
+describe("compileCheck", () => {
+  test("every deck in the repo compiles", async () => {
+    const content = join(import.meta.dirname, "..", "..", "src", "content");
+    const decks = (readdirSync(content, { recursive: true }) as string[]).filter((p) => p.replace(/\\/g, "/").endsWith("/deck.mdx"));
+    for (const d of decks) await compileCheck(readFileSync(join(content, d), "utf8"), join(content, d));
+  });
+  test("broken JSX is a compile-error", async () => {
+    assert.equal(await code(compileCheck(DECK + "<Slide>\n  <div>\n</Slide>\n", "/x/deck.mdx")), "compile-error");
+  });
+});
+
+describe("get / put", () => {
+  test("replaces the slide, keeps id and chapter, logs the previous block", async () => {
+    const ref = tempDeck(DECK);
+    await getSlide(ref, "s-0001", "m-0001");
+    stage(ref, "m-0001", "---\ntitle: New A\nnotes: old\n---\n");
+    assert.deepEqual(await putSlide(ref, "s-0001", "m-0001"), { merged: "none" });
+    const text = readFileSync(ref.file, "utf8");
+    assert.match(text, /id: "s-0001"\nchapter: "Method"\nchapterId: "c-meth"\ntitle: New A/);
+    const spliced = readLog(ref).entries.map((e) => e.entry).find((e) => e.type === "spliced");
+    assert.ok(spliced && "previous" in spliced && /title: A/.test(spliced.previous));
+    assert.equal(readdirSync(join(ref.work, "history")).length, 1);
+  });
+
+  test("a content edit since get is a conflict", async () => {
+    const ref = tempDeck(DECK);
+    await getSlide(ref, "s-0002", "m-0001");
+    writeFileSync(ref.file, DECK.replace("title: B", "title: B2"));
+    stage(ref, "m-0001", "---\ntitle: C\n---\n");
+    assert.equal(await code(putSlide(ref, "s-0002", "m-0001")), "conflict");
+  });
+
+  test("a notes-only edit since get is merged", async () => {
+    const ref = tempDeck(DECK);
+    await getSlide(ref, "s-0001", "m-0001");
+    writeFileSync(ref.file, DECK.replace("notes: old", "notes: Daniel's new notes"));
+    stage(ref, "m-0001", "---\ntitle: New A\nnotes: old\n---\n");
+    assert.deepEqual(await putSlide(ref, "s-0001", "m-0001"), { merged: "metadata" });
+    const seg = readDeck(ref).segments[slideIndex(readDeck(ref), "s-0001")] as SlideSeg;
+    assert.equal(getNotes(seg), "Daniel's new notes");
+  });
+
+  test("both sides changing the notes is a conflict", async () => {
+    const ref = tempDeck(DECK);
+    await getSlide(ref, "s-0001", "m-0001");
+    writeFileSync(ref.file, DECK.replace("notes: old", "notes: mine"));
+    stage(ref, "m-0001", "---\ntitle: New A\nnotes: theirs\n---\n");
+    assert.equal(await code(putSlide(ref, "s-0001", "m-0001")), "conflict");
+  });
+
+  test("a deleted slide is not-found", async () => {
+    const ref = tempDeck(DECK);
+    await getSlide(ref, "s-0002", "m-0001");
+    writeFileSync(ref.file, DECK.replace("\n---\nid: s-0002\ntitle: B\n---\n", ""));
+    stage(ref, "m-0001", "---\ntitle: C\n---\n");
+    assert.equal(await code(putSlide(ref, "s-0002", "m-0001")), "not-found");
+  });
+
+  test("em dash and broken MDX are refused and nothing is written", async () => {
+    const ref = tempDeck(DECK);
+    await getSlide(ref, "s-0002", "m-0001");
+    stage(ref, "m-0001", "---\ntitle: A \u2014 B\n---\n");
+    assert.equal(await code(putSlide(ref, "s-0002", "m-0001")), "em-dash");
+    stage(ref, "m-0001", "<Slide>\n  <div>\n</Slide>\n");
+    assert.equal(await code(putSlide(ref, "s-0002", "m-0001")), "compile-error");
+    assert.equal(readFileSync(ref.file, "utf8"), DECK);
+  });
+
+  test("imports are merged", async () => {
+    const ref = tempDeck(DECK);
+    await getSlide(ref, "s-0002", "m-0001");
+    stage(ref, "m-0001", "---\ntitle: C\nimage: pic\nimageAlt: a picture\n---\n");
+    await putSlide(ref, "s-0002", "m-0001", { imports: ['import pic from "./pic.jpg";'] });
+    assert.match(readFileSync(ref.file, "utf8"), /SlideNotes.astro";\nimport pic from ".\/pic.jpg";\n/);
+  });
+
+  test("put without get is bad-input", async () => {
+    const ref = tempDeck(DECK);
+    stage(ref, "m-0009", "---\ntitle: C\n---\n");
+    assert.equal(await code(putSlide(ref, "s-0002", "m-0009")), "bad-input");
+  });
+});
+
+describe("insert and delete", () => {
+  test("insertAfter stamps a new id and joins the predecessor's chapter", async () => {
+    const ref = tempDeck(DECK);
+    stage(ref, "m-0001", "---\nchapter: Sneaky\ntitle: Inserted\n---\n");
+    const id = await insertAfter(ref, "s-0001", "m-0001");
+    const d = readDeck(ref);
+    assert.match(id, /^s-[0-9a-z]{4}$/);
+    assert.equal(slideSegs(d).length, 3);
+    assert.doesNotMatch(readFileSync(ref.file, "utf8"), /Sneaky/);
+  });
+  test("removeSlide deletes and logs the removed block", async () => {
+    const ref = tempDeck(DECK);
+    await removeSlide(ref, "s-0002", "m-0001");
+    assert.equal(slideIndex(readDeck(ref), "s-0002"), -1);
+    const e = readLog(ref).entries.at(-1)!.entry;
+    assert.ok(e.type === "spliced" && e.removed === true);
+  });
+  test("writeDeck keeps 100 history copies", async () => {
+    const ref = tempDeck(DECK);
+    let d = readDeck(ref);
+    for (let k = 0; k < 103; k++) {
+      d = { ...d, segments: d.segments.map((s) => (s.kind === "slide" ? setNotes(setField(s, "prompt", undefined), String(k)) : s)) };
+      await writeDeck(ref, d, { check: false });
+    }
+    assert.equal(readdirSync(join(ref.work, "history")).length, 100);
+  });
+});

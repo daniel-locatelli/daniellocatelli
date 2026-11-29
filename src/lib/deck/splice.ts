@@ -1,0 +1,180 @@
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { compile } from "@mdx-js/mdx";
+import { presentationSlides } from "../vite-presentation-slides";
+import * as B from "./blocks";
+import { appendLog } from "./log";
+import { withLock, sleep } from "./lock";
+import type { DeckRef } from "./paths";
+
+export type SpliceCode = "bad-input" | "conflict" | "not-found" | "compile-error" | "em-dash";
+export class SpliceError extends Error {
+  constructor(public code: SpliceCode, message: string) { super(message); }
+}
+export const EXIT: Record<SpliceCode, number> = { "bad-input": 2, conflict: 3, "not-found": 4, "compile-error": 5, "em-dash": 6 };
+
+const HISTORY_KEEP = 100;
+const EM_DASH = "\u2014";
+
+export const outPath = (ref: DeckRef, msgId: string) => join(ref.work, "out", `${msgId}.mdx`);
+const basePath = (ref: DeckRef, msgId: string) => join(ref.work, "out", `${msgId}.base.mdx`);
+
+export function readDeck(ref: DeckRef): B.Deck {
+  return B.parseDeck(readFileSync(ref.file, "utf8"));
+}
+
+/** Runs the YAML-slide transform, then the MDX compiler, on the whole deck. */
+export async function compileCheck(code: string, file: string): Promise<void> {
+  const transform = presentationSlides().transform as unknown as (c: string, id: string) => { code: string } | null;
+  let transformed: string;
+  try {
+    transformed = transform(code, file.replace(/\\/g, "/"))?.code ?? code;
+  } catch (e) {
+    throw new SpliceError("compile-error", (e as Error).message);
+  }
+  const fm = transformed.match(/^---\r?\n[\s\S]*?\r?\n---\r?\n/)?.[0] ?? "";
+  const body = fm.replace(/[^\n]/g, "") + transformed.slice(fm.length);
+  try {
+    await compile(body, { jsx: true });
+  } catch (e) {
+    throw new SpliceError("compile-error", String((e as Error).message ?? e));
+  }
+}
+
+function snapshot(ref: DeckRef): void {
+  const dir = join(ref.work, "history");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, `${Date.now()}-${process.pid}-${Math.random().toString(36).slice(2, 6)}.mdx`), readFileSync(ref.file));
+  const files = readdirSync(dir).sort();
+  for (const f of files.slice(0, Math.max(0, files.length - HISTORY_KEEP))) unlinkSync(join(dir, f));
+}
+
+/** Caller holds the lock. Compile check, history copy, atomic replace. */
+export async function writeDeck(ref: DeckRef, deck: B.Deck, opts: { check?: boolean } = {}): Promise<void> {
+  const code = B.serializeDeck(deck);
+  if (opts.check !== false) await compileCheck(code, ref.file);
+  snapshot(ref);
+  const tmp = `${ref.file}.tmp-${process.pid}`;
+  writeFileSync(tmp, code);
+  for (let attempt = 0; ; attempt++) {
+    try { renameSync(tmp, ref.file); return; }
+    catch (e) {
+      const c = (e as NodeJS.ErrnoException).code;
+      if (attempt >= 5 || (c !== "EPERM" && c !== "EBUSY" && c !== "EACCES")) {
+        try { unlinkSync(tmp); } catch { /* already gone */ }
+        throw e;
+      }
+      await sleep(50);
+    }
+  }
+}
+
+function readStaged(ref: DeckRef, msgId: string, eol: string): B.SlideSeg {
+  const p = outPath(ref, msgId);
+  if (!existsSync(p)) throw new SpliceError("bad-input", `missing ${p}: write the new slide there first`);
+  const raw = readFileSync(p, "utf8").replace(/\r?\n/g, eol);
+  if (raw.includes(EM_DASH)) {
+    throw new SpliceError("em-dash", "the new slide contains an em dash (U+2014); use a comma, colon, semicolon or parentheses");
+  }
+  try {
+    const seg = B.parseSingleSlide(raw);
+    return seg.body.endsWith("\n") ? seg : { ...seg, body: seg.body + eol };
+  } catch (e) {
+    throw new SpliceError("bad-input", (e as Error).message);
+  }
+}
+
+function findOrThrow(deck: B.Deck, id: string): number {
+  let i: number;
+  try { i = B.slideIndex(deck, id); }
+  catch (e) { throw new SpliceError("bad-input", (e as Error).message); }
+  if (i < 0) throw new SpliceError("not-found", `slide ${id} is not in the deck (deleted?)`);
+  return i;
+}
+
+export async function getSlide(ref: DeckRef, id: string, msgId: string): Promise<{ body: string; hash: string }> {
+  const deck = readDeck(ref);
+  const seg = deck.segments[findOrThrow(deck, id)] as B.SlideSeg;
+  mkdirSync(join(ref.work, "out"), { recursive: true });
+  writeFileSync(basePath(ref, msgId), seg.body);
+  return { body: seg.body, hash: B.hashBody(seg.body) };
+}
+
+export async function putSlide(
+  ref: DeckRef, id: string, msgId: string, opts: { imports?: string[] } = {},
+): Promise<{ merged: "none" | "metadata" }> {
+  if (!existsSync(basePath(ref, msgId))) throw new SpliceError("bad-input", `no base for ${msgId}: run 'deck get' first`);
+  return withLock(ref.work, async () => {
+    let deck = readDeck(ref);
+    const eol = deck.eol;
+    const next = readStaged(ref, msgId, eol);
+    const idx = findOrThrow(deck, id);
+    const cur = deck.segments[idx] as B.SlideSeg;
+    const baseBody = readFileSync(basePath(ref, msgId), "utf8");
+    const base: B.SlideSeg = { ...cur, body: baseBody };
+
+    let seg: B.SlideSeg = { kind: "slide", leading: cur.leading, body: next.body, syntax: next.syntax };
+    seg = B.setField(seg, "prompt", undefined, eol);
+    seg = B.setField(seg, "id", id, eol);
+    seg = B.setField(seg, "chapter", B.getField(cur, "chapter"), eol);
+    seg = B.setField(seg, "chapterId", B.getField(cur, "chapterId"), eol);
+
+    let merged: "none" | "metadata" = "none";
+    if (cur.body !== baseBody) {
+      const strip = (s: B.SlideSeg) =>
+        B.setNotes(B.setField(B.setField(s, "chapter", undefined, eol), "chapterId", undefined, eol), undefined, eol).body;
+      if (strip(cur) !== strip(base)) {
+        throw new SpliceError("conflict", `slide ${id} changed since 'deck get'; run get again and redo the change on the new version`);
+      }
+      const curNotes = B.getNotes(cur);
+      const baseNotes = B.getNotes(base);
+      if (curNotes !== baseNotes) {
+        if (B.getNotes(next) !== baseNotes) {
+          throw new SpliceError("conflict", `Daniel edited the speaker notes of ${id} while you changed them too; run get again`);
+        }
+        seg = B.setNotes(seg, curNotes, eol);
+      }
+      merged = "metadata";
+    }
+
+    deck = B.replaceSlideAt(deck, idx, seg);
+    if (opts.imports?.length) {
+      try { deck = B.mergeImports(deck, opts.imports); }
+      catch (e) { throw new SpliceError("bad-input", (e as Error).message); }
+    }
+    await writeDeck(ref, deck);
+    appendLog(ref, { type: "spliced", msgId, id, previous: cur.body });
+    return { merged };
+  });
+}
+
+export async function insertAfter(ref: DeckRef, afterId: string, msgId: string, opts: { imports?: string[] } = {}): Promise<string> {
+  return withLock(ref.work, async () => {
+    let deck = readDeck(ref);
+    const eol = deck.eol;
+    const next = readStaged(ref, msgId, eol);
+    const idx = findOrThrow(deck, afterId);
+    const newId = B.newSlideId(deck);
+    let seg: B.SlideSeg = { ...next, leading: eol };
+    for (const f of ["prompt", "chapter", "chapterId"] as const) seg = B.setField(seg, f, undefined, eol);
+    seg = B.setField(seg, "id", newId, eol);
+    deck = B.insertSlideAfter(deck, idx, seg);
+    if (opts.imports?.length) {
+      try { deck = B.mergeImports(deck, opts.imports); }
+      catch (e) { throw new SpliceError("bad-input", (e as Error).message); }
+    }
+    await writeDeck(ref, deck);
+    appendLog(ref, { type: "spliced", msgId, id: newId, previous: "" });
+    return newId;
+  });
+}
+
+export async function removeSlide(ref: DeckRef, id: string, msgId: string): Promise<void> {
+  await withLock(ref.work, async () => {
+    const deck = readDeck(ref);
+    const idx = findOrThrow(deck, id);
+    const cur = deck.segments[idx] as B.SlideSeg;
+    await writeDeck(ref, B.deleteSlideAt(deck, idx));
+    appendLog(ref, { type: "spliced", msgId, id, previous: cur.body, removed: true });
+  });
+}
