@@ -22,7 +22,12 @@ describe("parseDeck on every deck in the repo", () => {
       const fm = lines[0] === "---" ? lines.indexOf("---", 1) + 1 : 0;
       let yaml = 0;
       for (let i = fm; i < lines.length; i++) {
-        if (lines[i] === "---") { yaml++; i = lines.indexOf("---", i + 1); }
+        if (lines[i] === "---") {
+          yaml++;
+          const close = lines.indexOf("---", i + 1);
+          if (close < 0) break; // unterminated block: indexOf would return -1 and loop forever
+          i = close;
+        }
       }
       const jsx = lines.filter((l) => /^<Slide(?=[\s>/]|$)/.test(l)).length;
       assert.equal(slideSegs(parseDeck(text)).length, yaml + jsx);
