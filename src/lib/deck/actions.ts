@@ -59,13 +59,13 @@ export async function postMessage(ref: DeckRef, input: MessageInput): Promise<st
   if (input.kind === "slide") {
     const deck = readDeck(ref);
     const i = B.slideIndex(deck, input.id);
-    if (i < 0) throw new Error(`slide ${input.id} is not in the deck`);
+    if (i < 0) throw new SpliceError("not-found", `slide ${input.id} is not in the deck`);
     const ch = B.chaptersOf(deck).find((c) => c.segIndexes.includes(i));
-    if (!ch) throw new Error(`slide ${input.id} is not in a chapter`);
+    if (!ch) throw new SpliceError("not-found", `slide ${input.id} is not in a chapter`);
     if (!ch.chapterId) throw new SpliceError("bad-input", "chapter has no id yet; send the chapter first");
     appendLog(ref, { type: "slide-message", chapterId: ch.chapterId, id: input.id, msgId, text: input.text });
   } else if (input.kind === "chapter") {
-    if (!B.chaptersOf(readDeck(ref)).some((c) => c.chapterId === input.chapterId)) throw new Error(`no chapter ${input.chapterId} in ${ref.key}`);
+    if (!input.chapterId || !B.chaptersOf(readDeck(ref)).some((c) => c.chapterId === input.chapterId)) throw new SpliceError("not-found", `no chapter ${input.chapterId} in ${ref.key}`);
     appendLog(ref, { type: "chapter-message", chapterId: input.chapterId, msgId, text: input.text });
   } else {
     appendLog(ref, { type: "deck-message", msgId, text: input.text });

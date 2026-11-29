@@ -51,7 +51,7 @@ describe("messages, notes, cancel, dump", () => {
     const msgId = await postMessage(ref, { kind: "slide", id: ch.slides[1].id!, text: "make it bigger" });
     const e = readLog(ref).entries.at(-1)!.entry;
     assert.ok(e.type === "slide-message" && e.chapterId === ch.chapterId && e.msgId === msgId);
-    await assert.rejects(postMessage(ref, { kind: "slide", id: "s-zzzz", text: "x" }), /not in the deck/);
+    await assert.rejects(postMessage(ref, { kind: "slide", id: "s-zzzz", text: "x" }), (e: Error & { code?: string }) => e.code === "not-found" && /not in the deck/.test(e.message));
     await assert.rejects(postMessage(ref, { kind: "deck", text: "x".repeat(70_000) }), /too long/);
   });
   test("cancel works only on queued messages", async () => {
@@ -123,8 +123,8 @@ describe("repair is conservative", () => {
   test("only the latest send naming a slide is considered", async () => {
     const ref = tempDeck(IDS_DECK);
     const m = (id: string, msgId: string, prompt: string) => ({ id, msgId, prompt });
-    appendLog(ref, { type: "chapter-send", chapterId: "c-mmmm", chapter: "Method", msgs: [m("s-bbbb", "m-0001", "old"), m("s-cccc", "m-0002", "a quote slide")] });
-    appendLog(ref, { type: "chapter-send", chapterId: "c-mmmm", chapter: "Method", msgs: [m("s-bbbb", "m-0003", "say what the loop is"), m("s-cccc", "m-0004", "a quote slide")] });
+    appendLog(ref, { type: "chapter-send", chapterId: "c-mmmm", chapter: "Method", msgs: [m("s-cccc", "m-0001", "a quote slide")] });
+    appendLog(ref, { type: "chapter-send", chapterId: "c-mmmm", chapter: "Method", msgs: [m("s-bbbb", "m-0002", "say what the loop is"), m("s-cccc", "m-0003", "a quote slide")] });
     assert.equal(await repair(ref), 2);
   });
 });
@@ -132,7 +132,8 @@ describe("repair is conservative", () => {
 describe("postMessage validation", () => {
   test("rejects a chapter message for an unknown chapter", async () => {
     const ref = tempDeck(IDS_DECK);
-    await assert.rejects(postMessage(ref, { kind: "chapter", chapterId: "c-zzzz", text: "x" }), /no chapter/);
+    await assert.rejects(postMessage(ref, { kind: "chapter", chapterId: "c-zzzz", text: "x" }), (e: Error & { code?: string }) => e.code === "not-found");
+    await assert.rejects(postMessage(ref, { kind: "chapter", chapterId: "", text: "x" }), /no chapter/);
     await postMessage(ref, { kind: "chapter", chapterId: "c-mmmm", text: "x" });
   });
   test("rejects a slide message when the chapter has no id yet", async () => {
