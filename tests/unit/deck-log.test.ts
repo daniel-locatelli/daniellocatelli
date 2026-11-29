@@ -1,8 +1,8 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { appendFileSync, mkdirSync, writeFileSync, existsSync } from "node:fs";
+import { appendFileSync, mkdirSync, writeFileSync, existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { resolveDeck } from "../../src/lib/deck/paths";
+import { resolveDeck, repoRoot } from "../../src/lib/deck/paths";
 import { withLock } from "../../src/lib/deck/lock";
 import { appendLog, readLog, project } from "../../src/lib/deck/log";
 import { tempDeck } from "./deck-helpers";
@@ -41,7 +41,57 @@ describe("withLock", () => {
   });
 });
 
+describe("withLock hardening", () => {
+  test("concurrent waiters on a stale lock never overlap", async () => {
+    const ref = tempDeck();
+    mkdirSync(ref.work, { recursive: true });
+    writeFileSync(join(ref.work, "lock"), JSON.stringify({ pid: 2 ** 22 + 7, ts: Date.now() - 60_000 }));
+    const spans: { in: number; out: number }[] = [];
+    const sleepMs = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    await Promise.all(Array.from({ length: 6 }, () => withLock(ref.work, async () => {
+      const a = performance.now();
+      await sleepMs(30);
+      spans.push({ in: a, out: performance.now() });
+    })));
+    assert.equal(spans.length, 6);
+    spans.sort((x, y) => x.in - y.in);
+    for (let i = 1; i < spans.length; i++) assert.ok(spans[i].in >= spans[i - 1].out, "critical sections overlapped");
+    assert.deepEqual(readdirSync(ref.work).filter((f) => f.startsWith("lock")), []);
+  });
+  test("release leaves a lock file with a different token alone", async () => {
+    const ref = tempDeck();
+    const lock = join(ref.work, "lock");
+    const foreign = JSON.stringify({ pid: process.pid, ts: Date.now(), token: "someone-else" });
+    await withLock(ref.work, () => { writeFileSync(lock, foreign); });
+    assert.equal(readFileSync(lock, "utf8"), foreign);
+  });
+  test("partial options keep the other default", async () => {
+    const ref = tempDeck();
+    mkdirSync(ref.work, { recursive: true });
+    writeFileSync(join(ref.work, "lock"), JSON.stringify({ pid: 2 ** 22 + 7, ts: Date.now() - 1_000 }));
+    await assert.rejects(withLock(ref.work, () => 1, { timeoutMs: 200 }), /locked/);
+    assert.ok(existsSync(join(ref.work, "lock")));
+  });
+});
+
+describe("repoRoot", () => {
+  test("resolves to the repo root without import.meta.dirname", () => {
+    delete process.env.DECK_ROOT;
+    assert.ok(existsSync(join(repoRoot(), "package.json")));
+  });
+});
+
 describe("log", () => {
+  test("an entry appended after a torn line is still read", () => {
+    const ref = tempDeck();
+    mkdirSync(ref.work, { recursive: true });
+    writeFileSync(join(ref.work, "log.jsonl"), "{\"type\":\"deck-mess");
+    appendLog(ref, { type: "deck-message", msgId: "m-0009", text: "z" });
+    const r = readLog(ref);
+    assert.equal(r.entries.length, 1);
+    assert.equal((r.entries[0].entry as { msgId: string }).msgId, "m-0009");
+  });
+
   test("append, read from an offset, ignore a torn last line", () => {
     const ref = tempDeck();
     appendLog(ref, { type: "deck-message", msgId: "m-0001", text: "a" });

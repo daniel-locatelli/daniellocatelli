@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { DeckRef } from "./paths";
 
@@ -24,13 +24,30 @@ export const BROWSER_TYPES: ReadonlySet<string> = new Set([
   "chapter-send", "slide-message", "chapter-message", "deck-message", "style-approved", "cancel",
 ]);
 
+function endsWithNewline(path: string): boolean {
+  const size = statSync(path).size;
+  if (size === 0) return true;
+  const fd = openSync(path, "r");
+  try {
+    const b = Buffer.alloc(1);
+    readSync(fd, b, 0, 1, size - 1);
+    return b[0] === 10;
+  } finally { closeSync(fd); }
+}
+
 const logPath = (ref: DeckRef) => join(ref.work, "log.jsonl");
 
-/** One write per entry, opened for append, so a crash leaves a whole line or a torn one that readers skip. */
+/**
+ * One write per entry, opened for append. A crash can leave a torn last line with no newline;
+ * the next append starts on a fresh line so the fragment stays its own unparseable line
+ * (skipped by readers) instead of swallowing the new entry.
+ */
 export function appendLog(ref: DeckRef, entry: NewEntry): LogEntry {
   mkdirSync(ref.work, { recursive: true });
   const full = { ...entry, deck: ref.key, ts: new Date().toISOString() } as LogEntry;
-  appendFileSync(logPath(ref), JSON.stringify(full) + "\n");
+  const path = logPath(ref);
+  const torn = existsSync(path) && !endsWithNewline(path);
+  appendFileSync(path, (torn ? "\n" : "") + JSON.stringify(full) + "\n");
   return full;
 }
 

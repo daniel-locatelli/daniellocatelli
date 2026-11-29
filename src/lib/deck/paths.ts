@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export interface DeckRef { root: string; key: string; file: string; work: string }
 
@@ -19,5 +20,5 @@ export function resolveDeck(root: string, key: string): DeckRef {
 
 /** The site repo root, or DECK_ROOT (tests and the agent-loop slice use a temp root). */
 export function repoRoot(): string {
-  return process.env.DECK_ROOT ?? resolve(import.meta.dirname, "..", "..", "..");
+  return process.env.DECK_ROOT ?? resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 }
