@@ -175,3 +175,13 @@ describe("msgId uniqueness", () => {
     assert.equal(await postMessage(ref, { kind: "deck", text: "new" }, seq("m-aaaa", "m-bbbb")), "m-bbbb");
   });
 });
+
+describe("chapterDump marks spliced messages", () => {
+  test("history shows [spliced] on a message whose put landed", () => {
+    const ref = tempDeck("---\nName: T\n---\n\n---\nid: s-0001\nchapter: M\nchapterId: c-meth\ntitle: A\n---\n");
+    appendLog(ref, { type: "slide-message", chapterId: "c-meth", id: "s-0001", msgId: "m-aaaa", text: "make it blue" });
+    assert.doesNotMatch(chapterDump(ref, "c-meth", true), /\[spliced\]/);
+    appendLog(ref, { type: "spliced", msgId: "m-aaaa", id: "s-0001", previous: "x" });
+    assert.match(chapterDump(ref, "c-meth", true), /\[queued\] \[spliced\] Daniel: make it blue|\[spliced\].*make it blue/);
+  });
+});

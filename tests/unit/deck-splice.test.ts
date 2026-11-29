@@ -190,3 +190,14 @@ describe("fix round 1", () => {
     assert.match(readFileSync(ref.file, "utf8"), /title: C/);
   });
 });
+
+describe("already-spliced", () => {
+  test("get after a put with the same msgId is refused and leaves the base alone", async () => {
+    const ref = tempDeck(DECK);
+    await getSlide(ref, "s-0001", "m-0001");
+    stage(ref, "m-0001", "---\ntitle: New A\nnotes: old\n---\n");
+    await putSlide(ref, "s-0001", "m-0001");
+    assert.equal(await code(getSlide(ref, "s-0001", "m-0001")), "already-spliced");
+    assert.equal(await code(getSlide(ref, "s-0001", "m-0002")), "ok");
+  });
+});

@@ -165,7 +165,9 @@ export function chapterDump(ref: DeckRef, chapterId: string, withHistory: boolea
   const deck = readDeck(ref);
   const ch = B.chaptersOf(deck).find((c) => c.chapterId === chapterId);
   if (!ch) throw new Error(`no chapter ${chapterId} in ${ref.key}`);
-  const p = project(readLog(ref).entries.map((e) => e.entry));
+  const entries = readLog(ref).entries.map((e) => e.entry);
+  const p = project(entries);
+  const spliced = new Set(entries.flatMap((e) => (e.type === "spliced" ? [e.msgId] : [])));
   const out: string[] = [];
   ch.segIndexes.forEach((i, k) => {
     const s = deck.segments[i] as B.SlideSeg;
@@ -174,7 +176,7 @@ export function chapterDump(ref: DeckRef, chapterId: string, withHistory: boolea
     if (withHistory) {
       for (const msgId of p.threads.get(id) ?? []) {
         const m = p.messages.get(msgId)!;
-        out.push(`<!-- [${m.status}] Daniel: ${m.text} -->`);
+        out.push(`<!-- [${m.status}]${spliced.has(msgId) ? " [spliced]" : ""} Daniel: ${m.text} -->`);
         for (const r of m.replies) out.push(`<!--   reply: ${r} -->`);
       }
     }

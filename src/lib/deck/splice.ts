@@ -7,11 +7,11 @@ import { appendLog, readLog } from "./log";
 import { withLock, sleep } from "./lock";
 import type { DeckRef } from "./paths";
 
-export type SpliceCode = "bad-input" | "conflict" | "not-found" | "compile-error" | "em-dash";
+export type SpliceCode = "bad-input" | "conflict" | "not-found" | "compile-error" | "em-dash" | "already-spliced";
 export class SpliceError extends Error {
   constructor(public code: SpliceCode, message: string) { super(message); }
 }
-export const EXIT: Record<SpliceCode, number> = { "bad-input": 2, conflict: 3, "not-found": 4, "compile-error": 5, "em-dash": 6 };
+export const EXIT: Record<SpliceCode, number> = { "bad-input": 2, conflict: 3, "not-found": 4, "compile-error": 5, "em-dash": 6, "already-spliced": 9 };
 
 const HISTORY_KEEP = 100;
 const RENAME_RETRIES = 10;
@@ -98,6 +98,10 @@ function findOrThrow(deck: B.Deck, id: string): number {
 export async function getSlide(ref: DeckRef, id: string, msgId: string): Promise<{ body: string; hash: string }> {
   const deck = readDeck(ref);
   const seg = deck.segments[findOrThrow(deck, id)] as B.SlideSeg;
+  // The put landed but the message never reached done: the block on disk is the result, not a base to change again.
+  if (readLog(ref).entries.some(({ entry }) => entry.type === "spliced" && entry.msgId === msgId && entry.id === id)) {
+    throw new SpliceError("already-spliced", `${msgId} already spliced ${id}; check the block with 'deck chapter', then log --status done (or failed) and skip it`);
+  }
   mkdirSync(join(ref.work, "out"), { recursive: true });
   writeFileSync(basePath(ref, msgId), seg.body);
   return { body: seg.body, hash: B.hashBody(seg.body) };

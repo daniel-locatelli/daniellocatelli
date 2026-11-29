@@ -73,6 +73,18 @@ describe("CLI", () => {
   });
 });
 
+describe("CLI already-spliced", () => {
+  test("get after put with the same --msg exits 9", () => {
+    const ref = tempDeck();
+    cli(ref.root, ["get", ref.key, "s-0001", "--msg", "m-0020"]);
+    writeFileSync(join(ref.work, "out", "m-0020.mdx"), "---\ntitle: B\n---\n");
+    assert.equal(cli(ref.root, ["put", ref.key, "s-0001", "--msg", "m-0020"]).status, 0);
+    const r = cli(ref.root, ["get", ref.key, "s-0001", "--msg", "m-0020"]);
+    assert.equal(r.status, 9);
+    assert.match(r.stderr, /^already-spliced:/);
+  });
+});
+
 describe("CLI fix round 1", () => {
   const direct = (root: string, key: string, cmd: string[]) =>
     spawn(process.execPath, ["--import", "tsx", SCRIPT, ...cmd, key], { env: { ...process.env, DECK_ROOT: root } });
