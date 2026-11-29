@@ -25,6 +25,7 @@ import {
   validateSlide,
   type SlideValidationError,
 } from "../lib/vite-presentation-slides.ts";
+import { isRoutedDeck, promptSlides } from "../lib/deck/leaks.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const CONTENT_DIR = join(ROOT, "src", "content");
@@ -68,6 +69,12 @@ async function main(): Promise<void> {
     }
     const imports = extractImports(code);
     allErrors.push(...validateBindings(slides, imports));
+    // A routed deck is public: a draft prompt left on a slide would ship to production.
+    if (isRoutedDeck(file)) {
+      for (const id of promptSlides(code)) {
+        allErrors.push({ file: relPath, line: 1, message: `slide ${id} still has a draft prompt; send it or remove it (only _-prefixed decks may hold prompts)` });
+      }
+    }
   }
 
   const elapsed = Date.now() - start;
