@@ -15,8 +15,8 @@ export const EXIT: Record<SpliceCode, number> = { "bad-input": 2, conflict: 3, "
 
 const HISTORY_KEEP = 100;
 const RENAME_RETRIES = 10;
-// U+2014 itself, plus the ways it can be written out: the named, decimal and hex entities and the text backslash-u2014.
-const EM_DASH_RE = /\u2014|&mdash;|&#0*8212;|&#x0*2014;|\\u2014/i;
+// U+2014 itself, plus the ways it can be written out: the named, decimal and hex entities and the text backslash-u2014 (also braced, with leading zeros).
+const EM_DASH_RE = /\u2014|&mdash;|&#0*8212;|&#x0*2014;|\\u2014|\\u\{0*2014\}/i;
 const hasEmDash = (s: string) => EM_DASH_RE.test(s);
 
 export const outPath = (ref: DeckRef, msgId: string) => join(ref.work, "out", `${msgId}.mdx`);

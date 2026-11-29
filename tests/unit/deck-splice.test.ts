@@ -161,7 +161,7 @@ describe("fix round 1", () => {
 
   const forms: [string, string][] = [
     ["entity name", "&mdash;"], ["decimal", "&#8212;"], ["decimal zeros", "&#0008212;"],
-    ["hex lower", "&#x2014;"], ["hex upper", "&#X2014;"], ["escape text", String.raw`\u2014`], ["real character", "\u2014"],
+    ["hex lower", "&#x2014;"], ["hex upper", "&#X2014;"], ["escape text", String.raw`\u2014`], ["escape braces", String.raw`\u{2014}`], ["escape braces zeros", String.raw`\u{0002014}`],["real character", "\u2014"],
   ];
   for (const [name, form] of forms) {
     test(`escaped em dash (${name}) in the slide is refused`, async () => {
