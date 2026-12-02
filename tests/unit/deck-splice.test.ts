@@ -127,7 +127,7 @@ describe("insert and delete", () => {
     let d = readDeck(ref);
     for (let k = 0; k < 103; k++) {
       d = { ...d, segments: d.segments.map((s) => (s.kind === "slide" ? setNotes(setField(s, "prompt", undefined), String(k)) : s)) };
-      await writeDeck(ref, d, { check: false });
+      await writeDeck(ref, readDeck(ref), d, { check: false });
     }
     assert.equal(readdirSync(join(ref.work, "history")).length, 100);
   });
@@ -253,14 +253,14 @@ describe("Windows robustness", () => {
     for (let k = 0; k < 105; k++) writeFileSync(join(ref.work, "history", `${String(k).padStart(4, "0")}.mdx`), "x");
     const deck = readDeck(ref);
     const i = slideIndex(deck, "s-0002");
-    await writeDeck(ref, replaceSlideAt(deck, i, setField(deck.segments[i] as SlideSeg, "chapter", "Z")), { unlink: () => { throw eperm(); } });
+    await writeDeck(ref, deck, replaceSlideAt(deck, i, setField(deck.segments[i] as SlideSeg, "chapter", "Z")), { unlink: () => { throw eperm(); } });
     assert.match(readFileSync(ref.file, "utf8"), /chapter: Z/);
   });
 
   test("the temp file lives in the runtime folder, not next to the deck", async () => {
     const ref = tempDeck(DECK);
     const seen: string[] = [];
-    await writeDeck(ref, readDeck(ref), { rename: (from, to) => { seen.push(from); renameSync(from, to); } });
+    await writeDeck(ref, readDeck(ref), readDeck(ref), { rename: (from, to) => { seen.push(from); renameSync(from, to); } });
     assert.equal(seen.length, 1);
     assert.ok(seen[0].startsWith(ref.work), seen[0]);
     assert.deepEqual(readdirSync(dirname(ref.file)), ["deck.mdx"]);
@@ -269,7 +269,7 @@ describe("Windows robustness", () => {
   test("a cross-device rename falls back to a temp file next to the deck", async () => {
     const ref = tempDeck(DECK);
     const seen: string[] = [];
-    await writeDeck(ref, readDeck(ref), {
+    await writeDeck(ref, readDeck(ref), readDeck(ref), {
       rename: (from, to) => { seen.push(from); if (from.startsWith(ref.work)) throw exdev(); renameSync(from, to); },
     });
     assert.equal(seen.length, 2);

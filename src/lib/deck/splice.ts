@@ -42,6 +42,14 @@ export async function compileCheck(code: string, file: string): Promise<void> {
   }
 }
 
+/** Throws when the deck file is no longer the one `read` came from: somebody saved it in a text editor, say. */
+export function checkUnedited(ref: DeckRef, read: B.Deck): void {
+  let now: string | undefined;
+  try { now = readFileSync(ref.file, "utf8"); }
+  catch (e) { if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e; }
+  if (now !== B.serializeDeck(read)) throw new SpliceError("conflict", "the deck file was edited during this write and was left as it is; read it again before trying again");
+}
+
 function snapshot(ref: DeckRef, unlink: (p: string) => void): void {
   const dir = join(ref.work, "history");
   mkdirSync(dir, { recursive: true });
@@ -67,31 +75,37 @@ export interface WriteOpts {
 
 /**
  * Caller holds withDeckLock. Compile check, history copy, atomic replace.
+ * `read` is the deck as `readDeck` gave it, which `deck` was made from: a hand edit since then is a `conflict` and stays.
  * The temp file is staged in ref.work (not in src/content, where the dev server watches); EXDEV falls back to a temp file next to the deck.
  */
-export async function writeDeck(ref: DeckRef, deck: B.Deck, opts: WriteOpts = {}): Promise<void> {
+export async function writeDeck(ref: DeckRef, read: B.Deck, deck: B.Deck, opts: WriteOpts = {}): Promise<void> {
   const rename = opts.rename ?? renameSync;
+  // The retries can take seconds, so the file is compared again at each of them.
+  const replace = (from: string) => retryLocked(() => { checkUnedited(ref, read); rename(from, ref.file); });
   const code = B.serializeDeck(deck);
   if (opts.check !== false) await compileCheck(code, ref.file);
+  await retryLocked(() => checkUnedited(ref, read));
   snapshot(ref, opts.unlink ?? unlinkSync);
   const [tmp, sibling] = tmpPaths(ref);
   const { log, change } = opts.record ?? {};
   let pending: ReturnType<typeof beginRecord> | undefined;
+  let litter = [tmp, sibling];
   try {
     writeFileSync(tmp, code);
     if (log) pending = beginRecord(ref, code, log, change?.id);
     if (change) saveChange(ref, change.id, B.serializeDeck(change.before), code);
-    try { await retryLocked(() => rename(tmp, ref.file)); }
+    try { await replace(tmp); }
     catch (e) {
       if ((e as NodeJS.ErrnoException).code !== "EXDEV") throw e;
       writeFileSync(sibling, code);
-      await retryLocked(() => rename(sibling, ref.file));
+      await replace(sibling);
     }
   } catch (e) {
-    if (log) await discardRecord(ref, change?.id).catch(() => undefined); // the next recovery sees the old deck
+    // If the record cannot be deleted now, the next recovery does it: the temp file tells that the deck was not replaced.
+    if (log) await discardRecord(ref, change?.id).catch(() => { litter = [sibling]; });
     throw e;
   } finally {
-    for (const t of [tmp, sibling]) { try { unlinkSync(t); } catch { /* renamed, never written, or locked litter */ } }
+    for (const t of litter) { try { unlinkSync(t); } catch { /* renamed, never written, or locked litter */ } }
   }
   if (pending) await finishRecord(ref, pending);
 }
@@ -210,7 +224,7 @@ export async function putSlide(
       try { deck = B.mergeImports(deck, opts.imports); }
       catch (e) { throw new SpliceError("bad-input", (e as Error).message); }
     }
-    await writeDeck(ref, deck, { record: { log: [{ type: "spliced", msgId, id, previous: cur.body, changeId }], change: { id: changeId, before } } });
+    await writeDeck(ref, read, deck, { record: { log: [{ type: "spliced", msgId, id, previous: cur.body, changeId }], change: { id: changeId, before } } });
     return { merged };
   });
 }
@@ -236,7 +250,7 @@ export async function insertAfter(ref: DeckRef, afterId: string, msgId: string, 
       try { deck = B.mergeImports(deck, opts.imports); }
       catch (e) { throw new SpliceError("bad-input", (e as Error).message); }
     }
-    await writeDeck(ref, deck, {
+    await writeDeck(ref, read, deck, {
       record: { log: [{ type: "spliced", msgId, id: newId, previous: "", changeId, staged, afterId }], change: { id: changeId, before } },
     });
     return newId;
@@ -254,7 +268,7 @@ export async function removeSlide(ref: DeckRef, id: string, msgId: string): Prom
     const idx = findOrThrow(read, id);
     const cur = read.segments[idx] as B.SlideSeg;
     const before = stampIds(read);
-    await writeDeck(ref, B.deleteSlideAt(before, idx), {
+    await writeDeck(ref, read, B.deleteSlideAt(before, idx), {
       record: { log: [{ type: "spliced", msgId, id, previous: cur.body, removed: true, changeId }], change: { id: changeId, before } },
     });
   });

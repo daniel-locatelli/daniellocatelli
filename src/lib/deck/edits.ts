@@ -50,13 +50,14 @@ function checkReadsBack(deck: B.Deck): void {
  */
 async function edit(ref: DeckRef, label: string, fn: (deck: B.Deck) => B.Deck, promptOf?: string): Promise<void> {
   await withDeckLock(ref, async () => {
-    const before = stampIds(readDeck(ref));
+    const read = readDeck(ref);
+    const before = stampIds(read);
     refuseRepeats(idsOf(before));
     const next = fn(before); // throws before anything is written
     if (B.serializeDeck(next) === B.serializeDeck(before)) return;
     checkReadsBack(next);
     const changeId = `e-${Date.now().toString(36)}${randomBytes(4).toString("hex")}`;
-    await writeDeck(ref, next, { record: { log: [{ type: "edit", changeId, label, id: promptOf }], change: { id: changeId, before } } });
+    await writeDeck(ref, read, next, { record: { log: [{ type: "edit", changeId, label, id: promptOf }], change: { id: changeId, before } } });
   });
 }
 
@@ -230,22 +231,35 @@ export function revertable(entries: LogEntry[], msgId: string): string[] {
   return [...new Set(ids)].reverse();
 }
 
+/** Refuses to take away a slide that a message points at; `except` is the message being reverted, and cancelled ones do not count. */
+function checkThreads(entries: LogEntry[], read: B.Deck, deck: B.Deck, except?: string): void {
+  const { messages, threads } = project(entries);
+  const left = new Set(idsOf(deck));
+  for (const id of idsOf(read)) {
+    if (left.has(id) || !threads.get(id)?.some((m) => m !== except && messages.get(m)!.status !== "cancelled")) continue;
+    throw new DeckError("conflict", `this would remove slide ${id}, which a message is about; cancel the message if it is still queued, or delete the slide`);
+  }
+}
+
 /** Caller holds withDeckLock. All of the changes, or none. */
-async function takeBack(ref: DeckRef, changeIds: string[]): Promise<void> {
-  let deck = readDeck(ref);
+async function takeBack(ref: DeckRef, entries: LogEntry[], changeIds: string[], msgId?: string): Promise<void> {
+  const read = readDeck(ref);
+  let deck = read;
   for (const id of changeIds) {
     const { before, after } = loadChange(ref, id);
     deck = undoChange(before, after, deck);
   }
-  await writeDeck(ref, deck, { record: { log: changeIds.map((changeId) => ({ type: "undone", changeId })) } });
+  checkThreads(entries, read, deck, msgId);
+  await writeDeck(ref, read, deck, { record: { log: changeIds.map((changeId) => ({ type: "undone", changeId })) } });
 }
 
 /** Takes back the last browser edit that is still in place; returns its label. */
 export async function undoLast(ref: DeckRef): Promise<string> {
   return withDeckLock(ref, async () => {
-    const last = lastEdit(entriesOf(ref));
+    const entries = entriesOf(ref);
+    const last = lastEdit(entries);
     if (!last) throw new DeckError("not-found", "nothing to undo");
-    await takeBack(ref, [last.changeId]);
+    await takeBack(ref, entries, [last.changeId]);
     return last.label;
   });
 }
@@ -258,7 +272,7 @@ export async function revertMessage(ref: DeckRef, msgId: string): Promise<void> 
     if (isOpen(m.status)) throw new DeckError("conflict", `message ${msgId} is still ${m.status}`);
     const ids = revertable(entries, msgId);
     if (!ids.length) throw new DeckError("not-found", `message ${msgId} has no change to revert`);
-    await takeBack(ref, ids);
+    await takeBack(ref, entries, ids, msgId);
   });
 }
 
@@ -267,6 +281,6 @@ export async function approveStyle(ref: DeckRef): Promise<void> {
   await withDeckLock(ref, async () => {
     const deck = readDeck(ref);
     if (B.styleOf(deck) !== "new") throw new DeckError("conflict", "this deck's Style: is not 'new'");
-    await writeDeck(ref, B.setStyle(deck, ref.key.split("/").at(-1)!.replace(/^_/, "")), { record: { log: [{ type: "style-approved" }] } });
+    await writeDeck(ref, deck, B.setStyle(deck, ref.key.split("/").at(-1)!.replace(/^_/, "")), { record: { log: [{ type: "style-approved" }] } });
   });
 }

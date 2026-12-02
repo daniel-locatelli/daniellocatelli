@@ -10,8 +10,8 @@ import {
 import { loadChange } from "../../src/lib/deck/changes";
 import { undoChange } from "../../src/lib/deck/merge";
 import { appendLog, readLog } from "../../src/lib/deck/log";
-import { getSlide, outPath, putSlide, readDeck, removeSlide } from "../../src/lib/deck/splice";
-import { postMessage, sendChapter } from "../../src/lib/deck/actions";
+import { getSlide, insertAfter, outPath, putSlide, readDeck, removeSlide } from "../../src/lib/deck/splice";
+import { cancelMessage, postMessage, sendChapter } from "../../src/lib/deck/actions";
 import type { DeckRef } from "../../src/lib/deck/paths";
 import type { DeckError } from "../../src/lib/deck/errors";
 
@@ -543,5 +543,61 @@ describe("a Style line with only a comment", () => {
     const d = parseDeck("---\nName: T\nStyle: # pick one\n---\n");
     assert.equal(styleOf(d), undefined);
     assert.equal(serializeDeck(setStyle(d, "t")), "---\nName: T\nStyle: t # pick one\n---\n");
+  });
+});
+
+describe("a slide that a message points at is not taken away", () => {
+  /** Refused with the slide's id in the message, and nothing written. */
+  const refused = async (ref: DeckRef, id: string, p: () => Promise<unknown>) => {
+    const [now, entries] = [text(ref), readLog(ref).entries.length];
+    await assert.rejects(p(), (e: DeckError) => e.code === "conflict" && e.message.includes(id));
+    assert.equal(text(ref), now);
+    assert.equal(readLog(ref).entries.length, entries);
+  };
+  test("undo of add slide after its prompt was sent; possible again once that is cancelled", async () => {
+    const ref = tempDeck(DECK);
+    const id = await E.insertSlide(ref, { chapterId: "c-mmmm" });
+    await E.savePrompt(ref, id, "draw");
+    const sent = await sendChapter(ref, "c-mmmm");
+    await refused(ref, id, () => E.undoLast(ref));
+    assert.ok(sent.type === "chapter-send");
+    await cancelMessage(ref, sent.msgs[0].msgId);
+    assert.equal(await E.undoLast(ref), "add slide");
+    assert.equal(text(ref), DECK);
+  });
+  test("undo of add slide after a slide message, queued or done", async () => {
+    const ref = tempDeck(DECK);
+    const id = await E.insertSlide(ref, { chapterId: "c-mmmm" });
+    const m = await postMessage(ref, { kind: "slide", id, text: "draw" });
+    await refused(ref, id, () => E.undoLast(ref));
+    appendLog(ref, { type: "status", msgId: m, status: "done" });
+    await refused(ref, id, () => E.undoLast(ref));
+  });
+  test("undo of a new chapter whose prompt was sent", async () => {
+    const ref = tempDeck(DECK);
+    const { chapterId, id } = await E.newChapter(ref, "New");
+    await E.savePrompt(ref, id, "draw");
+    await sendChapter(ref, chapterId);
+    await refused(ref, id, () => E.undoLast(ref));
+  });
+  test("revert of a worker's insert after a message on the new slide", async () => {
+    const ref = tempDeck(DECK);
+    const m = await postMessage(ref, { kind: "slide", id: "s-0002", text: "one more" });
+    mkdirSync(join(ref.work, "out"), { recursive: true });
+    writeFileSync(outPath(ref, m), "---\ntitle: By worker\n---\n");
+    const id = await insertAfter(ref, "s-0002", m);
+    appendLog(ref, { type: "status", msgId: m, status: "done" });
+    const later = await postMessage(ref, { kind: "slide", id, text: "bigger" });
+    await refused(ref, id, () => E.revertMessage(ref, m));
+    await cancelMessage(ref, later);
+    await E.revertMessage(ref, m);
+    assert.equal(text(ref), DECK);
+  });
+  test("undo of an edit that leaves the slide in place is not affected", async () => {
+    const ref = tempDeck(DECK);
+    await postMessage(ref, { kind: "slide", id: "s-0002", text: "x" });
+    await E.saveNotesEdit(ref, "s-0002", "n");
+    await E.undoLast(ref);
+    assert.equal(text(ref), DECK);
   });
 });

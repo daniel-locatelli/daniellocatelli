@@ -6,7 +6,7 @@ import { checkText, lastEdit, revertable, saveNotesEdit } from "./edits";
 import { appendLog, isOpen, project, readLog, type BrowserEntry, type Message } from "./log";
 import type { DeckRef } from "./paths";
 import { hasPending, withDeckLock } from "./record";
-import { compileCheck, readDeck, SpliceError, writeDeck } from "./splice";
+import { checkUnedited, compileCheck, readDeck, SpliceError, writeDeck } from "./splice";
 
 export { MAX_TEXT } from "./edits";
 
@@ -29,15 +29,17 @@ function freshMsgId(taken: Set<string>, gen: MsgIdGen): string {
 const loggedMsgIds = (ref: DeckRef): Set<string> => new Set(project(readLog(ref).entries.map((e) => e.entry)).messages.keys());
 
 async function stampIds(ref: DeckRef): Promise<B.Deck> {
-  const { deck, changed } = B.ensureIds(readDeck(ref));
-  if (changed) await writeDeck(ref, deck);
+  const read = readDeck(ref);
+  const { deck, changed } = B.ensureIds(read);
+  if (changed) await writeDeck(ref, read, deck);
   return deck;
 }
 
 /** Order: stamp ids (write), append the log line, remove the sent prompts (write). A crash between the last two is fixed by repair(). */
 export async function sendChapter(ref: DeckRef, chapterId: string, gen: MsgIdGen = newMsgId): Promise<BrowserEntry> {
   return withDeckLock(ref, async () => {
-    let deck = await stampIds(ref);
+    const read = await stampIds(ref);
+    let deck = read;
     const ch = B.chaptersOf(deck).find((c) => c.chapterId === chapterId);
     if (!ch) throw new SpliceError("not-found", `no chapter ${chapterId} in ${ref.key}`);
     const live = project(readLog(ref).entries.map((e) => e.entry));
@@ -58,8 +60,9 @@ export async function sendChapter(ref: DeckRef, chapterId: string, gen: MsgIdGen
     }
     // Check the patched deck before logging: once the line is written the send is live, so the write after it must not fail.
     await compileCheck(B.serializeDeck(deck), ref.file);
+    checkUnedited(ref, read);
     appendLog(ref, entry);
-    await writeDeck(ref, deck, { check: false });
+    await writeDeck(ref, read, deck, { check: false });
     return entry;
   });
 }
@@ -100,10 +103,11 @@ export async function cancelMessage(ref: DeckRef, msgId: string): Promise<void> 
   });
 }
 
-function planRepair(ref: DeckRef): { deck: B.Deck; removed: number } {
-  let deck = readDeck(ref);
+function planRepair(ref: DeckRef): { read: B.Deck; deck: B.Deck; removed: number } {
+  const read = readDeck(ref);
+  let deck = read;
   const sends = readLog(ref).entries.map((e) => e.entry).filter((e) => e.type === "chapter-send");
-  if (!sends.length) return { deck, removed: 0 };
+  if (!sends.length) return { read, deck, removed: 0 };
   // Removing a prompt keeps every slide at its index, and a slide's prompt is only removed by its latest send, so these stay valid.
   const where = new Map<string, number>();
   let next = 0;
@@ -137,7 +141,7 @@ function planRepair(ref: DeckRef): { deck: B.Deck; removed: number } {
       removed++;
     }
   });
-  return { deck, removed };
+  return { read, deck, removed };
 }
 
 /** Lock-free check, cheap enough for every read: a write a crash interrupted, or a send whose prompts are still in the deck. */
@@ -146,9 +150,9 @@ export const needsRepair = (ref: DeckRef): boolean => hasPending(ref) || planRep
 /** Finishes a write a crash interrupted (withDeckLock), then removes prompts that a logged chapter-send already carries. */
 export async function repair(ref: DeckRef): Promise<number> {
   return withDeckLock(ref, async () => {
-    const { deck, removed } = planRepair(ref);
+    const { read, deck, removed } = planRepair(ref);
     // Removing a prompt field cannot break MDX, and one broken slide elsewhere must not block repair.
-    if (removed) await writeDeck(ref, deck, { check: false });
+    if (removed) await writeDeck(ref, read, deck, { check: false });
     return removed;
   });
 }

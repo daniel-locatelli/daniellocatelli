@@ -1,15 +1,18 @@
-import { describe, test } from "node:test";
+import { describe, mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+import fs, { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDeck } from "./deck-helpers";
 import { cancelMessage, repair, saveNotes, sendChapter } from "../../src/lib/deck/actions";
 import { parseDeck } from "../../src/lib/deck/blocks";
 import { hasChange } from "../../src/lib/deck/changes";
+import * as E from "../../src/lib/deck/edits";
+import type { DeckError } from "../../src/lib/deck/errors";
 import { appendLog, readLog, type NewEntry } from "../../src/lib/deck/log";
 import type { DeckRef } from "../../src/lib/deck/paths";
 import { withDeckLock } from "../../src/lib/deck/record";
-import { readDeck, writeDeck } from "../../src/lib/deck/splice";
+import { getSlide, insertAfter, outPath, putSlide, readDeck, removeSlide, writeDeck } from "../../src/lib/deck/splice";
 
 const DECK = "---\nName: T\n---\n\n---\nid: s-0001\ntitle: A\n---\n\n---\nid: s-0002\ntitle: B\n---\n";
 const NEXT = DECK.replace("title: A", "title: X");
@@ -20,7 +23,7 @@ const text = (ref: DeckRef) => readFileSync(ref.file, "utf8");
 const logged = (ref: DeckRef) => readLog(ref).entries.map(({ entry }) => ("changeId" in entry ? `${entry.type} ${entry.changeId}` : entry.type));
 const recover = (ref: DeckRef) => withDeckLock(ref, () => undefined);
 const edit = (ref: DeckRef, log: NewEntry[] = [EDIT], rename?: (a: string, b: string) => void) =>
-  withDeckLock(ref, () => writeDeck(ref, parseDeck(NEXT), { rename, record: { log, change: { id: "e-0001", before: readDeck(ref) } } }));
+  withDeckLock(ref, () => writeDeck(ref, readDeck(ref), parseDeck(NEXT), { rename, record: { log, change: { id: "e-0001", before: readDeck(ref) } } }));
 
 /** What a process leaves that dies right after the rename: new deck, change and pending record, no log line. */
 async function afterRename(log: NewEntry[] = [EDIT]): Promise<DeckRef> {
@@ -62,7 +65,7 @@ describe("recorded writes", () => {
   test("several entries without a change", async () => {
     const ref = tempDeck(DECK);
     const log: NewEntry[] = [{ type: "undone", changeId: "e-000a" }, { type: "undone", changeId: "e-000b" }];
-    await withDeckLock(ref, () => writeDeck(ref, parseDeck(NEXT), { record: { log } }));
+    await withDeckLock(ref, () => writeDeck(ref, readDeck(ref), parseDeck(NEXT), { record: { log } }));
     assert.deepEqual(logged(ref), ["undone e-000a", "undone e-000b"]);
     assert.equal(existsSync(join(ref.work, "changes")), false);
   });
@@ -176,5 +179,114 @@ describe("recovery", () => {
     assert.deepEqual(rest, []);
     assert.ok(hasChange(ref, "e-0001"));
     assert.equal(existsSync(pending(ref)), false);
+  });
+});
+
+describe("a hand edit made during a write is kept", () => {
+  const FULL = "---\nName: T\nStyle: new\n---\n\n---\nid: s-0001\nchapter: M\nchapterId: c-mmmm\nprompt: draw\ntitle: A\n---\n\n---\nid: s-0002\ntitle: B\n---\n";
+  const isConflict = (e: DeckError) => e.code === "conflict" && /edited/.test(e.message);
+  const staged = (ref: DeckRef) => {
+    mkdirSync(join(ref.work, "out"), { recursive: true });
+    writeFileSync(outPath(ref, "m-0001"), "---\ntitle: By worker\n---\n");
+  };
+  const got = async (ref: DeckRef) => { await getSlide(ref, "s-0002", "m-0001"); staged(ref); };
+  const send: NewEntry = { type: "chapter-send", chapterId: "c-mmmm", chapter: "M", msgs: [{ id: "s-0001", msgId: "m-0009", prompt: "draw" }] };
+  const ops: [string, (ref: DeckRef) => unknown, (ref: DeckRef) => Promise<unknown>][] = [
+    ["a browser edit", () => undefined, (r) => E.saveNotesEdit(r, "s-0001", "x")],
+    ["undo", (r) => E.saveNotesEdit(r, "s-0001", "x"), (r) => E.undoLast(r)],
+    ["revert", async (r) => {
+      appendLog(r, { type: "deck-message", msgId: "m-0001", text: "x" });
+      await got(r);
+      await putSlide(r, "s-0002", "m-0001");
+      appendLog(r, { type: "status", msgId: "m-0001", status: "done" });
+    }, (r) => E.revertMessage(r, "m-0001")],
+    ["approve style", () => undefined, (r) => E.approveStyle(r)],
+    ["put", got, (r) => putSlide(r, "s-0002", "m-0001")],
+    ["insert-after", staged, (r) => insertAfter(r, "s-0002", "m-0001")],
+    ["delete", () => undefined, (r) => removeSlide(r, "s-0002", "m-0001")],
+    ["send", () => undefined, (r) => sendChapter(r, "c-mmmm")],
+    ["send that stamps ids", (r) => writeFileSync(r.file, FULL.replace("id: s-0002\n", "")), (r) => sendChapter(r, "c-mmmm")],
+    ["repair", (r) => appendLog(r, send), (r) => repair(r)],
+  ];
+  /** Runs `op`; the file is edited by hand directly after the first call of `name` on a path that ends in `path`. */
+  async function during(ref: DeckRef, name: "readFileSync" | "mkdirSync", path: string, op: () => Promise<unknown>): Promise<string> {
+    const hand = `${text(ref)}\n{/* by hand */}\n`;
+    const real = fs[name] as (...a: unknown[]) => unknown;
+    let done = false;
+    mock.method(fs, name, (...a: unknown[]) => {
+      const out = real(...a);
+      if (!done && String(a[0]).endsWith(path)) { done = true; writeFileSync(ref.file, hand); }
+      return out;
+    });
+    syncBuiltinESMExports();
+    try { await assert.rejects(op(), isConflict); } finally { mock.restoreAll(); syncBuiltinESMExports(); }
+    assert.ok(done);
+    return hand;
+  }
+  const changes = (ref: DeckRef) => (existsSync(join(ref.work, "changes")) ? readdirSync(join(ref.work, "changes")) : []);
+  for (const [name, prepare, op] of ops) {
+    for (const [when, fn, path] of [["after the deck was read", "readFileSync", "deck.mdx"], ["after the compile check", "mkdirSync", "history"]] as const) {
+      test(`${name}, ${when}`, async () => {
+        const ref = tempDeck(FULL);
+        await prepare(ref);
+        const [log, stored] = [logged(ref), changes(ref)];
+        const hand = await during(ref, fn, path, () => op(ref));
+        const live = name === "send" && fn === "mkdirSync"; // behind the log line a send counts; the next repair removes its prompts
+        for (let k = 0; k < 2; k++) {
+          assert.equal(text(ref), hand);
+          assert.equal(existsSync(pending(ref)), false);
+          assert.equal(existsSync(tmp(ref)), false);
+          assert.deepEqual(changes(ref), stored);
+          assert.deepEqual(logged(ref), live ? [...log, "chapter-send"] : log);
+          await recover(ref);
+        }
+        if (!live) return;
+        assert.equal(await repair(ref), 1);
+        assert.equal(text(ref), hand.replace("prompt: draw\n", ""));
+      });
+    }
+  }
+
+  const HAND = DECK.replace("title: B", "title: by hand");
+  for (const first of ["EBUSY", "EXDEV"]) {
+    test(`while the rename is retried (${first})`, async () => {
+      const ref = tempDeck(DECK);
+      let calls = 0;
+      await assert.rejects(edit(ref, [EDIT], (from, to) => {
+        if (calls++) return renameSync(from, to);
+        writeFileSync(ref.file, HAND);
+        throw Object.assign(new Error(first), { code: first });
+      }), isConflict);
+      assert.equal(calls, 1);
+      assert.equal(text(ref), HAND);
+      assertDiscarded(ref);
+      assert.equal(existsSync(`${ref.file}.tmp-${process.pid}`), false);
+    });
+  }
+  test("a record that cannot be deleted at once is still discarded by the next recovery", async () => {
+    const ref = tempDeck(DECK);
+    const real = fs.rmSync;
+    mock.method(fs, "rmSync", (...a: Parameters<typeof real>) => {
+      if (String(a[0]).endsWith("pending.json")) throw Object.assign(new Error("no"), { code: "EIO" });
+      return real(...a);
+    });
+    syncBuiltinESMExports();
+    try {
+      await assert.rejects(edit(ref, [EDIT], () => { writeFileSync(ref.file, HAND); throw new Error("no"); }));
+    } finally { mock.restoreAll(); syncBuiltinESMExports(); }
+    assert.ok(existsSync(pending(ref)));
+    await recover(ref);
+    assertDiscarded(ref);
+    assert.equal(text(ref), HAND);
+  });
+  test("a deck file that is gone is not written again", async () => {
+    const ref = tempDeck(DECK);
+    let calls = 0;
+    await assert.rejects(edit(ref, [EDIT], (from, to) => {
+      if (calls++) return renameSync(from, to);
+      rmSync(ref.file);
+      throw Object.assign(new Error("busy"), { code: "EBUSY" });
+    }), isConflict);
+    assert.equal(existsSync(ref.file), false);
   });
 });
