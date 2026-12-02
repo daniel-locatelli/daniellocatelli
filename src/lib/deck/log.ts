@@ -15,7 +15,9 @@ export type BrowserEntry =
 export type CliEntry =
   | { type: "status"; msgId: string; status: "working" | "done" | "failed"; reason?: string }
   | { type: "reply"; msgId?: string; chapterId?: string; text: string }
-  | { type: "spliced"; msgId: string; id: string; previous: string; removed?: boolean };
+  | { type: "spliced"; msgId: string; id: string; previous: string; removed?: boolean; changeId?: string; staged?: string }
+  | { type: "edit"; changeId: string; label: string }
+  | { type: "undone"; changeId: string };
 
 export type NewEntry = BrowserEntry | CliEntry;
 export type LogEntry = NewEntry & { deck: string; ts: string };
@@ -129,6 +131,8 @@ export function project(entries: LogEntry[]): Projection {
         else if (e.chapterId) p.chapterReplies.set(e.chapterId, [...(p.chapterReplies.get(e.chapterId) ?? []), e.text]);
         break;
       case "spliced":
+      case "edit":
+      case "undone":
         break;
     }
   }

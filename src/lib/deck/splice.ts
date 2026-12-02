@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { compile } from "@mdx-js/mdx";
 import { presentationSlides } from "../vite-presentation-slides";
 import * as B from "./blocks";
+import { hasChange, saveChange } from "./changes";
 import { appendLog, readLog } from "./log";
 import { withLock, sleep } from "./lock";
 import type { DeckRef } from "./paths";
@@ -55,6 +56,8 @@ function snapshot(ref: DeckRef, unlink: (p: string) => void): void {
 /** Caller holds the lock. Compile check, history copy, atomic replace. */
 export interface WriteOpts {
   check?: boolean;
+  /** Record the deck before and after this write under this id. */
+  changeId?: string;
   /** Test seams for the OS calls. */
   unlink?: (path: string) => void;
   rename?: (from: string, to: string) => void;
@@ -66,6 +69,7 @@ export async function writeDeck(ref: DeckRef, deck: B.Deck, opts: WriteOpts = {}
   const code = B.serializeDeck(deck);
   if (opts.check !== false) await compileCheck(code, ref.file);
   snapshot(ref, opts.unlink ?? unlinkSync);
+  if (opts.changeId) saveChange(ref, opts.changeId, readFileSync(ref.file, "utf8"), code);
   let tmp = join(ref.work, `deck.mdx.tmp-${process.pid}`);
   let crossDevice = false;
   writeFileSync(tmp, code);
@@ -105,6 +109,21 @@ function readStaged(ref: DeckRef, msgId: string, eol: string): B.SlideSeg {
   }
 }
 
+const splicedBy = (ref: DeckRef, msgId: string) =>
+  readLog(ref).entries.flatMap(({ entry }) => (entry.type === "spliced" && entry.msgId === msgId ? [entry] : []));
+
+/**
+ * Caller holds the lock. Slides without an id get one in a write of their own, so the deck before a recorded change
+ * already has an id on every slide (undoChange refuses otherwise). Segment positions do not move.
+ */
+async function stampIds(ref: DeckRef, deck: B.Deck): Promise<B.Deck> {
+  let r: { deck: B.Deck; changed: boolean };
+  try { r = B.ensureIds(deck); }
+  catch (e) { throw new SpliceError("bad-input", (e as Error).message); }
+  if (r.changed) await writeDeck(ref, r.deck);
+  return r.deck;
+}
+
 function findOrThrow(deck: B.Deck, id: string): number {
   let i: number;
   try { i = B.slideIndex(deck, id); }
@@ -130,6 +149,7 @@ export async function putSlide(
 ): Promise<{ merged: "none" | "metadata" }> {
   if (!existsSync(basePath(ref, msgId))) throw new SpliceError("bad-input", `no base for ${msgId}: run 'deck get' first`);
   return withLock(ref.work, async () => {
+    const changeId = `${msgId}-${id}`;
     let deck = readDeck(ref);
     const eol = deck.eol;
     const next = readStaged(ref, msgId, eol);
@@ -151,7 +171,7 @@ export async function putSlide(
     // Retry after a crash between write and log (or a repeated put): the block is already in place.
     if (cur.body === seg.body) {
       const logged = readLog(ref).entries.some(({ entry }) => entry.type === "spliced" && entry.msgId === msgId && entry.id === id);
-      if (!logged) appendLog(ref, { type: "spliced", msgId, id, previous: baseBody });
+      if (!logged) appendLog(ref, { type: "spliced", msgId, id, previous: baseBody, changeId: hasChange(ref, changeId) ? changeId : undefined });
       return { merged: "none" };
     }
 
@@ -176,13 +196,13 @@ export async function putSlide(
       merged = "metadata";
     }
 
-    deck = B.replaceSlideAt(deck, idx, seg);
+    deck = B.replaceSlideAt(await stampIds(ref, deck), idx, seg);
     if (opts.imports?.length) {
       try { deck = B.mergeImports(deck, opts.imports); }
       catch (e) { throw new SpliceError("bad-input", (e as Error).message); }
     }
-    await writeDeck(ref, deck);
-    appendLog(ref, { type: "spliced", msgId, id, previous: cur.body });
+    await writeDeck(ref, deck, { changeId });
+    appendLog(ref, { type: "spliced", msgId, id, previous: cur.body, changeId });
     return { merged };
   });
 }
@@ -193,7 +213,13 @@ export async function insertAfter(ref: DeckRef, afterId: string, msgId: string, 
     const eol = deck.eol;
     const next = readStaged(ref, msgId, eol);
     const idx = findOrThrow(deck, afterId);
+    const staged = B.hashBody(next.body);
+    // The call may be a retry after a lost result: same message, same staged slide, still in the deck.
+    const done = splicedBy(ref, msgId).find((e) => e.staged === staged && B.slideIndex(deck, e.id) >= 0);
+    if (done) return done.id;
+    deck = await stampIds(ref, deck);
     const newId = B.newSlideId(deck);
+    const changeId = `${msgId}-${newId}`;
     let seg: B.SlideSeg = { ...next, leading: eol };
     for (const f of ["prompt", "chapter", "chapterId"] as const) seg = B.setField(seg, f, undefined, eol);
     seg = B.setField(seg, "id", newId, eol);
@@ -202,18 +228,20 @@ export async function insertAfter(ref: DeckRef, afterId: string, msgId: string, 
       try { deck = B.mergeImports(deck, opts.imports); }
       catch (e) { throw new SpliceError("bad-input", (e as Error).message); }
     }
-    await writeDeck(ref, deck);
-    appendLog(ref, { type: "spliced", msgId, id: newId, previous: "" });
+    await writeDeck(ref, deck, { changeId });
+    appendLog(ref, { type: "spliced", msgId, id: newId, previous: "", changeId, staged });
     return newId;
   });
 }
 
 export async function removeSlide(ref: DeckRef, id: string, msgId: string): Promise<void> {
   await withLock(ref.work, async () => {
+    if (splicedBy(ref, msgId).some((e) => e.id === id && e.removed)) return;
+    const changeId = `${msgId}-${id}-rm`;
     const deck = readDeck(ref);
     const idx = findOrThrow(deck, id);
     const cur = deck.segments[idx] as B.SlideSeg;
-    await writeDeck(ref, B.deleteSlideAt(deck, idx));
-    appendLog(ref, { type: "spliced", msgId, id, previous: cur.body, removed: true });
+    await writeDeck(ref, B.deleteSlideAt(await stampIds(ref, deck), idx), { changeId });
+    appendLog(ref, { type: "spliced", msgId, id, previous: cur.body, removed: true, changeId });
   });
 }
