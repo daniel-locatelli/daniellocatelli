@@ -98,7 +98,7 @@ function undoSlide(id: string, b: B.SlideSeg, a: B.SlideSeg, c: B.SlideSeg, eol:
 
 // --- Chapters ---------------------------------------------------------------
 
-const opens = (s: B.SlideSeg) => value(s, "chapterId") ?? value(s, "chapter");
+const opens = (s: B.SlideSeg) => (B.opensChapter(s) ? value(s, "chapterId") ?? value(s, "chapter") : undefined);
 
 /** The chapter each slide is in, as `chaptersOf` sees it; a chapter title that is not a string counts too. */
 function chapters(deck: B.Deck): Map<B.SlideSeg, string> {

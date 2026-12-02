@@ -16,7 +16,8 @@ export type CliEntry =
   | { type: "status"; msgId: string; status: "working" | "done" | "failed"; reason?: string }
   | { type: "reply"; msgId?: string; chapterId?: string; text: string }
   | { type: "spliced"; msgId: string; id: string; previous: string; removed?: boolean; changeId?: string; staged?: string; afterId?: string }
-  | { type: "edit"; changeId: string; label: string }
+  /** `id`: the slide, for an edit of its prompt. */
+  | { type: "edit"; changeId: string; label: string; id?: string }
   | { type: "undone"; changeId: string };
 
 export type NewEntry = BrowserEntry | CliEntry;

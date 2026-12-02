@@ -203,6 +203,15 @@ function hasRaw(seg: SlideSeg, f: Field): boolean {
   return attrs(openTag(seg.body).tag).some((x) => x.name === f);
 }
 
+/** Whether the field is written with a value; `chapter:`, `chapter: ~` and `chapter={null}` have none. */
+function hasValue(seg: SlideSeg, f: Field): boolean {
+  if (seg.syntax === "yaml") return yamlObject(seg.body)[f] != null;
+  return hasRaw(seg, f) && !/^\{\s*(null|undefined)\s*\}$/.test(rawOf(seg, f)!);
+}
+
+/** Whether a chapter starts at this slide; its title need not be plain text. */
+export const opensChapter = (seg: SlideSeg): boolean => hasValue(seg, "chapter") || hasValue(seg, "chapterId");
+
 function keyExtent(inner: string[], key: string): [number, number] | null {
   const re = new RegExp(`^${key}:(\\s|$)`);
   const s = inner.findIndex((l) => re.test(l));
@@ -419,8 +428,8 @@ function setRaw(seg: SlideSeg, f: Field, raw: string, eol: string): SlideSeg {
 }
 
 /**
- * `to` with the chapter fields of the opener `from`: as they are written when both slides have the same syntax, else as
- * text. Refuses a title that only means the same as source (a number, an expression, JSX entities).
+ * `to` with exactly the chapter fields of `from`, in the place of its own: as they are written when both slides have the
+ * same syntax, else as text. Refuses a title that only means the same as source (a number, an expression, JSX entities).
  */
 export function copyOpener(to: SlideSeg, from: SlideSeg, eol = "\n"): SlideSeg {
   let out = to;
@@ -428,9 +437,16 @@ export function copyOpener(to: SlideSeg, from: SlideSeg, eol = "\n"): SlideSeg {
     const raw = rawOf(from, f);
     const text = getField(from, f);
     if (raw !== undefined && to.syntax === from.syntax) out = setRaw(out, f, raw, eol);
-    else if (text !== undefined && !(from.syntax === "jsx" && /^["'][^]*(&#?\w+;|\n)/.test(raw ?? ""))) out = setField(out, f, text, eol);
-    else if (raw !== undefined) {
-      throw new DeckError("conflict", `the ${f} of slide ${getField(from, "id")} is not plain text and cannot go to slide ${getField(to, "id")}; write it there in the file first`);
+    else if (!hasValue(from, f)) out = setField(out, f, undefined, eol);
+    else if (text !== undefined && !(from.syntax === "jsx" && /^["'][^]*(&#?\w+;|\n)/.test(raw ?? ""))) {
+      // By way of "x": a value that reads the same can mean something else in the other syntax.
+      out = setField(setField(out, f, "x", eol), f, text, eol);
+    } else {
+      const [a, b] = [getField(from, "id"), getField(to, "id")];
+      const kind = from.syntax === "jsx" ? "a <Slide> element" : "a YAML fence";
+      throw new DeckError("conflict", a === b
+        ? `the ${f} of slide ${a} is not plain text and only works in the syntax it is written in; keep the slide ${kind}, or rename the chapter to plain text first`
+        : `the ${f} of slide ${a} is not plain text and cannot go to slide ${b}; write it there in the file first`);
     }
   }
   return out;
@@ -476,9 +492,9 @@ export function chaptersOf(deck: Deck): { chapterId: string; title: string; segI
   let cur = { chapterId: FRONT.chapterId as string, title: FRONT.title as string, segIndexes: [] as number[] };
   deck.segments.forEach((s, i) => {
     if (s.kind !== "slide") return;
-    const title = getField(s, "chapter");
-    const chapterId = getField(s, "chapterId");
-    if (title !== undefined || chapterId !== undefined) {
+    if (opensChapter(s)) {
+      const title = getField(s, "chapter");
+      const chapterId = getField(s, "chapterId");
       if (cur.segIndexes.length) out.push(cur);
       cur = { chapterId: chapterId ?? "", title: title ?? chapterId ?? "", segIndexes: [] };
     }
@@ -513,7 +529,7 @@ export function ensureIds(deck: Deck): { deck: Deck; changed: boolean } {
       throw new Error(`segment ${i}: ${(e as Error).message}`);
     }
     if (!getField(seg, "id")) { seg = setField(seg, "id", newSlideId(d), d.eol); changed = true; }
-    if (hasRaw(seg, "chapter") && !getField(seg, "chapterId")) { // also a title that is not a string
+    if (hasValue(seg, "chapter") && !getField(seg, "chapterId")) { // also a title that is not a string
       seg = setField(seg, "chapterId", newChapterId(d), d.eol);
       changed = true;
     }
@@ -530,22 +546,34 @@ export function insertSlideAfter(deck: Deck, i: number, seg: SlideSeg): Deck {
   return { ...deck, segments };
 }
 
+/**
+ * The deck without one segment, a slide. Where the text above it would touch what comes below and become one paragraph
+ * with it, that text gets a blank line; not the closing fence of the frontmatter.
+ */
+export function takeOut(deck: Deck, i: number): Deck {
+  const segments = deck.segments.filter((_, k) => k !== i);
+  const [above, below] = [segments[i - 1], segments[i]];
+  if (above && above.kind !== "slide" && below) {
+    const last = bare(splitLines(above.text).at(-1) ?? "").trim();
+    const next = bare(splitLines(below.kind === "slide" ? below.leading + below.body : below.text)[0] ?? "").trim();
+    if (last && last !== "---" && next) segments[i - 1] = { ...above, text: above.text + deck.eol };
+  }
+  return { ...deck, segments };
+}
+
 /** Deletes a slide; a chapter opener hands chapter/chapterId to the chapter's next slide. */
 export function deleteSlideAt(deck: Deck, i: number): Deck {
   assertSlideIndex(deck, i);
   const seg = deck.segments[i] as SlideSeg;
   let d = deck;
-  const opens = (s: SlideSeg) => hasRaw(s, "chapter") || hasRaw(s, "chapterId");
-  if (opens(seg)) {
+  if (opensChapter(seg)) {
     const next = d.segments.findIndex((s, k) => k > i && s.kind === "slide");
     if (next >= 0) {
       const n = d.segments[next] as SlideSeg;
-      if (!opens(n)) d = replaceSlideAt(d, next, copyOpener(n, seg, d.eol));
+      if (!opensChapter(n)) d = replaceSlideAt(d, next, copyOpener(n, seg, d.eol));
     }
   }
-  const segments = [...d.segments];
-  segments.splice(i, 1);
-  return { ...d, segments };
+  return takeOut(d, i);
 }
 
 export const IMPORT_LINE = /^import\s.+\sfrom\s+["'][^"']+["'];?$/;
@@ -586,7 +614,7 @@ export function mergeImports(deck: Deck, lines: string[]): Deck {
   return { ...deck, segments };
 }
 
-const STYLE_LINE = /^Style:[ \t]*(.*?)([ \t]+#.*)?$/;
+const STYLE_LINE = /^Style:(.*?)([ \t]+#.*)?$/;
 
 /** The header's lines and the index of the frontmatter's closing fence, or null when there is none. */
 function frontmatter(deck: Deck): { lines: string[]; end: number } | null {

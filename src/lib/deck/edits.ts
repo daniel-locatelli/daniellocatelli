@@ -48,7 +48,7 @@ function checkReadsBack(deck: B.Deck): void {
  * One browser action: checks and applies `fn`, and records it for undo. Missing ids are stamped in the same write but
  * belong to neither side of the change, so undo never removes an id a message may already point at.
  */
-async function edit(ref: DeckRef, label: string, fn: (deck: B.Deck) => B.Deck): Promise<void> {
+async function edit(ref: DeckRef, label: string, fn: (deck: B.Deck) => B.Deck, promptOf?: string): Promise<void> {
   await withDeckLock(ref, async () => {
     const before = stampIds(readDeck(ref));
     refuseRepeats(idsOf(before));
@@ -56,7 +56,7 @@ async function edit(ref: DeckRef, label: string, fn: (deck: B.Deck) => B.Deck): 
     if (B.serializeDeck(next) === B.serializeDeck(before)) return;
     checkReadsBack(next);
     const changeId = `e-${Date.now().toString(36)}${randomBytes(4).toString("hex")}`;
-    await writeDeck(ref, next, { record: { log: [{ type: "edit", changeId, label }], change: { id: changeId, before } } });
+    await writeDeck(ref, next, { record: { log: [{ type: "edit", changeId, label, id: promptOf }], change: { id: changeId, before } } });
   });
 }
 
@@ -169,7 +169,7 @@ export async function moveSlide(ref: DeckRef, to: { id: string; chapterId: strin
     if (to.id === (to.beforeId ?? target.ids.at(-1))) return deck; // it is there already
     const now = was.map((c) => ({ ...c, ids: c.ids.filter((id) => id !== to.id) }));
     const c = chapter(now, to.chapterId);
-    const rest = { ...deck, segments: deck.segments.filter((_, i) => i !== from) };
+    const rest = B.takeOut(deck, from);
     const at = to.beforeId === undefined ? endOf(rest, c) : slideAt(rest, to.beforeId);
     c.ids.splice(to.beforeId === undefined ? c.ids.length : c.ids.indexOf(to.beforeId), 0, to.id);
     // The same position in another chapter: only the chapter fields change.
@@ -200,7 +200,7 @@ export async function renameChapter(ref: DeckRef, chapterId: string, title: stri
 
 export async function savePrompt(ref: DeckRef, id: string, text: string | undefined): Promise<void> {
   if (text !== undefined) checkText(text);
-  await edit(ref, "edit prompt", (deck) => patchSlide(deck, id, (s) => B.setField(s, "prompt", text?.trim() ? text : undefined, deck.eol)));
+  await edit(ref, "edit prompt", (deck) => patchSlide(deck, id, (s) => B.setField(s, "prompt", text?.trim() ? text : undefined, deck.eol)), id);
 }
 
 export async function saveNotesEdit(ref: DeckRef, id: string, text: string | undefined): Promise<void> {
@@ -212,9 +212,15 @@ export async function saveNotesEdit(ref: DeckRef, id: string, text: string | und
 
 const undoneIds = (entries: LogEntry[]) => new Set(entries.flatMap((e) => (e.type === "undone" ? [e.changeId] : [])));
 
+/** What Undo takes back next. A prompt that was sent since is out of the deck, so the edits that made it are passed over. */
 export function lastEdit(entries: LogEntry[]): { changeId: string; label: string } | undefined {
   const gone = undoneIds(entries);
-  return entries.flatMap((e) => (e.type === "edit" && !gone.has(e.changeId) ? [{ changeId: e.changeId, label: e.label }] : [])).at(-1);
+  const sent = new Set<string>(); // slides sent behind the entry looked at
+  for (const e of [...entries].reverse()) {
+    if (e.type === "chapter-send") e.msgs.forEach((m) => sent.add(m.id));
+    if (e.type === "edit" && !gone.has(e.changeId) && !(e.id && sent.has(e.id))) return { changeId: e.changeId, label: e.label };
+  }
+  return undefined;
 }
 
 /** The changes a message made that can still be reverted, newest first. */

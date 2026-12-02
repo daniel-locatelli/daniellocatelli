@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { tempDeck } from "./deck-helpers";
 import * as E from "../../src/lib/deck/edits";
 import {
-  chaptersOf, deleteSlideAt, getField, parseDeck, rawOf, serializeDeck, setStyle, slideIndex, slideSegs, styleOf, type SlideSeg,
+  chaptersOf, deleteSlideAt, ensureIds, getField, parseDeck, rawOf, serializeDeck, setStyle, slideIndex, slideSegs, styleOf, type SlideSeg,
 } from "../../src/lib/deck/blocks";
 import { loadChange } from "../../src/lib/deck/changes";
 import { undoChange } from "../../src/lib/deck/merge";
@@ -389,5 +389,159 @@ describe("the Style line", () => {
     assert.equal(readLog(ref).entries.at(-1)!.entry.type, "style-approved");
     await E.undoLast(ref);
     assert.equal(text(ref), styled.replace("Style: new", "Style: t"));
+  });
+});
+
+describe("a worker's put on a chapter opener keeps the title", () => {
+  const deck = (chapter: string) =>
+    `---\nName: T\n---\n\nexport const TITLE = "Results";\n\n<Slide id="s-0001" ${chapter}chapterId="c-mmmm">\n  <p>A</p>\n</Slide>\n\n<Slide id="s-0002" />\n`;
+  const put = async (source: string, body: string) => {
+    const ref = tempDeck(source);
+    const refused = await splice(ref, "s-0001", "m-0001", body).then(() => undefined, (e: DeckError) => e);
+    return { ref, refused, first: slideSegs(readDeck(ref))[0] };
+  };
+  /** The same put once more, as after a lost result: it is in place already. */
+  const again = async (ref: DeckRef) => {
+    const now = text(ref);
+    await putSlide(ref, "s-0001", "m-0001");
+    assert.equal(text(ref), now);
+    assert.equal(readLog(ref).entries.length, 1);
+  };
+  for (const chapter of ["chapter={TITLE}", "chapter={2024}", 'chapter="A &amp; B"']) {
+    const staged = [["kept", `<Slide ${chapter}>`], ["left out", "<Slide>"], ["changed", '<Slide title="T" chapter="Other">']];
+    for (const [how, tag] of staged) {
+      test(`${chapter}, ${how} by the worker`, async () => {
+        const { ref, refused, first } = await put(deck(`${chapter} `), `${tag}\n  <p>New</p>\n</Slide>\n`);
+        assert.equal(refused, undefined);
+        assert.equal(`chapter=${rawOf(first, "chapter")}`, chapter);
+        assert.equal(getField(first, "chapterId"), "c-mmmm");
+        assert.match(first.body, /<p>New<\/p>/);
+        await again(ref);
+      });
+    }
+    test(`${chapter}, put as YAML: refused, with what to do instead`, async () => {
+      const { ref, refused } = await put(deck(`${chapter} `), "---\ntitle: New\n---\n");
+      assert.equal(refused?.code, "conflict");
+      assert.match(refused!.message, /keep the slide a <Slide>.*rename the chapter/);
+      assert.equal(text(ref), deck(`${chapter} `));
+    });
+  }
+  test("a YAML title that looks like an entity stays literal in a JSX slide", async () => {
+    const yaml = `---\nName: T\n---\n\n${slide("s-0001", 'chapter: "A &amp; B"', "chapterId: c-mmmm", "title: A")}`;
+    const { ref, refused, first } = await put(yaml, '<Slide title="A" chapter="A &amp; B" />\n');
+    assert.equal(refused, undefined);
+    assert.equal(rawOf(first, "chapter"), '{"A &amp; B"}');
+    await again(ref);
+  });
+  test("a put that changes nothing leaves the fields where they are", async () => {
+    const body = '<Slide\n  chapterId="c-mmmm"\n  title="A"\n  chapter={TITLE}\n  id="s-0001"\n/>\n';
+    const source = `---\nName: T\n---\n\nexport const TITLE = "Results";\n\n${body}`;
+    assert.equal(text((await put(source, body)).ref), source);
+  });
+  test("a missing chapter id is stamped beside an expression", async () => {
+    const { ref, first } = await put(deck("chapter={TITLE} ").replace('chapterId="c-mmmm"', ""), "<Slide>\n  <p>New</p>\n</Slide>\n");
+    assert.equal(rawOf(first, "chapter"), "{TITLE}");
+    assert.match(getField(first, "chapterId")!, /^c-\w{4}$/);
+    await again(ref);
+  });
+  test("a chapter renamed while the worker was busy keeps its new name", async () => {
+    const ref = tempDeck(deck("chapter={TITLE} "));
+    await getSlide(ref, "s-0001", "m-0001");
+    await E.renameChapter(ref, "c-mmmm", "Mine");
+    mkdirSync(join(ref.work, "out"), { recursive: true });
+    writeFileSync(outPath(ref, "m-0001"), "<Slide chapter={TITLE}>\n  <p>New</p>\n</Slide>\n");
+    assert.deepEqual(await putSlide(ref, "s-0001", "m-0001"), { merged: "metadata" });
+    assert.equal(getField(slideSegs(readDeck(ref))[0], "chapter"), "Mine");
+  });
+});
+
+describe("undo after a send", () => {
+  test("skips the prompt edits that were sent, and reaches the older edits", async () => {
+    const ref = tempDeck(DECK);
+    await E.saveNotesEdit(ref, "s-0001", "older");
+    await E.savePrompt(ref, "s-0002", "draw");
+    await E.savePrompt(ref, "s-0002", "draw it better");
+    await sendChapter(ref, "c-mmmm");
+    assert.equal(E.lastEdit(readLog(ref).entries.map((e) => e.entry))?.label, "edit notes");
+    assert.equal(await E.undoLast(ref), "edit notes");
+    assert.equal(text(ref), DECK);
+    assert.equal(await code(E.undoLast(ref)), "not-found");
+  });
+  test("a prompt edit after the send, or on a slide that was not sent, is undone", async () => {
+    const ref = tempDeck(DECK);
+    await E.savePrompt(ref, "s-0004", "not sent");
+    await E.savePrompt(ref, "s-0002", "sent");
+    await sendChapter(ref, "c-mmmm");
+    await E.savePrompt(ref, "s-0002", "next");
+    assert.equal(await E.undoLast(ref), "edit prompt");
+    assert.doesNotMatch(text(ref), /prompt: next/);
+    assert.match(text(ref), /prompt: not sent/);
+    assert.equal(await E.undoLast(ref), "edit prompt");
+    assert.equal(text(ref), DECK);
+  });
+});
+
+describe("an empty chapter field", () => {
+  for (const line of ["chapter:", "chapter: ~"]) {
+    const source = DECK.replace("id: s-0003", `id: s-0003\n${line}`);
+    test(`"${line}" gets no chapter id`, () => {
+      assert.equal(serializeDeck(ensureIds(parseDeck(source)).deck), source);
+    });
+    test(`deleteSlideAt sees no chapter in "${line}"`, () => {
+      const d = parseDeck(source);
+      assert.match(serializeDeck(deleteSlideAt(d, slideIndex(d, "s-0002"))), /id: s-0003\nchapter: M\nchapterId: c-mmmm\ntitle: C\n/);
+      const plain = parseDeck(source.replace("chapter: R\nchapterId: c-rrrr\n", ""));
+      assert.match(serializeDeck(deleteSlideAt(plain, slideIndex(plain, "s-0003"))), /id: s-0004\ntitle: D\n/);
+    });
+    test(`undo after later work sees no chapter in "${line}"`, () => {
+      // Putting slide 2 back would pull slide 3, added since, into its chapter if it opened one.
+      const [a, b, c] = [slide("s-0001", "title: A"), slide("s-0002", line, "title: B"), slide("s-0003", "title: C")];
+      const of = (...s: string[]) => parseDeck(`---\nName: T\n---\n\n${s.join("\n")}`);
+      assert.equal(serializeDeck(undoChange(of(a, b), of(a), of(a, c))), serializeDeck(of(a, b, c)));
+    });
+  }
+});
+
+describe("text around a slide that leaves", () => {
+  const HEAD = "---\nName: T\n---\n\n";
+  const [A, X, C] = [slide("s-0001", "title: A"), slide("s-0002", "title: B"), slide("s-0003", "title: C")];
+  const leave: [string, (r: DeckRef) => Promise<void>][] = [
+    ["delete", (r) => E.deleteSlide(r, "s-0002")],
+    ["move", (r) => E.moveSlide(r, { id: "s-0002", chapterId: "c-front", beforeId: "s-0001" })],
+    ["worker's delete", (r) => removeSlide(r, "s-0002", "m-0001")],
+  ];
+  for (const [name, change] of leave) {
+    test(`${name}: the text above and below stays two paragraphs`, async () => {
+      for (const eol of ["\n", "\r\n"]) {
+        const source = `${HEAD}${A}\nAbove\n${X}Below\n\n${C}`.replaceAll("\n", eol);
+        const ref = tempDeck(source);
+        await change(ref);
+        assert.ok(text(ref).includes(`Above${eol}${eol}Below${eol}`), text(ref));
+        if (name === "worker's delete") continue;
+        await E.undoLast(ref);
+        assert.equal(text(ref), source);
+      }
+    });
+  }
+  test("a slide directly below does not become part of the paragraph above", async () => {
+    const ref = tempDeck(`${HEAD}${A}\nAbove\n${X}<Slide id="s-0003" />\n`);
+    await E.deleteSlide(ref, "s-0002");
+    assert.match(text(ref), /Above\n\n<Slide id="s-0003" \/>\n$/);
+  });
+  test("no line is added where a blank one is left, or behind the frontmatter", async () => {
+    const ref = tempDeck(`${HEAD}${A}\nAbove\n${X}\nBelow\n\n${C}`);
+    await E.deleteSlide(ref, "s-0002");
+    assert.equal(text(ref), `${HEAD}${A}\nAbove\n\nBelow\n\n${C}`);
+    const tight = tempDeck(`---\nName: T\n---\n${A}${C}`);
+    await E.deleteSlide(tight, "s-0001");
+    assert.equal(text(tight), `---\nName: T\n---\n${C}`);
+  });
+});
+
+describe("a Style line with only a comment", () => {
+  test("is no style, and takes one", () => {
+    const d = parseDeck("---\nName: T\nStyle: # pick one\n---\n");
+    assert.equal(styleOf(d), undefined);
+    assert.equal(serializeDeck(setStyle(d, "t")), "---\nName: T\nStyle: t # pick one\n---\n");
   });
 });

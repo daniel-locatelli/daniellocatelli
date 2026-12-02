@@ -164,8 +164,7 @@ export async function putSlide(
     let seg: B.SlideSeg = { kind: "slide", leading: cur.leading, body: next.body, syntax: next.syntax };
     seg = B.setField(seg, "prompt", B.getField(cur, "prompt"), eol);
     seg = B.setField(seg, "id", id, eol);
-    seg = B.setField(seg, "chapter", B.getField(cur, "chapter"), eol);
-    seg = B.setField(seg, "chapterId", B.getField(cur, "chapterId"), eol);
+    seg = B.copyOpener(seg, cur, eol); // the chapter is Daniel's: as it is in the deck, whatever the worker staged
 
     if (opts.imports?.some(hasEmDash)) {
       throw new SpliceError("em-dash", "an import line contains an em dash (U+2014 or an escaped form)");
