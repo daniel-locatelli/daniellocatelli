@@ -15,7 +15,7 @@ export type BrowserEntry =
 export type CliEntry =
   | { type: "status"; msgId: string; status: "working" | "done" | "failed"; reason?: string }
   | { type: "reply"; msgId?: string; chapterId?: string; text: string }
-  | { type: "spliced"; msgId: string; id: string; previous: string; removed?: boolean; changeId?: string; staged?: string }
+  | { type: "spliced"; msgId: string; id: string; previous: string; removed?: boolean; changeId?: string; staged?: string; afterId?: string }
   | { type: "edit"; changeId: string; label: string }
   | { type: "undone"; changeId: string };
 

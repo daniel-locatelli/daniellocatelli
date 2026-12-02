@@ -36,6 +36,15 @@ function isStale(path: string, raw: string, staleMs: number): boolean {
 
 const transient = (e: unknown) => ["EPERM", "EBUSY", "EACCES"].includes((e as NodeJS.ErrnoException).code ?? "");
 
+/** Runs `fn` again while another program holds the file (Windows): after 50, 100, ... 400 ms, about 3 s in total. */
+export async function retryLocked<T>(fn: () => T): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try { return fn(); }
+    catch (e) { if (attempt >= 10 || !transient(e)) throw e; }
+    await sleep(Math.min(50 * (attempt + 1), 400));
+  }
+}
+
 /** Unlink `path` only if it still holds `token`. */
 function releaseOwned(path: string, token: string): void {
   if (tokenOf(readRaw(path)) === token) { try { unlinkSync(path); } catch { /* already gone */ } }

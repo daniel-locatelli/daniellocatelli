@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseDeck, type Deck } from "./blocks";
 import { DeckError } from "./errors";
@@ -10,6 +10,14 @@ const pathOf = (ref: DeckRef, changeId: string, side: "before" | "after") => joi
 export const hasChange = (ref: DeckRef, changeId: string): boolean =>
   existsSync(pathOf(ref, changeId, "before")) && existsSync(pathOf(ref, changeId, "after"));
 
+/** `before` goes last: pruning lists those files, so a change whose `after` is locked on Windows is tried again. */
+export function dropChange(ref: DeckRef, changeId: string): void {
+  try {
+    rmSync(pathOf(ref, changeId, "after"), { force: true });
+    rmSync(pathOf(ref, changeId, "before"), { force: true });
+  } catch { /* locked: retried at the next change */ }
+}
+
 /** The deck text on both sides of one write, so that write can be taken back later. Caller holds the lock. */
 export function saveChange(ref: DeckRef, changeId: string, before: string, after: string): void {
   const dir = join(ref.work, "changes");
@@ -20,11 +28,7 @@ export function saveChange(ref: DeckRef, changeId: string, before: string, after
     .filter((f) => f.endsWith(".before.mdx"))
     .map((f) => ({ id: f.slice(0, -".before.mdx".length), t: statSync(join(dir, f)).mtimeMs }))
     .sort((x, y) => x.t - y.t || (x.id < y.id ? -1 : 1));
-  for (const { id } of all.slice(0, Math.max(0, all.length - KEEP))) {
-    for (const side of ["before", "after"] as const) {
-      try { unlinkSync(pathOf(ref, id, side)); } catch { /* locked on Windows: retried next time */ }
-    }
-  }
+  for (const { id } of all.slice(0, Math.max(0, all.length - KEEP))) dropChange(ref, id);
 }
 
 export function loadChange(ref: DeckRef, changeId: string): { before: Deck; after: Deck } {

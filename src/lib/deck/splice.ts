@@ -4,15 +4,15 @@ import { compile } from "@mdx-js/mdx";
 import { presentationSlides } from "../vite-presentation-slides";
 import * as B from "./blocks";
 import { hasChange, saveChange } from "./changes";
-import { appendLog, readLog } from "./log";
-import { withLock, sleep } from "./lock";
+import { appendLog, readLog, type NewEntry } from "./log";
+import { retryLocked } from "./lock";
 import type { DeckRef } from "./paths";
+import { beginRecord, discardRecord, finishRecord, tmpPaths, withDeckLock } from "./record";
 
 import { DeckError as SpliceError, EXIT } from "./errors";
 export { SpliceError, EXIT };
 
 const HISTORY_KEEP = 100;
-const RENAME_RETRIES = 10;
 // U+2014 itself, plus the ways it can be written out: the named, decimal and hex entities and the text backslash-u2014 (also braced, with leading zeros).
 const EM_DASH_RE = /\u2014|&mdash;|&#0*8212;|&#x0*2014;|\\u2014|\\u\{0*2014\}/i;
 export const hasEmDash = (s: string) => EM_DASH_RE.test(s);
@@ -53,45 +53,47 @@ function snapshot(ref: DeckRef, unlink: (p: string) => void): void {
   }
 }
 
-/** Caller holds the lock. Compile check, history copy, atomic replace. */
 export interface WriteOpts {
   check?: boolean;
-  /** Record the deck before and after this write under this id. */
-  changeId?: string;
+  /**
+   * Log these entries with the write, and keep the deck on both sides of it as `change.id`, so that a crash leaves all
+   * of it or nothing. `change.before` is the deck the change was made on, with its ids stamped.
+   */
+  record?: { log: NewEntry[]; change?: { id: string; before: B.Deck } };
   /** Test seams for the OS calls. */
   unlink?: (path: string) => void;
   rename?: (from: string, to: string) => void;
 }
 
-/** The temp file is staged in ref.work (not in src/content, where the dev server watches); EXDEV falls back to a temp file next to the deck. */
+/**
+ * Caller holds withDeckLock. Compile check, history copy, atomic replace.
+ * The temp file is staged in ref.work (not in src/content, where the dev server watches); EXDEV falls back to a temp file next to the deck.
+ */
 export async function writeDeck(ref: DeckRef, deck: B.Deck, opts: WriteOpts = {}): Promise<void> {
   const rename = opts.rename ?? renameSync;
   const code = B.serializeDeck(deck);
   if (opts.check !== false) await compileCheck(code, ref.file);
   snapshot(ref, opts.unlink ?? unlinkSync);
-  if (opts.changeId) saveChange(ref, opts.changeId, readFileSync(ref.file, "utf8"), code);
-  let tmp = join(ref.work, `deck.mdx.tmp-${process.pid}`);
-  let crossDevice = false;
-  writeFileSync(tmp, code);
-  for (let attempt = 0; ; attempt++) {
-    try { rename(tmp, ref.file); return; }
+  const [tmp, sibling] = tmpPaths(ref);
+  const { log, change } = opts.record ?? {};
+  let pending: ReturnType<typeof beginRecord> | undefined;
+  try {
+    writeFileSync(tmp, code);
+    if (log) pending = beginRecord(ref, code, log, change?.id);
+    if (change) saveChange(ref, change.id, B.serializeDeck(change.before), code);
+    try { await retryLocked(() => rename(tmp, ref.file)); }
     catch (e) {
-      const c = (e as NodeJS.ErrnoException).code;
-      if (c === "EXDEV" && !crossDevice) {
-        crossDevice = true;
-        try { unlinkSync(tmp); } catch { /* already gone */ }
-        tmp = `${ref.file}.tmp-${process.pid}`;
-        writeFileSync(tmp, code);
-        attempt--;
-        continue;
-      }
-      if (attempt >= RENAME_RETRIES || (c !== "EPERM" && c !== "EBUSY" && c !== "EACCES")) {
-        try { unlinkSync(tmp); } catch { /* already gone */ }
-        throw e;
-      }
-      await sleep(Math.min(50 * (attempt + 1), 400)); // 50, 100, ... 400 ms: about 2 s in total
+      if ((e as NodeJS.ErrnoException).code !== "EXDEV") throw e;
+      writeFileSync(sibling, code);
+      await retryLocked(() => rename(sibling, ref.file));
     }
+  } catch (e) {
+    if (log) await discardRecord(ref, change?.id).catch(() => undefined); // the next recovery sees the old deck
+    throw e;
+  } finally {
+    for (const t of [tmp, sibling]) { try { unlinkSync(t); } catch { /* renamed, never written, or locked litter */ } }
   }
+  if (pending) await finishRecord(ref, pending);
 }
 
 function readStaged(ref: DeckRef, msgId: string, eol: string): B.SlideSeg {
@@ -112,50 +114,50 @@ function readStaged(ref: DeckRef, msgId: string, eol: string): B.SlideSeg {
 const splicedBy = (ref: DeckRef, msgId: string) =>
   readLog(ref).entries.flatMap(({ entry }) => (entry.type === "spliced" && entry.msgId === msgId ? [entry] : []));
 
-/**
- * Caller holds the lock. Slides without an id get one in a write of their own, so the deck before a recorded change
- * already has an id on every slide (undoChange refuses otherwise). Segment positions do not move.
- */
-async function stampIds(ref: DeckRef, deck: B.Deck): Promise<B.Deck> {
-  let r: { deck: B.Deck; changed: boolean };
-  try { r = B.ensureIds(deck); }
+/** The deck with an id on every slide, which undoChange needs on both sides of a change. Segment positions do not move. */
+function stampIds(deck: B.Deck): B.Deck {
+  try { return B.ensureIds(deck).deck; }
   catch (e) { throw new SpliceError("bad-input", (e as Error).message); }
-  if (r.changed) await writeDeck(ref, r.deck);
-  return r.deck;
+}
+
+function indexOf(deck: B.Deck, id: string): number {
+  try { return B.slideIndex(deck, id); }
+  catch (e) { throw new SpliceError("bad-input", (e as Error).message); }
 }
 
 function findOrThrow(deck: B.Deck, id: string): number {
-  let i: number;
-  try { i = B.slideIndex(deck, id); }
-  catch (e) { throw new SpliceError("bad-input", (e as Error).message); }
+  const i = indexOf(deck, id);
   if (i < 0) throw new SpliceError("not-found", `slide ${id} is not in the deck (deleted?)`);
   return i;
 }
 
 export async function getSlide(ref: DeckRef, id: string, msgId: string): Promise<{ body: string; hash: string }> {
-  const deck = readDeck(ref);
-  const seg = deck.segments[findOrThrow(deck, id)] as B.SlideSeg;
-  // The put landed but the message never reached done: the block on disk is the result, not a base to change again.
-  if (readLog(ref).entries.some(({ entry }) => entry.type === "spliced" && entry.msgId === msgId && entry.id === id)) {
-    throw new SpliceError("already-spliced", `${msgId} already spliced ${id}; check the block with 'deck chapter', then log --status done (or failed) and skip it`);
-  }
-  mkdirSync(join(ref.work, "out"), { recursive: true });
-  writeFileSync(basePath(ref, msgId), seg.body);
-  return { body: seg.body, hash: B.hashBody(seg.body) };
+  // Locked so that a put that died before its log line counts as spliced.
+  return withDeckLock(ref, () => {
+    const deck = readDeck(ref);
+    const seg = deck.segments[findOrThrow(deck, id)] as B.SlideSeg;
+    // The put landed but the message never reached done: the block on disk is the result, not a base to change again.
+    if (splicedBy(ref, msgId).some((e) => e.id === id)) {
+      throw new SpliceError("already-spliced", `${msgId} already spliced ${id}; check the block with 'deck chapter', then log --status done (or failed) and skip it`);
+    }
+    mkdirSync(join(ref.work, "out"), { recursive: true });
+    writeFileSync(basePath(ref, msgId), seg.body);
+    return { body: seg.body, hash: B.hashBody(seg.body) };
+  });
 }
 
 export async function putSlide(
   ref: DeckRef, id: string, msgId: string, opts: { imports?: string[] } = {},
 ): Promise<{ merged: "none" | "metadata" }> {
   if (!existsSync(basePath(ref, msgId))) throw new SpliceError("bad-input", `no base for ${msgId}: run 'deck get' first`);
-  return withLock(ref.work, async () => {
+  return withDeckLock(ref, async () => {
     // One id per logged write of this slide in this message: a retry after a lost log line counts the same n.
     const changeId = `${msgId}-${id}-${splicedBy(ref, msgId).filter((e) => e.id === id).length}`;
-    let deck = readDeck(ref);
-    const eol = deck.eol;
+    const read = readDeck(ref);
+    const eol = read.eol;
     const next = readStaged(ref, msgId, eol);
-    const idx = findOrThrow(deck, id);
-    const cur = deck.segments[idx] as B.SlideSeg;
+    const idx = findOrThrow(read, id);
+    const cur = read.segments[idx] as B.SlideSeg;
     const baseBody = readFileSync(basePath(ref, msgId), "utf8");
     const base: B.SlideSeg = { ...cur, body: baseBody };
 
@@ -198,52 +200,60 @@ export async function putSlide(
       merged = "metadata";
     }
 
-    deck = B.replaceSlideAt(await stampIds(ref, deck), idx, seg);
+    // Everything above compares with the deck as the worker read it; only the write has the new ids.
+    const before = stampIds(read);
+    seg = B.setField(seg, "chapterId", B.getField(before.segments[idx] as B.SlideSeg, "chapterId"), eol);
+    let deck = B.replaceSlideAt(before, idx, seg);
     if (opts.imports?.length) {
       try { deck = B.mergeImports(deck, opts.imports); }
       catch (e) { throw new SpliceError("bad-input", (e as Error).message); }
     }
-    await writeDeck(ref, deck, { changeId });
-    appendLog(ref, { type: "spliced", msgId, id, previous: cur.body, changeId });
+    await writeDeck(ref, deck, { record: { log: [{ type: "spliced", msgId, id, previous: cur.body, changeId }], change: { id: changeId, before } } });
     return { merged };
   });
 }
 
 export async function insertAfter(ref: DeckRef, afterId: string, msgId: string, opts: { imports?: string[] } = {}): Promise<string> {
-  return withLock(ref.work, async () => {
-    let deck = readDeck(ref);
-    const eol = deck.eol;
+  return withDeckLock(ref, async () => {
+    const read = readDeck(ref);
+    const eol = read.eol;
     const next = readStaged(ref, msgId, eol);
-    const idx = findOrThrow(deck, afterId);
     const staged = B.hashBody(next.body);
-    // The call may be a retry after a lost result: same message, same staged slide, still in the deck.
-    const done = splicedBy(ref, msgId).find((e) => e.staged === staged && B.slideIndex(deck, e.id) >= 0);
+    // The call may be a retry after a lost result: same message, staged slide and place, still in the deck (afterId may be gone).
+    const done = splicedBy(ref, msgId).find((e) => e.staged === staged && e.afterId === afterId && indexOf(read, e.id) >= 0);
     if (done) return done.id;
-    deck = await stampIds(ref, deck);
-    const newId = B.newSlideId(deck);
+    const idx = findOrThrow(read, afterId);
+    const before = stampIds(read);
+    const newId = B.newSlideId(before);
     const changeId = `${msgId}-${newId}`;
     let seg: B.SlideSeg = { ...next, leading: eol };
     for (const f of ["prompt", "chapter", "chapterId"] as const) seg = B.setField(seg, f, undefined, eol);
     seg = B.setField(seg, "id", newId, eol);
-    deck = B.insertSlideAfter(deck, idx, seg);
+    let deck = B.insertSlideAfter(before, idx, seg);
     if (opts.imports?.length) {
       try { deck = B.mergeImports(deck, opts.imports); }
       catch (e) { throw new SpliceError("bad-input", (e as Error).message); }
     }
-    await writeDeck(ref, deck, { changeId });
-    appendLog(ref, { type: "spliced", msgId, id: newId, previous: "", changeId, staged });
+    await writeDeck(ref, deck, {
+      record: { log: [{ type: "spliced", msgId, id: newId, previous: "", changeId, staged, afterId }], change: { id: changeId, before } },
+    });
     return newId;
   });
 }
 
 export async function removeSlide(ref: DeckRef, id: string, msgId: string): Promise<void> {
-  await withLock(ref.work, async () => {
-    if (splicedBy(ref, msgId).some((e) => e.id === id && e.removed)) return;
+  await withDeckLock(ref, async () => {
+    const read = readDeck(ref);
+    if (splicedBy(ref, msgId).some((e) => e.id === id && e.removed)) {
+      if (indexOf(read, id) < 0) return;
+      throw new SpliceError("conflict", `${msgId} already deleted ${id} and it was put back since; leave it`);
+    }
     const changeId = `${msgId}-${id}-rm`;
-    const deck = readDeck(ref);
-    const idx = findOrThrow(deck, id);
-    const cur = deck.segments[idx] as B.SlideSeg;
-    await writeDeck(ref, B.deleteSlideAt(await stampIds(ref, deck), idx), { changeId });
-    appendLog(ref, { type: "spliced", msgId, id, previous: cur.body, removed: true, changeId });
+    const idx = findOrThrow(read, id);
+    const cur = read.segments[idx] as B.SlideSeg;
+    const before = stampIds(read);
+    await writeDeck(ref, B.deleteSlideAt(before, idx), {
+      record: { log: [{ type: "spliced", msgId, id, previous: cur.body, removed: true, changeId }], change: { id: changeId, before } },
+    });
   });
 }

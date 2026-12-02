@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import * as B from "./blocks";
 import { appendLog, project, readLog, type BrowserEntry, type Message } from "./log";
-import { withLock } from "./lock";
 import type { DeckRef } from "./paths";
+import { withDeckLock } from "./record";
 import { compileCheck, readDeck, SpliceError, writeDeck } from "./splice";
 
 export const MAX_TEXT = 65_536;
@@ -38,7 +38,7 @@ async function stampIds(ref: DeckRef): Promise<B.Deck> {
 
 /** Order: stamp ids (write), append the log line, remove the sent prompts (write). A crash between the last two is fixed by repair(). */
 export async function sendChapter(ref: DeckRef, chapterId: string, gen: MsgIdGen = newMsgId): Promise<BrowserEntry> {
-  return withLock(ref.work, async () => {
+  return withDeckLock(ref, async () => {
     let deck = await stampIds(ref);
     const ch = B.chaptersOf(deck).find((c) => c.chapterId === chapterId);
     if (!ch) throw new SpliceError("not-found", `no chapter ${chapterId} in ${ref.key}`);
@@ -90,7 +90,7 @@ export async function postMessage(ref: DeckRef, input: MessageInput, gen: MsgIdG
 
 export async function saveNotes(ref: DeckRef, id: string, text: string | undefined): Promise<void> {
   if (text !== undefined) checkText(text);
-  await withLock(ref.work, async () => {
+  await withDeckLock(ref, async () => {
     const deck = readDeck(ref);
     const i = B.slideIndex(deck, id);
     if (i < 0) throw new SpliceError("not-found", `slide ${id} is not in the deck`);
@@ -99,7 +99,7 @@ export async function saveNotes(ref: DeckRef, id: string, text: string | undefin
 }
 
 export async function cancelMessage(ref: DeckRef, msgId: string): Promise<void> {
-  await withLock(ref.work, () => {
+  await withDeckLock(ref, () => {
     const m = project(readLog(ref).entries.map((e) => e.entry)).messages.get(msgId);
     if (!m || m.status !== "queued") throw new SpliceError("conflict", `message ${msgId} is not queued`);
     appendLog(ref, { type: "cancel", msgId });
@@ -108,7 +108,7 @@ export async function cancelMessage(ref: DeckRef, msgId: string): Promise<void> 
 
 /** Removes prompts that a logged chapter-send already carries (crash between log append and deck patch). */
 export async function repair(ref: DeckRef): Promise<number> {
-  return withLock(ref.work, async () => {
+  return withDeckLock(ref, async () => {
     let deck = readDeck(ref);
     const sends = readLog(ref).entries.map((e) => e.entry).filter((e) => e.type === "chapter-send");
     const latest = new Map<string, number>(); // slide id -> index of the latest send naming it
