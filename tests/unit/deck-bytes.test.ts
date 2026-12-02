@@ -6,7 +6,7 @@ import { tempDeck } from "./deck-helpers";
 import { getNotes, mergeImports, parseDeck, serializeDeck, setField, setNotes, type SlideSeg } from "../../src/lib/deck/blocks";
 import { DeckError, EXIT, HTTP } from "../../src/lib/deck/errors";
 import { withLock } from "../../src/lib/deck/lock";
-import { cancelMessage, saveNotes, sendChapter } from "../../src/lib/deck/actions";
+import { cancelMessage, chapterDump, saveNotes, sendChapter } from "../../src/lib/deck/actions";
 
 const yaml = (body: string): SlideSeg => ({ kind: "slide", leading: "", body, syntax: "yaml" });
 const jsx = (body: string): SlideSeg => ({ kind: "slide", leading: "", body, syntax: "jsx" });
@@ -47,6 +47,24 @@ describe("writes leave untouched bytes alone", () => {
   });
 });
 
+describe("review fixes", () => {
+  test("changing an attribute on its own line keeps the tag layout", () => {
+    const j = jsx('<Slide\n  id="s-0001"\n  title="T"\n  prompt="x"\n>\n  y\n</Slide>\n');
+    assert.equal(setField(j, "prompt", "z").body, '<Slide\n  id="s-0001"\n  title="T"\n  prompt="z"\n>\n  y\n</Slide>\n');
+    assert.equal(setField(jsx('<Slide id="s-0001" prompt="x">\n</Slide>\n'), "prompt", "z").body, '<Slide id="s-0001" prompt="z">\n</Slide>\n');
+  });
+  test("notes with edges that getNotes trims are written in expression form and read back", () => {
+    const j = jsx("<Slide>\n  <SlideNotes>Old notes.</SlideNotes>\n</Slide>\n");
+    for (const v of ["trailing ", " leading"]) assert.equal(getNotes(setNotes(j, v)), v);
+  });
+  test("an import with a trailing comment is one import; the scan stops at blank lines", () => {
+    const d = parseDeck('---\nName: T\n---\n\nimport {\n  a,\n} from "./x"; // why\nconst z = 1;\n\n---\ntitle: A\n---\n');
+    assert.match(serializeDeck(mergeImports(d, ['import p from "./p.jpg";'])), /\} from "\.\/x"; \/\/ why\nimport p from "\.\/p\.jpg";\nconst z/);
+    const d2 = parseDeck('---\nName: T\n---\n\nimport q from "./q"\nimport {\n\n---\ntitle: A\n---\n');
+    assert.doesNotMatch(serializeDeck(mergeImports(d2, ['import p from "./p.jpg";'])), /import \{\n\nimport p/);
+  });
+});
+
 describe("DeckError contract", () => {
   test("every code has an exit code and an HTTP status", () => {
     assert.deepEqual(Object.keys(EXIT).sort(), Object.keys(HTTP).sort());
@@ -56,6 +74,7 @@ describe("DeckError contract", () => {
   test("actions fail with codes", async () => {
     const ref = tempDeck();
     assert.equal(await code(sendChapter(ref, "c-zzzz")), "not-found");
+    assert.equal(await code(Promise.resolve().then(() => chapterDump(ref, "c-zzzz", false))), "not-found");
     assert.equal(await code(saveNotes(ref, "s-zzzz", "x")), "not-found");
     assert.equal(await code(saveNotes(ref, "s-0001", "x".repeat(70_000))), "bad-input");
     assert.equal(await code(cancelMessage(ref, "m-zzzz")), "conflict");

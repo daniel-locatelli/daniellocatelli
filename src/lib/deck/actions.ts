@@ -164,7 +164,7 @@ export function deckState(ref: DeckRef): DeckState {
 export function chapterDump(ref: DeckRef, chapterId: string, withHistory: boolean): string {
   const deck = readDeck(ref);
   const ch = B.chaptersOf(deck).find((c) => c.chapterId === chapterId);
-  if (!ch) throw new Error(`no chapter ${chapterId} in ${ref.key}`);
+  if (!ch) throw new SpliceError("not-found", `no chapter ${chapterId} in ${ref.key}`);
   const entries = readLog(ref).entries.map((e) => e.entry);
   const p = project(entries);
   const spliced = new Set(entries.flatMap((e) => (e.type === "spliced" ? [e.msgId] : [])));

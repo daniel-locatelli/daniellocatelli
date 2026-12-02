@@ -281,10 +281,13 @@ function attrValue(raw: string): string | undefined {
   return undefined;
 }
 
+const jsxValue = (value: string): string => /^[^"\n\r{}<>&\\]*$/.test(value) ? `"${value}"` : `{${jsonExpr(value)}}`;
+
 function setJsxAttr(body: string, name: string, value: string | undefined): string {
   const { tag, rest } = openTag(body);
   let t = tag;
   const a = attrs(t).find((x) => x.name === name);
+  if (a && value !== undefined) return t.slice(0, a.start) + `${name}=${jsxValue(value)}` + t.slice(a.end) + rest;
   if (a) {
     let s = a.start;
     while (s > 0 && /[ \t]/.test(t[s - 1])) s--;
@@ -294,7 +297,7 @@ function setJsxAttr(body: string, name: string, value: string | undefined): stri
     t = t.slice(0, s) + t.slice(e);
   }
   if (value !== undefined) {
-    const v = /^[^"\n\r{}<>&\\]*$/.test(value) ? `"${value}"` : `{${jsonExpr(value)}}`;
+    const v = jsxValue(value);
     let pos = "<Slide".length;
     for (const k of META_ORDER.slice(0, META_ORDER.indexOf(name as Field))) {
       const b = attrs(t).find((x) => x.name === k);
@@ -351,7 +354,7 @@ export function setNotes(seg: SlideSeg, v: string | undefined, eol = "\n"): Slid
   if (m) {
     if (v !== undefined) {
       // Plain text stays plain only where MDX cannot read markup or typography into it.
-      const keep = !m[2].trim().startsWith("{") && /^[\p{L}\p{N}][\p{L}\p{N} ,;?!().%-]*$/u.test(v) && !/\.\.|--|www\./i.test(v);
+      const keep = v === v.trim() && !m[2].trim().startsWith("{") && /^[\p{L}\p{N}][\p{L}\p{N} ,;?!().%-]*$/u.test(v) && !/\.\.|--|www\./i.test(v);
       const inner = keep ? v : `{${jsonExpr(v)}}`;
       return { ...seg, body: body.replace(NOTES_RE, () => `<SlideNotes${m[1] ?? ""}>${inner}</SlideNotes>`) };
     }
@@ -510,8 +513,8 @@ export function mergeImports(deck: Deck, lines: string[]): Deck {
   let at = -1;
   for (let k = 0; k < hl.length; k++) {
     if (!/^import[\s{*"']/.test(hl[k])) continue;
-    // An import can span lines; its last line carries the quoted source.
-    while (k + 1 < hl.length && !/["'][^"']+["']\s*;?\s*$/.test(bare(hl[k]))) k++;
+    // An import can span lines; stop at the quoted source (a trailing comment is fine), never past a blank line, a fence or the next import.
+    while (k + 1 < hl.length && !/["'][^"']+["']\s*;?\s*(\/\/.*|\/\*.*\*\/\s*)?$/.test(bare(hl[k])) && bare(hl[k + 1]).trim() !== "" && bare(hl[k + 1]) !== "---" && !/^import[\s{*"']/.test(hl[k + 1])) k++;
     at = k;
   }
   if (at < 0) {
