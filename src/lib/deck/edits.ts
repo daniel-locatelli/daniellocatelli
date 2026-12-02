@@ -231,7 +231,10 @@ export function revertable(entries: LogEntry[], msgId: string): string[] {
   return [...new Set(ids)].reverse();
 }
 
-/** Refuses to take away a slide that a message points at; `except` is the message being reverted, and cancelled ones do not count. */
+/**
+ * Refuses to take away a slide that a message points at (`except` is the message being reverted, and cancelled ones do
+ * not count), or a chapter with an open chapter message.
+ */
 function checkThreads(entries: LogEntry[], read: B.Deck, deck: B.Deck, except?: string): void {
   const { messages, threads } = project(entries);
   const left = new Set(idsOf(deck));
@@ -239,6 +242,10 @@ function checkThreads(entries: LogEntry[], read: B.Deck, deck: B.Deck, except?: 
     if (left.has(id) || !threads.get(id)?.some((m) => m !== except && messages.get(m)!.status !== "cancelled")) continue;
     throw new DeckError("conflict", `this would remove slide ${id}, which a message is about; cancel the message if it is still queued, or delete the slide`);
   }
+  const open = new Set([...messages.values()].flatMap((m) => (m.kind === "chapter" && isOpen(m.status) ? [m.chapterId] : [])));
+  const stay = new Set(B.chaptersOf(deck).map((c) => c.chapterId));
+  const gone = B.chaptersOf(read).find((c) => open.has(c.chapterId) && !stay.has(c.chapterId));
+  if (gone) throw new DeckError("conflict", `this would remove chapter ${gone.chapterId}, which has an open message; cancel it or wait until it is finished`);
 }
 
 /** Caller holds withDeckLock. All of the changes, or none. */

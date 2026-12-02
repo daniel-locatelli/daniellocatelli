@@ -695,7 +695,7 @@ Failure is `{ error: { code, message } }` with one of these statuses:
 
 After any error, read the state again (`GET /<key>`) and do not resend: an edit may have landed even though the answer is an error. One answer needs care: a 200 with `state: null` and an `error` means the action is done, but the fresh state could not be built (for example the deck does not parse right now). The error says why; fix the deck, then `GET` the state.
 
-Undo takes back the last browser edit that is still in place, one per call, and says which one in `undone`. It skips the edits of a prompt that was sent since, because that prompt is out of the deck; other edits of the slide are not skipped. It refuses with 409 when the lines the edit touched were changed afterwards (by you or by an agent), or when it would remove a slide that a message points at (cancelled messages do not count), and with 404 when there is nothing to take back or the change is no longer stored. The first edit, or an accepted send, also writes ids onto slides that had none; undo leaves those ids. Revert takes back all the changes an agent made for one finished message, newest first: all of them or none. It refuses in the same cases as undo; the message being reverted does not count as pointing at a slide. Approve-style cannot be undone.
+Undo takes back the last browser edit that is still in place, one per call, and says which one in `undone`. It skips the edits of a prompt that was sent since, because that prompt is out of the deck; other edits of the slide are not skipped. It refuses with 409 when the lines the edit touched were changed afterwards (by you or by an agent), or when it would remove a slide that a message points at (cancelled messages do not count) or a chapter with an open chapter message, and with 404 when there is nothing to take back or the change is no longer stored. The first edit, or an accepted send, also writes ids onto slides that had none; undo leaves those ids. Without the editor, `node --import tsx src/scripts/deck.ts stamp <deck key>` (`deck stamp`) writes the missing slide and chapter ids and prints `{"changed":true}`, or `{"changed":false}` when none were missing. Run it first on a deck without ids. Revert takes back all the changes an agent made for one finished message, newest first: all of them or none. It refuses in the same cases as undo; the message being reverted does not count as pointing at a slide. Approve-style cannot be undone.
 
 The CLI (`node --import tsx src/scripts/deck.ts`) ends with one of these exit codes:
 
@@ -711,7 +711,7 @@ The CLI (`node --import tsx src/scripts/deck.ts`) ends with one of these exit co
 | 7 | cancelled: the message was cancelled, skip it |
 | 8 | already finished: the message is done or failed, skip it |
 | 9 | already-spliced: `get` on a message that already put this slide, do not apply it again |
-| 10 | locked, try again |
+| 10 | locked, try again (also `message`) |
 
 ## Related references
 

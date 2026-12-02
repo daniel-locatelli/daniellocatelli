@@ -8,7 +8,7 @@ import { retryLocked } from "./lock";
 import { appendLog, isOpen, project, readLog, type BrowserEntry, type LogEntry, type Message } from "./log";
 import type { DeckRef } from "./paths";
 import { hasPending, withDeckLock } from "./record";
-import { checkUnedited, compileCheck, readDeck, SpliceError, writeDeck } from "./splice";
+import { checkUnedited, compileCheck, readDeck, SpliceError, stampIds, writeDeck } from "./splice";
 
 export { MAX_TEXT } from "./edits";
 
@@ -29,6 +29,17 @@ function freshMsgId(taken: Set<string>, gen: MsgIdGen): string {
 }
 
 const loggedMsgIds = (ref: DeckRef): Set<string> => new Set(project(readLog(ref).entries.map((e) => e.entry)).messages.keys());
+
+/** Writes the missing slide and chapter ids; false when none were missing. */
+export async function stampDeck(ref: DeckRef): Promise<boolean> {
+  return withDeckLock(ref, async () => {
+    const read = readDeck(ref);
+    const deck = stampIds(read);
+    const changed = B.serializeDeck(deck) !== B.serializeDeck(read);
+    if (changed) await writeDeck(ref, read, deck);
+    return changed;
+  });
+}
 
 /** Order: check everything, stamp ids (write), append the log line, remove the sent prompts (write). A crash between the last two is fixed by the next repair or send. */
 export async function sendChapter(ref: DeckRef, chapterId: string, gen: MsgIdGen = newMsgId): Promise<BrowserEntry> {
@@ -72,6 +83,11 @@ export type MessageInput =
 export async function postMessage(ref: DeckRef, input: MessageInput, gen: MsgIdGen = newMsgId): Promise<string> {
   checkText(input.text);
   if (!input.text.trim()) throw new SpliceError("bad-input", "message text is empty");
+  // Locked so that the slide or chapter cannot go, in an undo say, between the check and the log line.
+  return withDeckLock(ref, () => logMessage(ref, input, gen));
+}
+
+function logMessage(ref: DeckRef, input: MessageInput, gen: MsgIdGen): string {
   const msgId = freshMsgId(loggedMsgIds(ref), gen);
   if (input.kind === "slide") {
     const deck = readDeck(ref);
@@ -79,7 +95,7 @@ export async function postMessage(ref: DeckRef, input: MessageInput, gen: MsgIdG
     if (i < 0) throw new SpliceError("not-found", `slide ${input.id} is not in the deck`);
     const ch = B.chaptersOf(deck).find((c) => c.segIndexes.includes(i));
     if (!ch) throw new SpliceError("not-found", `slide ${input.id} is not in a chapter`);
-    if (!ch.chapterId) throw new SpliceError("bad-input", "chapter has no id yet; any edit in the deck editor writes the missing ids");
+    if (!ch.chapterId) throw new SpliceError("bad-input", "chapter has no id yet; 'deck stamp <deck key>' or any edit in the deck editor writes the missing ids");
     appendLog(ref, { type: "slide-message", chapterId: ch.chapterId, id: input.id, msgId, text: input.text });
   } else if (input.kind === "chapter") {
     if (!input.chapterId || !B.chaptersOf(readDeck(ref)).some((c) => c.chapterId === input.chapterId)) throw new SpliceError("not-found", `no chapter ${input.chapterId} in ${ref.key}`);

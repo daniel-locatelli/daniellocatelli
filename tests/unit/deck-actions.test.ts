@@ -1,4 +1,5 @@
 import { describe, test } from "node:test";
+import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { appendFileSync, chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -8,6 +9,7 @@ import { readLog, appendLog } from "../../src/lib/deck/log";
 import { MSG_ID, type DeckRef } from "../../src/lib/deck/paths";
 import { ensureIds, parseDeck, serializeDeck } from "../../src/lib/deck/blocks";
 import { revertMessage, savePrompt, undoLast } from "../../src/lib/deck/edits";
+import { withDeckLock } from "../../src/lib/deck/record";
 import { getSlide, outPath, putSlide } from "../../src/lib/deck/splice";
 
 const stampFile = (ref: DeckRef) => writeFileSync(ref.file, serializeDeck(ensureIds(parseDeck(readFileSync(ref.file, "utf8"))).deck));
@@ -301,5 +303,65 @@ describe("what state and history say about taking back", () => {
     assert.match(chapterDump(ref, "c-mmmm", true), /\[done\] \[spliced\] Daniel: bigger/);
     await revertMessage(ref, m);
     assert.match(chapterDump(ref, "c-mmmm", true), /\[done\] \[reverted\] Daniel: bigger/);
+  });
+});
+
+const cli = (ref: DeckRef, cmd: string, ...args: string[]) => {
+  const r = spawnSync(process.execPath, ["--import", "tsx", "src/scripts/deck.ts", cmd, ref.key, ...args], { encoding: "utf8", env: { ...process.env, DECK_ROOT: ref.root } });
+  return { exit: r.status, out: r.stdout, err: r.stderr };
+};
+
+describe("deck stamp", () => {
+  test("a deck without ids can then be sent, got and put; a second run changes nothing", () => {
+    const ref = tempDeck(DECK);
+    assert.deepEqual(cli(ref, "stamp"), { exit: 0, out: '{"changed":true}\n', err: "" });
+    const stamped = text(ref);
+    assert.equal(stamped.replace(/^(id: s|chapterId: c)-\w{4}\n/gm, ""), DECK);
+    assert.deepEqual(cli(ref, "stamp"), { exit: 0, out: '{"changed":false}\n', err: "" });
+    assert.equal(text(ref), stamped);
+    const sent = cli(ref, "send-chapter", deckState(ref).chapters[1].chapterId);
+    assert.equal(sent.exit, 0, sent.err);
+    const { id, msgId } = JSON.parse(sent.out).msgs[0];
+    assert.equal(cli(ref, "get", id, "--msg", msgId).exit, 0);
+    writeFileSync(outPath(ref, msgId), "---\ntitle: By worker\n---\n");
+    assert.equal(cli(ref, "put", id, "--msg", msgId).exit, 0);
+    assert.match(text(ref), /title: By worker/);
+  });
+  const refused: [string, string, number][] = [
+    ["broken YAML", DECK + "\n---\ntitle: [x\n---\n", 2],
+    ["does not compile", DECK.replace("Name: T\n---\n", "Name: T\n---\n\n{ unclosed\n"), 5],
+  ];
+  for (const [name, source, exit] of refused) {
+    test(`refused (${name}): the file keeps its bytes`, () => {
+      const ref = tempDeck(source);
+      const r = cli(ref, "stamp");
+      assert.equal(r.exit, exit);
+      assert.match(r.err, exit === 5 ? /^compile-error: / : /^bad-input: .*YAML does not parse/);
+      assert.equal(text(ref), source);
+    });
+  }
+  test("the hint for a chapter without an id names the command", async () => {
+    const ref = tempDeck(DECK.replace("chapter: Method", "id: s-bbbb\nchapter: Method"));
+    await assert.rejects(postMessage(ref, { kind: "slide", id: "s-bbbb", text: "x" }), /deck stamp/);
+  });
+});
+
+describe("postMessage and the deck lock", () => {
+  test("a message waits for the write under way, and is refused when its slide went", async () => {
+    const ref = tempDeck(IDS_DECK);
+    let posted: Promise<unknown> | undefined;
+    await withDeckLock(ref, async () => {
+      posted = postMessage(ref, { kind: "slide", id: "s-cccc", text: "x" }).catch((e: Error & { code?: string }) => e.code);
+      await new Promise((r) => setTimeout(r, 100));
+      assert.deepEqual(types(ref), []);
+      writeFileSync(ref.file, IDS_DECK.replace("---\nid: s-cccc\nprompt: a quote slide\n---\n", ""));
+    });
+    assert.equal(await posted, "not-found");
+    assert.deepEqual(types(ref), []);
+  });
+  test("a deck message still goes out when the deck does not parse", async () => {
+    const ref = tempDeck(IDS_DECK + "\n---\ntitle: [x\n---\n");
+    await postMessage(ref, { kind: "deck", text: "x" });
+    assert.deepEqual(types(ref), ["deck-message"]);
   });
 });

@@ -593,6 +593,22 @@ describe("a slide that a message points at is not taken away", () => {
     await E.revertMessage(ref, m);
     assert.equal(text(ref), DECK);
   });
+  test("undo of a new chapter with an open chapter message; possible once that is over", async () => {
+    for (const end of ["cancelled", "done", "failed"] as const) {
+      const ref = tempDeck(DECK);
+      const { chapterId } = await E.newChapter(ref, "New");
+      const m = await postMessage(ref, { kind: "chapter", chapterId, text: "three slides" });
+      await refused(ref, chapterId, () => E.undoLast(ref));
+      if (end === "cancelled") await cancelMessage(ref, m);
+      else {
+        appendLog(ref, { type: "status", msgId: m, status: "working" });
+        await refused(ref, chapterId, () => E.undoLast(ref));
+        appendLog(ref, { type: "status", msgId: m, status: end });
+      }
+      await E.undoLast(ref);
+      assert.equal(text(ref), DECK);
+    }
+  });
   test("undo of an edit that leaves the slide in place is not affected", async () => {
     const ref = tempDeck(DECK);
     await postMessage(ref, { kind: "slide", id: "s-0002", text: "x" });
