@@ -156,7 +156,6 @@ describe("recovery", () => {
     }
   });
   const actions: [string, (ref: DeckRef) => Promise<unknown>][] = [
-    ["saveNotes", (ref) => saveNotes(ref, "s-0001", "hi")],
     ["repair", (ref) => repair(ref)],
     ["cancelMessage", (ref) => assert.rejects(cancelMessage(ref, "m-9999"))],
     ["sendChapter", (ref) => assert.rejects(sendChapter(ref, "c-zzzz"))],
@@ -168,4 +167,14 @@ describe("recovery", () => {
       assertLogged(ref);
     });
   }
+  test("saveNotes recovers first, then logs its own edit", async () => {
+    const ref = await afterRename();
+    await saveNotes(ref, "s-0001", "hi");
+    const [recovered, own, ...rest] = logged(ref);
+    assert.equal(recovered, "edit e-0001");
+    assert.match(own, /^edit e-(?!0001$)/);
+    assert.deepEqual(rest, []);
+    assert.ok(hasChange(ref, "e-0001"));
+    assert.equal(existsSync(pending(ref)), false);
+  });
 });

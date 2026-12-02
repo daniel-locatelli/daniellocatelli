@@ -115,7 +115,7 @@ const splicedBy = (ref: DeckRef, msgId: string) =>
   readLog(ref).entries.flatMap(({ entry }) => (entry.type === "spliced" && entry.msgId === msgId ? [entry] : []));
 
 /** The deck with an id on every slide, which undoChange needs on both sides of a change. Segment positions do not move. */
-function stampIds(deck: B.Deck): B.Deck {
+export function stampIds(deck: B.Deck): B.Deck {
   try { return B.ensureIds(deck).deck; }
   catch (e) { throw new SpliceError("bad-input", (e as Error).message); }
 }

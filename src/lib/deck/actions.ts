@@ -1,11 +1,12 @@
 import { randomBytes } from "node:crypto";
 import * as B from "./blocks";
+import { checkText, saveNotesEdit } from "./edits";
 import { appendLog, project, readLog, type BrowserEntry, type Message } from "./log";
 import type { DeckRef } from "./paths";
 import { withDeckLock } from "./record";
 import { compileCheck, readDeck, SpliceError, writeDeck } from "./splice";
 
-export const MAX_TEXT = 65_536;
+export { MAX_TEXT } from "./edits";
 
 /** base36 time (8 chars) + 6 random bytes: 21 chars, inside MSG_ID's 4..32. */
 export function newMsgId(): string {
@@ -25,11 +26,6 @@ function freshMsgId(taken: Set<string>, gen: MsgIdGen): string {
 
 const loggedMsgIds = (ref: DeckRef): Set<string> => new Set(project(readLog(ref).entries.map((e) => e.entry)).messages.keys());
 
-function checkText(text: string): void {
-  const bytes = Buffer.byteLength(text, "utf8");
-  if (bytes > MAX_TEXT) throw new SpliceError("bad-input", `text too long (${bytes} > ${MAX_TEXT} bytes)`);
-}
-
 async function stampIds(ref: DeckRef): Promise<B.Deck> {
   const { deck, changed } = B.ensureIds(readDeck(ref));
   if (changed) await writeDeck(ref, deck);
@@ -42,6 +38,10 @@ export async function sendChapter(ref: DeckRef, chapterId: string, gen: MsgIdGen
     let deck = await stampIds(ref);
     const ch = B.chaptersOf(deck).find((c) => c.chapterId === chapterId);
     if (!ch) throw new SpliceError("not-found", `no chapter ${chapterId} in ${ref.key}`);
+    const live = project(readLog(ref).entries.map((e) => e.entry));
+    if (B.styleOf(deck) === "new" && !live.styleApproved && live.liveChapters.size && !live.liveChapters.has(chapterId)) {
+      throw new SpliceError("conflict", "the style pilot chapter is not approved yet; approve the style first");
+    }
     const taken = loggedMsgIds(ref);
     const msgs = ch.segIndexes
       .map((i) => deck.segments[i] as B.SlideSeg)
@@ -88,15 +88,7 @@ export async function postMessage(ref: DeckRef, input: MessageInput, gen: MsgIdG
   return msgId;
 }
 
-export async function saveNotes(ref: DeckRef, id: string, text: string | undefined): Promise<void> {
-  if (text !== undefined) checkText(text);
-  await withDeckLock(ref, async () => {
-    const deck = readDeck(ref);
-    const i = B.slideIndex(deck, id);
-    if (i < 0) throw new SpliceError("not-found", `slide ${id} is not in the deck`);
-    await writeDeck(ref, B.replaceSlideAt(deck, i, B.setNotes(deck.segments[i] as B.SlideSeg, text || undefined, deck.eol)));
-  });
-}
+export const saveNotes = saveNotesEdit;
 
 export async function cancelMessage(ref: DeckRef, msgId: string): Promise<void> {
   await withDeckLock(ref, () => {

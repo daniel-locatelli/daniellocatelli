@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { parse as parseYaml } from "yaml";
+import { DeckError } from "./errors";
 
 // One parser for deck.mdx files. A deck is a list of segments whose texts,
 // concatenated, are exactly the file: a header (frontmatter, imports and
@@ -142,6 +143,14 @@ export function parseDeck(text: string, opts: { frontmatter?: boolean } = {}): D
 
 export function serializeDeck(deck: Deck): string {
   return deck.segments.map((s) => (s.kind === "slide" ? s.leading + s.body : s.text)).join("");
+}
+
+/** The blank and comment lines at the end of a text, which would be the `leading` of a slide put behind it. */
+export function trailingLead(text: string): string {
+  const lines = splitLines(text);
+  let k = lines.length;
+  while (k > 0 && LEADING_LINE.test(bare(lines[k - 1]))) k--;
+  return lines.slice(k).join("");
 }
 
 export function slideSegs(deck: Deck): SlideSeg[] {
@@ -396,6 +405,37 @@ export function rawOf(seg: SlideSeg, k: Field | "notes"): string | undefined {
   return attrs(openTag(seg.body).tag).find((x) => x.name === k)?.raw;
 }
 
+/** `seg` with the field written as `raw`, the source `rawOf` gives for a slide of the same syntax. */
+function setRaw(seg: SlideSeg, f: Field, raw: string, eol: string): SlideSeg {
+  const s = setField(seg, f, "x", eol);
+  if (s.syntax === "yaml") {
+    const { open, inner, close } = yamlParts(s.body);
+    const [from, to] = keyExtent(inner, f)!;
+    return { ...s, body: open + [...inner.slice(0, from), raw, ...inner.slice(to)].join("") + close };
+  }
+  const { tag, rest } = openTag(s.body);
+  const a = attrs(tag).find((x) => x.name === f)!;
+  return { ...s, body: tag.slice(0, a.start) + (raw ? `${f}=${raw}` : f) + tag.slice(a.end) + rest };
+}
+
+/**
+ * `to` with the chapter fields of the opener `from`: as they are written when both slides have the same syntax, else as
+ * text. Refuses a title that only means the same as source (a number, an expression, JSX entities).
+ */
+export function copyOpener(to: SlideSeg, from: SlideSeg, eol = "\n"): SlideSeg {
+  let out = to;
+  for (const f of ["chapter", "chapterId"] as const) {
+    const raw = rawOf(from, f);
+    const text = getField(from, f);
+    if (raw !== undefined && to.syntax === from.syntax) out = setRaw(out, f, raw, eol);
+    else if (text !== undefined && !(from.syntax === "jsx" && /^["'][^]*(&#?\w+;|\n)/.test(raw ?? ""))) out = setField(out, f, text, eol);
+    else if (raw !== undefined) {
+      throw new DeckError("conflict", `the ${f} of slide ${getField(from, "id")} is not plain text and cannot go to slide ${getField(to, "id")}; write it there in the file first`);
+    }
+  }
+  return out;
+}
+
 // --- Identity, chapters, edits --------------------------------------------
 
 export function hashBody(body: string): string {
@@ -473,7 +513,7 @@ export function ensureIds(deck: Deck): { deck: Deck; changed: boolean } {
       throw new Error(`segment ${i}: ${(e as Error).message}`);
     }
     if (!getField(seg, "id")) { seg = setField(seg, "id", newSlideId(d), d.eol); changed = true; }
-    if (getField(seg, "chapter") !== undefined && !getField(seg, "chapterId")) {
+    if (hasRaw(seg, "chapter") && !getField(seg, "chapterId")) { // also a title that is not a string
       seg = setField(seg, "chapterId", newChapterId(d), d.eol);
       changed = true;
     }
@@ -495,17 +535,12 @@ export function deleteSlideAt(deck: Deck, i: number): Deck {
   assertSlideIndex(deck, i);
   const seg = deck.segments[i] as SlideSeg;
   let d = deck;
-  const title = getField(seg, "chapter");
-  const cid = getField(seg, "chapterId");
-  if (title !== undefined || cid !== undefined) {
+  const opens = (s: SlideSeg) => hasRaw(s, "chapter") || hasRaw(s, "chapterId");
+  if (opens(seg)) {
     const next = d.segments.findIndex((s, k) => k > i && s.kind === "slide");
     if (next >= 0) {
       const n = d.segments[next] as SlideSeg;
-      if (getField(n, "chapter") === undefined && getField(n, "chapterId") === undefined) {
-        let moved = setField(n, "chapter", title ?? cid, d.eol);
-        if (cid) moved = setField(moved, "chapterId", cid, d.eol);
-        d = replaceSlideAt(d, next, moved);
-      }
+      if (!opens(n)) d = replaceSlideAt(d, next, copyOpener(n, seg, d.eol));
     }
   }
   const segments = [...d.segments];
@@ -549,4 +584,35 @@ export function mergeImports(deck: Deck, lines: string[]): Deck {
   const segments = [...deck.segments];
   segments[0] = { kind: "header", text: hl.join("") };
   return { ...deck, segments };
+}
+
+const STYLE_LINE = /^Style:[ \t]*(.*?)([ \t]+#.*)?$/;
+
+/** The header's lines and the index of the frontmatter's closing fence, or null when there is none. */
+function frontmatter(deck: Deck): { lines: string[]; end: number } | null {
+  const h = deck.segments[0];
+  if (h?.kind !== "header") return null;
+  const lines = splitLines(h.text);
+  if (bare(lines[0] ?? "") !== "---") return null;
+  const end = lines.findIndex((l, k) => k > 0 && bare(l) === "---");
+  return end < 0 ? null : { lines, end };
+}
+
+/** The deck frontmatter's `Style:`, see docs/slides/AUTHORING.md. */
+export function styleOf(deck: Deck): string | undefined {
+  const fm = frontmatter(deck);
+  for (const l of fm?.lines.slice(1, fm.end) ?? []) {
+    const m = bare(l).match(STYLE_LINE);
+    if (m) return m[1].trim().replace(/^(["'])(.*)\1$/, "$2") || undefined;
+  }
+  return undefined;
+}
+
+export function setStyle(deck: Deck, v: string): Deck {
+  const fm = frontmatter(deck);
+  if (!fm) throw new Error("deck has no frontmatter");
+  const at = fm.lines.findIndex((l, k) => k > 0 && k < fm.end && STYLE_LINE.test(bare(l)));
+  if (at >= 0) fm.lines[at] = `Style: ${v}${bare(fm.lines[at]).match(STYLE_LINE)![2] ?? ""}${deck.eol}`;
+  else fm.lines.splice(fm.end, 0, `Style: ${v}${deck.eol}`);
+  return { ...deck, segments: [{ kind: "header", text: fm.lines.join("") }, ...deck.segments.slice(1)] };
 }
