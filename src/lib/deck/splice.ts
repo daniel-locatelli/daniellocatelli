@@ -149,7 +149,8 @@ export async function putSlide(
 ): Promise<{ merged: "none" | "metadata" }> {
   if (!existsSync(basePath(ref, msgId))) throw new SpliceError("bad-input", `no base for ${msgId}: run 'deck get' first`);
   return withLock(ref.work, async () => {
-    const changeId = `${msgId}-${id}`;
+    // One id per logged write of this slide in this message: a retry after a lost log line counts the same n.
+    const changeId = `${msgId}-${id}-${splicedBy(ref, msgId).filter((e) => e.id === id).length}`;
     let deck = readDeck(ref);
     const eol = deck.eol;
     const next = readStaged(ref, msgId, eol);
@@ -170,8 +171,9 @@ export async function putSlide(
 
     // Retry after a crash between write and log (or a repeated put): the block is already in place.
     if (cur.body === seg.body) {
-      const logged = readLog(ref).entries.some(({ entry }) => entry.type === "spliced" && entry.msgId === msgId && entry.id === id);
-      if (!logged) appendLog(ref, { type: "spliced", msgId, id, previous: baseBody, changeId: hasChange(ref, changeId) ? changeId : undefined });
+      // A stored change not yet in the log is a write whose log line was lost (earlier puts of this message are counted in the id).
+      if (hasChange(ref, changeId)) appendLog(ref, { type: "spliced", msgId, id, previous: baseBody, changeId });
+      else if (!splicedBy(ref, msgId).some((e) => e.id === id)) appendLog(ref, { type: "spliced", msgId, id, previous: baseBody });
       return { merged: "none" };
     }
 

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { tempDeck } from "./deck-helpers";
 import { loadChange, saveChange } from "../../src/lib/deck/changes";
 import { getField, serializeDeck, slideSegs } from "../../src/lib/deck/blocks";
+import { undoChange } from "../../src/lib/deck/merge";
 import { readLog } from "../../src/lib/deck/log";
 import { getSlide, insertAfter, outPath, putSlide, readDeck, removeSlide } from "../../src/lib/deck/splice";
 import type { DeckRef } from "../../src/lib/deck/paths";
@@ -13,6 +14,11 @@ const DECK = "---\nName: T\n---\n\n---\nid: s-0001\ntitle: A\n---\n\n---\nid: s-
 const stage = (ref: DeckRef, msgId: string, text: string) => {
   mkdirSync(join(ref.work, "out"), { recursive: true });
   writeFileSync(outPath(ref, msgId), text);
+};
+// What a second `deck get` would leave: getSlide refuses once the message has spliced the slide, so the test writes the base itself.
+const rebase = (ref: DeckRef, msgId: string, id: string) => {
+  const seg = readDeck(ref).segments.find((s) => s.kind === "slide" && getField(s, "id") === id);
+  writeFileSync(join(ref.work, "out", msgId + ".base.mdx"), (seg as { body: string }).body);
 };
 const spliced = (ref: DeckRef) => readLog(ref).entries.flatMap(({ entry }) => (entry.type === "spliced" ? [entry] : []));
 
@@ -81,5 +87,41 @@ describe("changes", () => {
       assert.ok(allIds(c.before) && allIds(c.after), e.changeId);
     }
     assert.equal(serializeDeck(loadChange(ref, changes[2].changeId!).after), readFileSync(ref.file, "utf8"));
+  });
+  test("two puts of one slide under one message keep two changes that undo newest first to the original", async () => {
+    const ref = tempDeck(DECK);
+    await getSlide(ref, "s-0001", "m-0001");
+    stage(ref, "m-0001", "---\ntitle: One\n---\n");
+    await putSlide(ref, "s-0001", "m-0001");
+    rebase(ref, "m-0001", "s-0001");
+    stage(ref, "m-0001", "---\ntitle: Two\n---\n");
+    await putSlide(ref, "s-0001", "m-0001");
+    const es = spliced(ref);
+    assert.equal(es.length, 2);
+    assert.notEqual(es[0].changeId, es[1].changeId);
+    let cur = readDeck(ref);
+    for (const e of [es[1], es[0]]) {
+      const c = loadChange(ref, e.changeId!);
+      cur = undoChange(c.before, c.after, cur);
+    }
+    assert.equal(serializeDeck(cur), DECK);
+  });
+  test("a second put whose log line is lost is logged again with its own change", async () => {
+    const ref = tempDeck(DECK);
+    await getSlide(ref, "s-0001", "m-0001");
+    stage(ref, "m-0001", "---\ntitle: One\n---\n");
+    await putSlide(ref, "s-0001", "m-0001");
+    const first = spliced(ref)[0];
+    rebase(ref, "m-0001", "s-0001");
+    stage(ref, "m-0001", "---\ntitle: Two\n---\n");
+    await putSlide(ref, "s-0001", "m-0001");
+    const second = spliced(ref)[1];
+    writeFileSync(join(ref.work, "log.jsonl"), JSON.stringify({ deck: ref.key, ts: "t", ...first }) + "\n");
+    await putSlide(ref, "s-0001", "m-0001");
+    const es = spliced(ref);
+    assert.equal(es.length, 2);
+    assert.equal(es[1].changeId, second.changeId);
+    await putSlide(ref, "s-0001", "m-0001");
+    assert.equal(spliced(ref).length, 2);
   });
 });
