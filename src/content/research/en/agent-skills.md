@@ -10,7 +10,7 @@ Tags:
 Authors:
   - Daniel Nunes Locatelli
 DateStart: "2026-08-19"
-Updated: "2026-11-11"
+Updated: "2026-11-28"
 Link:
   Text: daniel-locatelli/skills on GitHub
   Href: https://github.com/daniel-locatelli/skills
@@ -67,11 +67,12 @@ One skill, about the quality of what I send to other people's repositories: **pr
 
 ### Research
 
-Two skills for working with sources, both public. **citing-sources** runs before any citation reaches an answer, a code comment, or a document: the agent looks the work up (in Zotero, my own library, Crossref, arXiv, OpenAlex) and copies authors, title, venue, year, and link from the record instead of writing them from memory, which is where invented references come from. **using-zotero** reads and writes a Zotero library through its local API: searching items, checking whether a DOI is already there, reading annotations, adding papers, and filing them into collections.
+Three skills for working with sources, all public. **citing-sources** runs before any citation reaches an answer, a code comment, or a document: the agent looks the work up (in Zotero, my own library, Crossref, arXiv, OpenAlex) and copies authors, title, venue, year, and link from the record instead of writing them from memory, which is where invented references come from. **searching-literature** finds the papers in the first place: keyword search, what a paper cites and what cites it, and whether an arXiv preprint was later published, across OpenAlex and Semantic Scholar. Each result says whether the paper is already in my Zotero, and every answer says what it could not establish instead of guessing. **using-zotero** reads and writes a Zotero library through its local API: searching items, checking whether a DOI is already there, reading annotations, adding papers, and filing them into collections.
 
 | Skill | What it does |
 | --- | --- |
 | **citing-sources** | Look up every citation before writing it, and copy it from the record |
+| **searching-literature** | Find related work, citations and published versions across OpenAlex and Semantic Scholar |
 | **using-zotero** | Read and write a Zotero library through its local API |
 
 ### Personal

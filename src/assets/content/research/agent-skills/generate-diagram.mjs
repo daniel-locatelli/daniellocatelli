@@ -29,7 +29,7 @@ const rows = [
         { label: "AEC", tiles: ["creating-revit-plugin", "creating-grasshopper-plugin", "using-cordyceps", "working-with-btlx", "converting-rhino-to-ifc4", "agent-based-modeling"] },
         { label: "WEB", tiles: ["optimizing-web-performance", "auditing-website-quality", "auditing-agent-readiness", "auditing-seo-and-social", "auditing-security-headers", "auditing-content-integrity"] },
         // A column can stack a second, labelled section under the first.
-        { label: "GIT", tiles: ["preparing-pull-request"], then: { label: "RESEARCH", tiles: ["citing-sources", "using-zotero"] } },
+        { label: "GIT", tiles: ["preparing-pull-request"], then: { label: "RESEARCH", tiles: ["citing-sources", "searching-literature", "using-zotero"] } },
         { label: "PERSONAL", tiles: [["system", true], ["backup-system", true], ["phd", true], ["searching-librarian", true], ["thoughts", true]] },
       ],
     },

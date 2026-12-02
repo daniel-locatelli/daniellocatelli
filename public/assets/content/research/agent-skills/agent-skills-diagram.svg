@@ -41,7 +41,9 @@
 <rect x="784" y="300" width="320" height="48" rx="10" fill="#18181b" stroke="#f4f4f5" stroke-width="1.5"/>
 <text x="804" y="331" fill="#f4f4f5" font-size="19" font-weight="600" font-family="ui-sans-serif, system-ui, sans-serif">citing-sources</text>
 <rect x="784" y="360" width="320" height="48" rx="10" fill="#18181b" stroke="#f4f4f5" stroke-width="1.5"/>
-<text x="804" y="391" fill="#f4f4f5" font-size="19" font-weight="600" font-family="ui-sans-serif, system-ui, sans-serif">using-zotero</text>
+<text x="804" y="391" fill="#f4f4f5" font-size="19" font-weight="600" font-family="ui-sans-serif, system-ui, sans-serif">searching-literature</text>
+<rect x="784" y="420" width="320" height="48" rx="10" fill="#18181b" stroke="#f4f4f5" stroke-width="1.5"/>
+<text x="804" y="451" fill="#f4f4f5" font-size="19" font-weight="600" font-family="ui-sans-serif, system-ui, sans-serif">using-zotero</text>
 <text x="1132" y="186" fill="#52525b" font-size="13" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" letter-spacing="0.18em">PERSONAL</text>
 <line x1="1232" y1="181" x2="1448" y2="181" stroke="rgba(244,244,245,0.10)" stroke-width="1"/>
 <rect x="1128" y="198" width="320" height="48" rx="10" fill="#18181b" stroke="#71717a" stroke-dasharray="6 5" stroke-width="1.5"/>
