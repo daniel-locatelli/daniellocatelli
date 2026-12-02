@@ -198,11 +198,14 @@ function put(segs: B.Segment[], slide: B.SlideSeg, line: number, predecessors: s
 function movedSlides(before: B.Deck, after: B.Deck): string[] {
   const [b, a] = [textAround(before).places, textAround(after).places];
   const shared = [...b.keys()].filter((k) => typeof k === "string" && a.has(k)) as string[];
-  const order = (d: B.Deck, without?: string) => d.segments
+  // Reading an id parses the slide's YAML, so each deck is listed once and only the lists are compared per candidate.
+  const list = (d: B.Deck) => d.segments
     .map((s) => (s.kind === "slide" ? idOf(s) ?? "" : textOf(s) && `|${textOf(s)}`))
-    .filter((k) => k.startsWith("|") || (k !== without && shared.includes(k))).join("\n");
-  if (order(before) === order(after)) return [];
-  const moved = shared.filter((id) => order(before, id) === order(after, id));
+    .filter((k) => k.startsWith("|") || shared.includes(k));
+  const [was, is] = [list(before), list(after)];
+  const same = (without?: string) => was.filter((k) => k !== without).join("\n") === is.filter((k) => k !== without).join("\n");
+  if (same()) return [];
+  const moved = shared.filter((id) => same(id));
   if (!moved.length) throw refuse("the change moved several slides");
   return moved;
 }
@@ -256,7 +259,7 @@ export function undoChange(before: B.Deck, after: B.Deck, cur: B.Deck): B.Deck {
       return putBack(id, slide, segs.filter((s) => s !== slide));
     });
     const text = (segments: B.Segment[]) => B.serializeDeck({ ...cur, segments });
-    if (results.some((r) => text(r) !== text(results[0]))) throw conflict("the slides between the moved ones");
+    if (results.some((r) => text(r) !== text(results[0]))) throw refuse("it is unclear which of the swapped slides to move back");
     segs = results[0];
   }
 
