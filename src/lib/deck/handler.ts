@@ -114,6 +114,14 @@ function describe(e: unknown): Failure {
   return { status: 500, code: "internal", message: (e as Error)?.message ?? String(e) };
 }
 
+/** The answer for a caller refused on its address or headers alone (so the body need not be read), else null. */
+export function refuseCaller(r: Omit<DeckRequest, "body">): DeckResponse | null {
+  try { checkCaller({ ...r, body: "" }); return null; } catch (e) {
+    const { status, code, message } = describe(e);
+    return { status, json: { error: { code, message } } };
+  }
+}
+
 export async function handleDeck(root: string, r: DeckRequest): Promise<DeckResponse> {
   try {
     checkCaller(r);

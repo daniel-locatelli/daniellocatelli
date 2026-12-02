@@ -661,7 +661,7 @@ Runs the YAML schema validator over every `deck.mdx` in the content tree. Errors
 
 `astro dev` serves a small JSON API under `/__deck/` (source: `src/integrations/deck-editor.ts`, the rules in `src/lib/deck/handler.ts`). It exists only in the dev server: a build does not contain it. It answers requests from this machine only, from a page of the dev server itself: a request from another computer on the network, from another site or from another port is refused with 403.
 
-`<key>` is `<collection>/<locale>/<slug>`, for example `teaching/en/_demo`. Send `Content-Type: application/json` with every POST. Success is 200 with the fresh deck state under `state`, plus the extras listed below.
+`<key>` is `<collection>/<locale>/<slug>`, for example `teaching/en/_demo`. The paths above assume the site is served at base `/`. Send `Content-Type: application/json` with every POST. A POST from curl or a script must also send `Origin: http://<Host>`, with the same host and port as the URL it posts to (for example `Origin: http://localhost:4321`). The dev server runs with CORS off, so a page from another origin cannot call this API. Success is 200 with the fresh deck state under `state`, plus the extras listed below.
 
 | Request | Body | Extra |
 |---|---|---|
@@ -690,6 +690,7 @@ Failure is `{ error: { code, message } }` with one of these statuses:
 | 413 | the request is larger than 512 KB |
 | 415 | the body is not `application/json` |
 | 422 | the deck file does not parse (`bad-deck`), the slide does not compile, or the text has an em dash |
+| 500 | `internal`: something unexpected broke in the server |
 | 503 | the deck is locked by another writer, try again |
 
 After any error, read the state again (`GET /<key>`) and do not resend: an edit may have landed even though the answer is an error. One answer needs care: a 200 with `state: null` and an `error` means the action is done, but the fresh state could not be built (for example the deck does not parse right now). The error says why; fix the deck, then `GET` the state.

@@ -15,3 +15,13 @@ test("the deck API answers in dev and refuses foreign origins", async ({ request
   });
   expect(big.status()).toBe(413);
 });
+
+test("no CORS headers on /__deck, not even for another local port or a preflight", async ({ request }) => {
+  const get = await request.get("/__deck/teaching/en/_demo", { headers: { origin: "http://localhost:9999" } });
+  expect(Object.keys(get.headers()).filter((h) => h.startsWith("access-control-"))).toEqual([]);
+
+  const preflight = await request.fetch("/__deck/teaching/en/_demo/undo", {
+    method: "OPTIONS", headers: { origin: "http://localhost:9999", "access-control-request-method": "POST" },
+  });
+  expect(preflight.headers()["access-control-allow-origin"]).toBeUndefined();
+});
