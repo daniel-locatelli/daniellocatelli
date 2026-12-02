@@ -1,6 +1,6 @@
 import { cancelMessage, deckState, needsRepair, postMessage, repair, sendChapter } from "./actions";
 import * as E from "./edits";
-import { DeckError, HTTP } from "./errors";
+import { DeckError, DeckParseError, HTTP } from "./errors";
 import { CHAPTER_ID, DECK_KEY, MSG_ID, resolveDeck, SLIDE_ID, type DeckRef } from "./paths";
 
 export interface DeckRequest {
@@ -20,7 +20,11 @@ const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 
 /** Any site open in the browser can send requests to localhost, so "local" alone is not trusted. */
 function checkCaller(r: DeckRequest): void {
-  const h = (name: string) => { const v = r.headers[name]; return Array.isArray(v) ? v[0] : v; };
+  const h = (name: string) => {
+    const v = r.headers[name];
+    if (Array.isArray(v)) throw new Refused(403, "forbidden", `${name} given more than once`);
+    return v;
+  };
   if (!r.remote || !LOOPBACK.test(r.remote)) throw new Refused(403, "forbidden", "the deck editor answers this machine only");
   const host = h("host") ?? "";
   if (!LOCAL_HOST.test(host)) throw new Refused(403, "forbidden", "unexpected Host");
@@ -100,20 +104,14 @@ function deckAt(root: string, parts: string[]): DeckRef {
 
 interface Failure { status: number; code: string; message: string }
 
-/** Only a deck that does not parse is the deck's fault (422). blocks.ts reports that as a plain Error; a file system error has a `code`, a bug has its own class. */
-const isParseError = (e: unknown): e is Error => e instanceof Error && e.constructor === Error && !("code" in e);
-
+/** The deck's fault (422) is a DeckParseError, bare or as the `cause` of the core's bad-input; anything else unexpected is 500. */
 function describe(e: unknown): Failure {
   if (e instanceof Refused) return { status: e.status, code: e.code, message: e.message };
+  if (e instanceof DeckParseError || (e instanceof DeckError && e.cause instanceof DeckParseError)) {
+    return { status: 422, code: "bad-deck", message: (e as Error).message };
+  }
   if (e instanceof DeckError) return { status: HTTP[e.code], code: e.code, message: e.message };
-  if (isParseError(e)) return { status: 422, code: "bad-deck", message: e.message };
   return { status: 500, code: "internal", message: (e as Error)?.message ?? String(e) };
-}
-
-/** The action refused its input; when the deck itself does not parse, that is what the caller must hear. */
-function blameDeck(ref: DeckRef, e: unknown): unknown {
-  if (!(e instanceof DeckError) || e.code !== "bad-input") return e;
-  try { deckState(ref); return e; } catch (probe) { return isParseError(probe) ? probe : e; }
 }
 
 export async function handleDeck(root: string, r: DeckRequest): Promise<DeckResponse> {
@@ -123,10 +121,7 @@ export async function handleDeck(root: string, r: DeckRequest): Promise<DeckResp
     if (parts.length !== (r.method === "GET" ? 3 : 4)) throw new DeckError("not-found", "no such path");
     const ref = deckAt(root, parts);
     const body = r.method === "POST" ? parseBody(r.body) : undefined;
-    let extra: object = {};
-    if (body) {
-      try { extra = await act(ref, parts[3], body); } catch (e) { throw blameDeck(ref, e); }
-    }
+    const extra = body ? await act(ref, parts[3], body) : {};
     try {
       if (needsRepair(ref)) await repair(ref);
       return { status: 200, json: { ...extra, state: deckState(ref) } };

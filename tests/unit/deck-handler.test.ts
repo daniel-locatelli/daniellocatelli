@@ -1,11 +1,12 @@
-import { describe, test } from "node:test";
+import { describe, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDeck } from "./deck-helpers";
 import { insertSlide } from "../../src/lib/deck/edits";
 import { handleDeck, type DeckRequest } from "../../src/lib/deck/handler";
-import { appendLog } from "../../src/lib/deck/log";
+import { appendLog, readLog } from "../../src/lib/deck/log";
+import { getSlide, outPath, putSlide } from "../../src/lib/deck/splice";
 
 const DECK = "---\nName: T\n---\n\n---\nid: s-0001\nchapter: M\nchapterId: c-mmmm\nprompt: draw it\ntitle: A\nnotes: hi\n---\n";
 const HOST = "localhost:4321";
@@ -51,6 +52,10 @@ describe("request validation", () => {
     ["prototype name as action", post("constructor", {}), 404],
     ["__proto__ as action", post("__proto__", {}), 404],
     ["prototype name as id", post("slides", { op: "delete", id: "__proto__" }), 400],
+    ["host given twice", get({ headers: { host: [HOST, HOST] } }), 403],
+    ["sec-fetch-site as an array", get({ headers: { host: HOST, "sec-fetch-site": ["same-origin"] } }), 403],
+    ["origin as an array", { ...post("undo", {}), headers: { host: HOST, origin: [`http://${HOST}`], "content-type": "application/json" } }, 403],
+    ["content-type as an array", { ...post("undo", {}), headers: { host: HOST, origin: `http://${HOST}`, "content-type": ["application/json"] } }, 403],
     ["prototype name as deck", get({ path: "/constructor/en/t" }), 404],
   ];
   for (const [name, r, status] of refused) {
@@ -124,7 +129,12 @@ describe("actions over the API", () => {
     const { status, json } = await run(ref.root, get());
     assert.equal(status, 200);
     assert.equal(json.state.undo, "add slide");
+    assert.equal(json.state.chapters[0].slides.length, 2); // the new slide is in the deck
     assert.equal(existsSync(join(ref.work, "pending.json")), false);
+    assert.deepEqual(readLog(ref).entries.map((e) => e.entry.type), ["edit"]);
+    const undo = await run(ref.root, post("undo", {}));
+    assert.equal(undo.json.undone, "add slide");
+    assert.equal(readFileSync(ref.file, "utf8"), DECK);
   });
   test("a slide with broken YAML is a 422 that says where", async () => {
     const ref = tempDeck(DECK + "\n---\ntitle: [x\n---\n");
@@ -149,4 +159,123 @@ describe("actions over the API", () => {
     assert.equal(r.json.error.code, "bad-deck");
     assert.match(r.json.error.message, /YAML/);
   });
+});
+
+const BROKEN = DECK + "\n---\nid: s-0002\ntitle: [x\n---\n";
+const ID123 = DECK + "\n---\nid: 123\ntitle: B\n---\n";
+
+describe("which errors are the deck's fault", () => {
+  const input: [string, unknown][] = [
+    ["unknown op", { op: "explode" }],
+    ["id that is not an id", { op: "delete", id: "../x" }],
+  ];
+  for (const [name, body] of input) {
+    test(`${name} on a broken deck is still 400`, async () => {
+      const ref = tempDeck(BROKEN);
+      assert.equal((await run(ref.root, post("slides", body))).status, 400);
+    });
+  }
+  const messages: [string, unknown][] = [
+    ["unknown kind", { kind: "toString", text: "x" }],
+    ["empty deck message", { kind: "deck", text: "  " }],
+    ["70,000-byte message", { kind: "deck", text: "x".repeat(70_000) }],
+  ];
+  for (const [name, body] of messages) {
+    test(`${name} on a broken deck is still 400`, async () => {
+      const ref = tempDeck(BROKEN);
+      assert.equal((await run(ref.root, post("message", body))).status, 400);
+    });
+  }
+  test("a valid edit on a broken deck is 422", async () => {
+    const ref = tempDeck(BROKEN);
+    const r = await run(ref.root, post("slides", { op: "delete", id: "s-0001" }));
+    assert.equal(r.status, 422);
+    assert.equal(r.json.error.code, "bad-deck");
+  });
+  test("a valid deck message on a broken deck is 200", async () => {
+    const ref = tempDeck(BROKEN);
+    assert.equal((await run(ref.root, post("message", { kind: "deck", text: "hi" }))).status, 200);
+  });
+  test("a slide with id: 123 makes delete and send-chapter 422", async () => {
+    const ref = tempDeck(ID123);
+    assert.equal((await run(ref.root, post("slides", { op: "delete", id: "s-0001" }))).status, 422);
+    assert.equal((await run(ref.root, post("send-chapter", { chapterId: "c-mmmm" }))).status, 422);
+  });
+  test("a plain Error that is not a parse error is 500", async () => {
+    const ref = tempDeck(DECK);
+    const real = Buffer.byteLength;
+    mock.method(Buffer, "byteLength", (...a: Parameters<typeof real>) => { if (a[0] === "boom") throw new Error("boom"); return real(...a); });
+    try {
+      const r = await run(ref.root, post("message", { kind: "deck", text: "boom" }));
+      assert.equal(r.status, 500);
+      assert.equal(r.json.error.code, "internal");
+    } finally { mock.restoreAll(); }
+  });
+});
+
+describe("canRevert", () => {
+  test("follows the message through a crashed put, and a revert restores the slide", async () => {
+    const ref = tempDeck(DECK);
+    const msgId = (await run(ref.root, post("message", { kind: "slide", id: "s-0001", text: "bigger" }))).json.msgId;
+    await getSlide(ref, "s-0001", msgId);
+    writeFileSync(outPath(ref, msgId), "---\nid: s-0001\ntitle: B\nnotes: hi\n---\n");
+    const log = join(ref.work, "log.jsonl");
+    chmodSync(log, 0o444); // the deck is replaced, then the log line fails
+    try { await assert.rejects(putSlide(ref, "s-0001", msgId)); } finally { chmodSync(log, 0o644); }
+    assert.match(readFileSync(ref.file, "utf8"), /title: B/);
+    const can = async () => (await run(ref.root, get())).json.state.messages.find((m: { msgId: string }) => m.msgId === msgId).canRevert;
+    assert.equal(await can(), false); // still queued
+    appendLog(ref, { type: "status", msgId, status: "done" });
+    assert.equal(await can(), true);
+    const r = await run(ref.root, post("revert", { msgId }));
+    assert.equal(r.status, 200);
+    assert.equal(r.json.state.messages[0].canRevert, false);
+    assert.equal(readFileSync(ref.file, "utf8"), DECK);
+  });
+});
+
+describe("the other routes", () => {
+  const TWO = "---\nName: T\nStyle: new\n---\n\n---\nid: s-0001\nchapter: M\nchapterId: c-mmmm\ntitle: A\nnotes: hi\n---\n"
+    + "\n---\nid: s-0002\nchapter: N\nchapterId: c-nnnn\ntitle: B\n---\n\n---\nid: s-0003\ntitle: C\n---\n";
+  type Ref = ReturnType<typeof tempDeck>;
+  const logTypes = (ref: Ref) => readLog(ref).entries.map((e) => e.entry.type);
+  const at = (text: string, id: string) => text.indexOf(`id: ${id}`);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  type Row = [string, string, unknown, (ref: Ref, text: string, json: any) => void];
+  const rows: Row[] = [
+    ["move with beforeId", "slides", { op: "move", id: "s-0002", chapterId: "c-mmmm", beforeId: "s-0001" }, (_r, t, j) => {
+      assert.ok(at(t, "s-0002") < at(t, "s-0001"));
+      assert.deepEqual(j.state.chapters.find((c: { chapterId: string }) => c.chapterId === "c-mmmm").slides.map((s: { id: string }) => s.id), ["s-0002", "s-0001"]);
+    }],
+    ["new-chapter", "slides", { op: "new-chapter", title: "Fresh" }, (_r, t, j) => {
+      assert.match(j.chapterId, /^c-/);
+      assert.match(t, new RegExp(`id: ${j.id}\\nchapter: Fresh\\nchapterId: ${j.chapterId}`));
+    }],
+    ["rename-chapter", "slides", { op: "rename-chapter", chapterId: "c-mmmm", title: "Renamed" }, (_r, t) => assert.match(t, /chapter: Renamed/)],
+    ["notes", "slides", { op: "notes", id: "s-0001", text: "new notes" }, (_r, t, j) => {
+      assert.match(t, /new notes/);
+      assert.equal(j.state.chapters[0].slides[0].notes, "new notes");
+    }],
+    ["prompt", "slides", { op: "prompt", id: "s-0001", text: "paint it" }, (_r, t, j) => {
+      assert.match(t, /prompt: paint it/);
+      assert.equal(j.state.chapters[0].slides[0].prompt, "paint it");
+    }],
+    ["approve-style", "approve-style", {}, (r, t, j) => {
+      assert.match(t, /Style: t\b/);
+      assert.equal(j.state.styleApproved, true);
+      assert.deepEqual(logTypes(r), ["style-approved"]);
+    }],
+    ["chapter message", "message", { kind: "chapter", chapterId: "c-nnnn", text: "tighten" }, (r, _t, j) => {
+      assert.deepEqual(logTypes(r), ["chapter-message"]);
+      assert.deepEqual(j.state.messages.map((m: { kind: string; chapterId: string }) => [m.kind, m.chapterId]), [["chapter", "c-nnnn"]]);
+    }],
+  ];
+  for (const [name, action, body, check] of rows) {
+    test(name, async () => {
+      const ref = tempDeck(TWO);
+      const r = await run(ref.root, post(action, body));
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      check(ref, readFileSync(ref.file, "utf8"), r.json);
+    });
+  }
 });

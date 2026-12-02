@@ -103,19 +103,30 @@ export async function cancelMessage(ref: DeckRef, msgId: string): Promise<void> 
 function planRepair(ref: DeckRef): { deck: B.Deck; removed: number } {
   let deck = readDeck(ref);
   const sends = readLog(ref).entries.map((e) => e.entry).filter((e) => e.type === "chapter-send");
+  if (!sends.length) return { deck, removed: 0 };
+  // Removing a prompt keeps every slide at its index, and a slide's prompt is only removed by its latest send, so these stay valid.
+  const where = new Map<string, number>();
+  deck.segments.forEach((s, i) => {
+    const id = s.kind === "slide" ? B.getField(s, "id") : undefined;
+    if (id !== undefined && !where.has(id)) where.set(id, i);
+  });
+  const prompts = new Map<string, string | undefined>();
+  const promptOf = (id: string) => {
+    if (!prompts.has(id)) prompts.set(id, B.getField(deck.segments[where.get(id)!] as B.SlideSeg, "prompt"));
+    return prompts.get(id);
+  };
   const latest = new Map<string, number>(); // slide id -> index of the latest send naming it
   sends.forEach((e, k) => e.msgs.forEach((m) => latest.set(m.id, k)));
   let removed = 0;
   sends.forEach((entry, k) => {
     // A crash leaves every prompt of the send in place; a retype touches one, so it needs all of them.
     const intact = entry.msgs.every((m) => {
-      const i = B.slideIndex(deck, m.id);
-      return i >= 0 && B.getField(deck.segments[i] as B.SlideSeg, "prompt") === m.prompt;
+      return where.has(m.id) && promptOf(m.id) === m.prompt;
     });
     if (!intact) return;
     for (const m of entry.msgs) {
       if (latest.get(m.id) !== k) continue;
-      const i = B.slideIndex(deck, m.id);
+      const i = where.get(m.id)!;
       deck = B.replaceSlideAt(deck, i, B.setField(deck.segments[i] as B.SlideSeg, "prompt", undefined, deck.eol));
       removed++;
     }

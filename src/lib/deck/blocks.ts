@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { parse as parseYaml } from "yaml";
-import { DeckError } from "./errors";
+import { DeckError, DeckParseError } from "./errors";
 
 // One parser for deck.mdx files. A deck is a list of segments whose texts,
 // concatenated, are exactly the file: a header (frontmatter, imports and
@@ -186,7 +186,7 @@ function yamlObject(body: string): Record<string, unknown> {
     v = parseYaml(yamlParts(body).inner.join(""));
   } catch (e) {
     const first = bare(splitLines(body)[1] ?? "").slice(0, 40);
-    throw new Error(`slide YAML does not parse (near "${first}"): ${(e as Error).message.split("\n")[0]}`);
+    throw new DeckParseError(`slide YAML does not parse (near "${first}"): ${(e as Error).message.split("\n")[0]}`);
   }
   return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 }
@@ -261,7 +261,7 @@ interface Attr { name: string; start: number; end: number; raw: string }
 
 function openTag(body: string) {
   const t = tagEnd(body, 0);
-  if (!t) throw new Error("unterminated <Slide> tag");
+  if (!t) throw new DeckParseError("unterminated <Slide> tag");
   return { tag: body.slice(0, t.end), rest: body.slice(t.end), selfClosing: t.selfClosing };
 }
 
@@ -523,10 +523,10 @@ export function ensureIds(deck: Deck): { deck: Deck; changed: boolean } {
     let seg = d.segments[i] as SlideSeg;
     try {
       for (const f of ["id", "chapterId"] as const) {
-        if (hasRaw(seg, f) && !getField(seg, f)) throw new Error(`${f} is present but not a non-empty string`);
+        if (hasRaw(seg, f) && !getField(seg, f)) throw new DeckParseError(`${f} is present but not a non-empty string`);
       }
     } catch (e) {
-      throw new Error(`segment ${i}: ${(e as Error).message}`);
+      throw new DeckParseError(`segment ${i}: ${(e as Error).message}`);
     }
     if (!getField(seg, "id")) { seg = setField(seg, "id", newSlideId(d), d.eol); changed = true; }
     if (hasValue(seg, "chapter") && !getField(seg, "chapterId")) { // also a title that is not a string

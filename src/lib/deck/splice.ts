@@ -117,12 +117,12 @@ const splicedBy = (ref: DeckRef, msgId: string) =>
 /** The deck with an id on every slide, which undoChange needs on both sides of a change. Segment positions do not move. */
 export function stampIds(deck: B.Deck): B.Deck {
   try { return B.ensureIds(deck).deck; }
-  catch (e) { throw new SpliceError("bad-input", (e as Error).message); }
+  catch (e) { throw new SpliceError("bad-input", (e as Error).message, { cause: e }); }
 }
 
 function indexOf(deck: B.Deck, id: string): number {
   try { return B.slideIndex(deck, id); }
-  catch (e) { throw new SpliceError("bad-input", (e as Error).message); }
+  catch (e) { throw new SpliceError("bad-input", (e as Error).message, { cause: e }); }
 }
 
 function findOrThrow(deck: B.Deck, id: string): number {
