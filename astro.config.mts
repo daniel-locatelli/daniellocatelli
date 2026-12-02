@@ -13,6 +13,7 @@ import { rehypeFootnoteTooltips } from "./src/lib/rehype-footnote-tooltips";
 import { remarkImageToAstroImage } from "./src/lib/remark-image-to-astro-image";
 import { presentationSlides } from "./src/lib/vite-presentation-slides";
 import linkMetadataCache from "./src/integrations/link-metadata-cache";
+import deckEditor from "./src/integrations/deck-editor";
 import { serializeLastmod } from "./src/lib/sitemap-lastmod";
 import sitemapImages from "./src/integrations/sitemap-images";
 
@@ -84,6 +85,7 @@ export default defineConfig({
     react(),
     mdx(),
     linkMetadataCache(),
+    deckEditor(),
   ],
   prefetch: true,
   markdown: {
