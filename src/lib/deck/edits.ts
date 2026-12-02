@@ -211,7 +211,7 @@ export async function saveNotesEdit(ref: DeckRef, id: string, text: string | und
 
 // --- Undo, revert, style ----------------------------------------------------
 
-const undoneIds = (entries: LogEntry[]) => new Set(entries.flatMap((e) => (e.type === "undone" ? [e.changeId] : [])));
+export const undoneIds = (entries: LogEntry[]) => new Set(entries.flatMap((e) => (e.type === "undone" ? [e.changeId] : [])));
 
 /** What Undo takes back next. A prompt that was sent since is out of the deck, so the edits that made it are passed over. */
 export function lastEdit(entries: LogEntry[]): { changeId: string; label: string } | undefined {

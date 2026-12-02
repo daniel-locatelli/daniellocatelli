@@ -1,10 +1,16 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { tempDeck } from "./deck-helpers";
 import { sendChapter, postMessage, saveNotes, cancelMessage, repair, deckState, chapterDump, newMsgId } from "../../src/lib/deck/actions";
 import { readLog, appendLog } from "../../src/lib/deck/log";
-import { MSG_ID } from "../../src/lib/deck/paths";
+import { MSG_ID, type DeckRef } from "../../src/lib/deck/paths";
+import { ensureIds, parseDeck, serializeDeck } from "../../src/lib/deck/blocks";
+import { revertMessage, savePrompt, undoLast } from "../../src/lib/deck/edits";
+import { getSlide, outPath, putSlide } from "../../src/lib/deck/splice";
+
+const stampFile = (ref: DeckRef) => writeFileSync(ref.file, serializeDeck(ensureIds(parseDeck(readFileSync(ref.file, "utf8"))).deck));
 
 const DECK = [
   "---", "Name: T", "---", "",
@@ -18,8 +24,8 @@ describe("sendChapter", () => {
     const ref = tempDeck(DECK);
     const chapterId = deckState(ref).chapters[1].chapterId;
     assert.equal(chapterId, "");
-    // first call stamps the chapter id; look it up again
     await assert.rejects(sendChapter(ref, "c-zzzz"), /no chapter/);
+    stampFile(ref);
     const real = deckState(ref).chapters.find((c) => c.title === "Method")!.chapterId;
     assert.match(real, /^c-[0-9a-z]{4}$/);
     const entry = await sendChapter(ref, real);
@@ -32,7 +38,7 @@ describe("sendChapter", () => {
 
   test("repair removes prompts left behind by a crash after the log append", async () => {
     const ref = tempDeck(DECK);
-    await assert.rejects(sendChapter(ref, "c-zzzz"));
+    stampFile(ref);
     const st = deckState(ref);
     const ch = st.chapters.find((c) => c.title === "Method")!;
     // simulate: log line written, deck.mdx never patched
@@ -47,7 +53,7 @@ describe("sendChapter", () => {
 describe("messages, notes, cancel, dump", () => {
   test("a slide message carries the slide's current chapter", async () => {
     const ref = tempDeck(DECK);
-    await assert.rejects(sendChapter(ref, "c-zzzz"));
+    stampFile(ref);
     const ch = deckState(ref).chapters.find((c) => c.title === "Method")!;
     const msgId = await postMessage(ref, { kind: "slide", id: ch.slides[1].id!, text: "make it bigger" });
     const e = readLog(ref).entries.at(-1)!.entry;
@@ -64,7 +70,7 @@ describe("messages, notes, cancel, dump", () => {
   });
   test("saveNotes writes the notes; chapterDump lists blocks and history", async () => {
     const ref = tempDeck(DECK);
-    await assert.rejects(sendChapter(ref, "c-zzzz"));
+    stampFile(ref);
     const ch = deckState(ref).chapters.find((c) => c.title === "Method")!;
     const id = ch.slides[0].id!;
     await saveNotes(ref, id, "Explain slowly.");
@@ -161,7 +167,7 @@ describe("msgId uniqueness", () => {
 
   test("sendChapter regenerates ids that clash within the batch and with the log", async () => {
     const ref = tempDeck(DECK);
-    await sendChapter(ref, "c-zzzz").catch(() => undefined); // no-op: unknown chapter
+    stampFile(ref);
     const real = deckState(ref).chapters.find((c) => c.title === "Method")!.chapterId;
     appendLog(ref, { type: "deck-message", msgId: "m-aaaa", text: "old" });
     const entry = await sendChapter(ref, real, seq("m-aaaa", "m-bbbb", "m-bbbb", "m-cccc"));
@@ -183,5 +189,117 @@ describe("chapterDump marks spliced messages", () => {
     assert.doesNotMatch(chapterDump(ref, "c-meth", true), /\[spliced\]/);
     appendLog(ref, { type: "spliced", msgId: "m-aaaa", id: "s-0001", previous: "x" });
     assert.match(chapterDump(ref, "c-meth", true), /\[queued\] \[spliced\] Daniel: make it blue|\[spliced\].*make it blue/);
+  });
+});
+
+const text = (ref: DeckRef) => readFileSync(ref.file, "utf8");
+const types = (ref: DeckRef) => readLog(ref).entries.map((e) => e.entry.type);
+/** A send that died between its log line and the deck write. */
+const crashedSend = (ref: DeckRef) => appendLog(ref, { type: "chapter-send", chapterId: "c-mmmm", chapter: "Method", msgs: [
+  { id: "s-bbbb", msgId: "m-0001", prompt: "say what the loop is" },
+  { id: "s-cccc", msgId: "m-0002", prompt: "a quote slide" }] });
+
+describe("a prompt typed again after a send", () => {
+  test("with the same text it stays, until it is sent", async () => {
+    const ref = tempDeck(IDS_DECK.replace("prompt: a quote slide\n", ""));
+    await sendChapter(ref, "c-mmmm");
+    await savePrompt(ref, "s-bbbb", "say what the loop is");
+    assert.equal(await repair(ref), 0);
+    assert.match(text(ref), /prompt: say what/);
+    await savePrompt(ref, "s-bbbb", "other");
+    await undoLast(ref);
+    assert.equal(await repair(ref), 0);
+    assert.match(text(ref), /prompt: say what/);
+    await sendChapter(ref, "c-mmmm");
+    assert.doesNotMatch(text(ref), /prompt:/);
+  });
+  test("after a crashed send only the retyped prompt stays", async () => {
+    const ref = tempDeck(IDS_DECK);
+    crashedSend(ref);
+    await savePrompt(ref, "s-bbbb", "new");
+    assert.equal(await repair(ref), 1);
+    assert.match(text(ref), /prompt: new/);
+    assert.doesNotMatch(text(ref), /a quote slide/);
+  });
+  test("an undone edit does not count: the sent text is back and goes", async () => {
+    const ref = tempDeck(IDS_DECK);
+    crashedSend(ref);
+    await savePrompt(ref, "s-bbbb", "new");
+    await undoLast(ref);
+    assert.equal(await repair(ref), 2);
+    assert.doesNotMatch(text(ref), /prompt:/);
+  });
+});
+
+describe("a second send after a crashed one", () => {
+  test("does not send the same prompts again", async () => {
+    const ref = tempDeck(IDS_DECK);
+    crashedSend(ref);
+    await assert.rejects(sendChapter(ref, "c-mmmm"), /no draft prompts/);
+    assert.deepEqual(types(ref), ["chapter-send"]);
+    assert.doesNotMatch(text(ref), /prompt:/);
+  });
+  test("sends only what is new", async () => {
+    const ref = tempDeck(IDS_DECK + "\n---\nid: s-dddd\nprompt: fresh\n---\n");
+    crashedSend(ref);
+    const e = await sendChapter(ref, "c-mmmm");
+    assert.deepEqual(e.type === "chapter-send" && e.msgs.map((m) => m.prompt), ["fresh"]);
+    assert.doesNotMatch(text(ref), /prompt:/);
+  });
+});
+
+describe("ids are written by an accepted send only", () => {
+  const UNSTAMPED = IDS_DECK.replace("id: s-aaaa\n", "");
+  const refused: [string, string, string][] = [
+    ["unknown chapter", UNSTAMPED, "c-zzzz"],
+    ["no drafts", UNSTAMPED.replace(/prompt: .*\n/g, ""), "c-mmmm"],
+    ["does not compile", UNSTAMPED.replace("Name: T\n---\n", "Name: T\n---\n\n{ unclosed\n"), "c-mmmm"],
+  ];
+  for (const [name, source, chapterId] of refused) {
+    test(`refused (${name}): the file keeps its bytes`, async () => {
+      const ref = tempDeck(source);
+      await assert.rejects(sendChapter(ref, chapterId));
+      assert.equal(text(ref), source);
+      assert.deepEqual(types(ref), []);
+    });
+  }
+  test("accepted: the ids are in the file before the log line", async () => {
+    const ref = tempDeck(UNSTAMPED);
+    const log = join(ref.work, "log.jsonl");
+    mkdirSync(ref.work, { recursive: true });
+    appendFileSync(log, "");
+    chmodSync(log, 0o444);
+    try { await assert.rejects(sendChapter(ref, "c-mmmm")); } finally { chmodSync(log, 0o644); }
+    assert.match(text(ref), /id: s-\w{4}\ntitle: Cover/);
+    assert.match(text(ref), /prompt: say what/);
+    await sendChapter(ref, "c-mmmm");
+    assert.doesNotMatch(text(ref), /prompt:/);
+  });
+});
+
+describe("what state and history say about taking back", () => {
+  const spliced = async () => {
+    const ref = tempDeck(IDS_DECK);
+    const m = await postMessage(ref, { kind: "slide", id: "s-bbbb", text: "bigger" });
+    await getSlide(ref, "s-bbbb", m);
+    writeFileSync(outPath(ref, m), "---\ntitle: By worker\n---\n");
+    await putSlide(ref, "s-bbbb", m);
+    appendLog(ref, { type: "status", msgId: m, status: "done" });
+    return { ref, m };
+  };
+  test("undo and canRevert need the stored change", async () => {
+    const { ref } = await spliced();
+    await savePrompt(ref, "s-aaaa", "x");
+    assert.equal(deckState(ref).undo, "edit prompt");
+    assert.equal(deckState(ref).messages[0].canRevert, true);
+    rmSync(join(ref.work, "changes"), { recursive: true });
+    assert.equal(deckState(ref).undo, undefined);
+    assert.equal(deckState(ref).messages[0].canRevert, false);
+  });
+  test("a reverted message is [reverted], not [spliced]", async () => {
+    const { ref, m } = await spliced();
+    assert.match(chapterDump(ref, "c-mmmm", true), /\[done\] \[spliced\] Daniel: bigger/);
+    await revertMessage(ref, m);
+    assert.match(chapterDump(ref, "c-mmmm", true), /\[done\] \[reverted\] Daniel: bigger/);
   });
 });

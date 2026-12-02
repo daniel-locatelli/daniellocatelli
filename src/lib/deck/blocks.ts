@@ -195,10 +195,6 @@ const jsonExpr = (v: string): string => JSON.stringify(v).replace(/</g, "\\u003c
 
 /** Whether the field is written on the slide at all, whatever its value; never parses the YAML, so never throws on it. */
 export function hasField(seg: SlideSeg, f: Field): boolean {
-  return hasRaw(seg, f);
-}
-
-function hasRaw(seg: SlideSeg, f: Field): boolean {
   if (seg.syntax === "yaml") return keyExtent(yamlParts(seg.body).inner, f) !== null;
   return attrs(openTag(seg.body).tag).some((x) => x.name === f);
 }
@@ -206,7 +202,7 @@ function hasRaw(seg: SlideSeg, f: Field): boolean {
 /** Whether the field is written with a value; `chapter:`, `chapter: ~` and `chapter={null}` have none. */
 function hasValue(seg: SlideSeg, f: Field): boolean {
   if (seg.syntax === "yaml") return yamlObject(seg.body)[f] != null;
-  return hasRaw(seg, f) && !/^\{\s*(null|undefined)\s*\}$/.test(rawOf(seg, f)!);
+  return hasField(seg, f) && !/^\{\s*(null|undefined)\s*\}$/.test(rawOf(seg, f)!);
 }
 
 /** Whether a chapter starts at this slide; its title need not be plain text. */
@@ -336,7 +332,7 @@ export function getField(seg: SlideSeg, f: Field): string | undefined {
 }
 
 export function setField(seg: SlideSeg, f: Field, v: string | undefined, eol = "\n"): SlideSeg {
-  if (v === undefined ? !hasRaw(seg, f) : sameValue(() => getField(seg, f), v)) return seg;
+  if (v === undefined ? !hasField(seg, f) : sameValue(() => getField(seg, f), v)) return seg;
   const body = seg.syntax === "yaml" ? setYaml(seg.body, f, v, eol, "meta") : setJsxAttr(seg.body, f, v);
   return { ...seg, body };
 }
@@ -523,7 +519,7 @@ export function ensureIds(deck: Deck): { deck: Deck; changed: boolean } {
     let seg = d.segments[i] as SlideSeg;
     try {
       for (const f of ["id", "chapterId"] as const) {
-        if (hasRaw(seg, f) && !getField(seg, f)) throw new DeckParseError(`${f} is present but not a non-empty string`);
+        if (hasField(seg, f) && !getField(seg, f)) throw new DeckParseError(`${f} is present but not a non-empty string`);
       }
     } catch (e) {
       if (!(e instanceof DeckParseError)) throw e;

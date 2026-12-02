@@ -60,8 +60,8 @@ describe("review fixes", () => {
   test("an import with a trailing comment is one import; the scan stops at blank lines", () => {
     const d = parseDeck('---\nName: T\n---\n\nimport {\n  a,\n} from "./x"; // why\nconst z = 1;\n\n---\ntitle: A\n---\n');
     assert.match(serializeDeck(mergeImports(d, ['import p from "./p.jpg";'])), /\} from "\.\/x"; \/\/ why\nimport p from "\.\/p\.jpg";\nconst z/);
-    const d2 = parseDeck('---\nName: T\n---\n\nimport q from "./q"\nimport {\n\n---\ntitle: A\n---\n');
-    assert.doesNotMatch(serializeDeck(mergeImports(d2, ['import p from "./p.jpg";'])), /import \{\n\nimport p/);
+    const d2 = parseDeck('---\nName: T\n---\n\nimport q from "./q"\nimport {\n\nconst z = "./z"\n\n---\ntitle: A\n---\n');
+    assert.match(serializeDeck(mergeImports(d2, ['import p from "./p.jpg";'])), /import \{\nimport p from "\.\/p\.jpg";\n\nconst z/);
   });
 });
 

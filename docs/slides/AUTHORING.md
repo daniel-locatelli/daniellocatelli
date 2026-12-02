@@ -659,7 +659,7 @@ Runs the YAML schema validator over every `deck.mdx` in the content tree. Errors
 
 ## Deck editor API (dev only)
 
-`astro dev` serves a small JSON API under `/__deck/` (source: `src/integrations/deck-editor.ts`, the rules in `src/lib/deck/handler.ts`). It exists only in the dev server: a build does not contain it. It answers requests from this machine only, from a page of the dev server itself: a request from another computer on the network, from another site or from another port is refused with 403.
+`astro dev` serves a small JSON API under `/__deck/` (source: `src/integrations/deck-editor.ts`, the rules in `src/lib/deck/handler.ts`). It exists only in the dev server: a build does not contain it. It answers requests from this machine only, from a page of the dev server itself: a request from another computer on the network, from another site or from another port is refused with 403. The dev server also answers 403 to any URL that names `.deck-work`, so the runtime files are not served.
 
 `<key>` is `<collection>/<locale>/<slug>`, for example `teaching/en/_demo`. The paths above assume the site is served at base `/`. Send `Content-Type: application/json` with every POST. A POST from curl or a script must also send `Origin: http://<Host>`, with the same host and port as the URL it posts to (for example `Origin: http://localhost:4321`). The dev server runs with CORS off, so a page from another origin cannot call this API. Success is 200 with the fresh deck state under `state`, plus the extras listed below.
 
@@ -684,10 +684,10 @@ Failure is `{ error: { code, message } }` with one of these statuses:
 |---|---|
 | 400 | bad input (a field is missing or wrong, an unknown op) |
 | 403 | the caller is refused (not this machine, wrong Host, wrong Origin, cross-site request) |
-| 404 | no such deck, path, message or slide, or nothing to undo |
+| 404 | no such deck, path, message or slide, nothing to undo, or the change to take back is no longer stored (the last 100 are kept) |
 | 405 | only GET and POST |
-| 409 | conflict: the deck changed since, or the action does not fit the message's state |
-| 413 | the request is larger than 512 KB |
+| 409 | conflict: the deck changed since, the file was edited by hand during the write (that edit is kept), or the action does not fit the message's state |
+| 413 | the request is larger than 512 KB; above 4 MB the connection closes without an answer |
 | 415 | the body is not `application/json` |
 | 422 | the deck file does not parse (`bad-deck`), the slide does not compile, or the text has an em dash |
 | 500 | `internal`: something unexpected broke in the server |
@@ -695,7 +695,7 @@ Failure is `{ error: { code, message } }` with one of these statuses:
 
 After any error, read the state again (`GET /<key>`) and do not resend: an edit may have landed even though the answer is an error. One answer needs care: a 200 with `state: null` and an `error` means the action is done, but the fresh state could not be built (for example the deck does not parse right now). The error says why; fix the deck, then `GET` the state.
 
-Undo takes back the last browser edit that is still in place, one per call, and says which one in `undone`. It skips an edit to a slide whose prompt was sent since, because that prompt is out of the deck. It refuses with 409 when the lines the edit touched were changed afterwards (by you or by an agent), and with 404 when there is nothing to take back. The first edit also writes ids onto slides that had none; undo leaves those ids. Revert takes back all the changes an agent made for one finished message, newest first: all of them or none. Approve-style cannot be undone.
+Undo takes back the last browser edit that is still in place, one per call, and says which one in `undone`. It skips the edits of a prompt that was sent since, because that prompt is out of the deck; other edits of the slide are not skipped. It refuses with 409 when the lines the edit touched were changed afterwards (by you or by an agent), or when it would remove a slide that a message points at (cancelled messages do not count), and with 404 when there is nothing to take back or the change is no longer stored. The first edit, or an accepted send, also writes ids onto slides that had none; undo leaves those ids. Revert takes back all the changes an agent made for one finished message, newest first: all of them or none. It refuses in the same cases as undo; the message being reverted does not count as pointing at a slide. Approve-style cannot be undone.
 
 The CLI (`node --import tsx src/scripts/deck.ts`) ends with one of these exit codes:
 

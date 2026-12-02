@@ -25,3 +25,11 @@ test("no CORS headers on /__deck, not even for another local port or a preflight
   });
   expect(preflight.headers()["access-control-allow-origin"]).toBeUndefined();
 });
+
+test("the runtime folder .deck-work is not served as files", async ({ request }) => {
+  const root = process.cwd().replaceAll("\\", "/").replace(/^\/?/, "/");
+  for (const path of ["/.deck-work/probe.txt", "/.DECK-WORK/probe.txt", "/.deck%2Dwork/probe.txt?raw", `/@fs${root}/.deck-work/probe.txt`]) {
+    expect((await request.get(path)).status(), path).toBe(403);
+  }
+  expect((await request.get(`/@fs${root}/package.json`)).status()).toBe(200);
+});

@@ -212,6 +212,8 @@ function movedSlides(before: B.Deck, after: B.Deck): string[] {
 
 // --- The deck ---------------------------------------------------------------
 
+const withEol = (deck: B.Deck, eol: string): B.Deck => ({ ...B.parseDeck(B.serializeDeck(deck).replace(/\r?\n/g, eol)), eol });
+
 /**
  * The current deck with the change `before -> after` taken back, keeping every other change made since.
  * Throws a `conflict` when that is not possible without losing, moving or guessing at later work.
@@ -220,6 +222,10 @@ function movedSlides(before: B.Deck, after: B.Deck): string[] {
  */
 export function undoChange(before: B.Deck, after: B.Deck, cur: B.Deck): B.Deck {
   const eol = cur.eol;
+  // The whole file was converted since: compare and restore with its line ends. One that only mixes them stays as it is.
+  if (after.eol !== eol && (eol === "\n" || !/(^|[^\r])\n/.test(B.serializeDeck(cur)))) {
+    return undoChange(withEol(before, eol), withEol(after, eol), cur);
+  }
   const [old, done, now] = [before, after, cur].map((d) => inLines(d, eol));
   const [b, a, c] = [byId(old), byId(done), byId(now)];
   if (B.serializeDeck(cur) === B.serializeDeck(after)) { // nothing since: the exact bytes

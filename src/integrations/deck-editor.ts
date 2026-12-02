@@ -52,6 +52,23 @@ export function deckMiddleware(root: string) {
   };
 }
 
+/**
+ * Vite serves every file of the site root, so also the log and the deck copies in .deck-work, to whoever reaches the dev
+ * server. Refuses any URL that names the folder, in the query too (`/_image?href=`). Not done with `server.fs.deny`:
+ * setting that replaces Vite's own list.
+ */
+export function refuseWorkFiles(req: IncomingMessage, res: ServerResponse, next: () => void): void {
+  let url = req.url ?? "/";
+  // Decoded until nothing changes; escapes that are not ASCII cannot be part of the name.
+  for (let was = ""; was !== url;) {
+    was = url;
+    url = url.replace(/%([0-7][0-9a-f])/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
+  }
+  if (!/\.deck-work/i.test(url)) return next();
+  res.statusCode = 403;
+  res.end();
+}
+
 /** Dev-only API of the deck editor (docs/slides/AUTHORING.md). Nothing here runs in a build. */
 export default function deckEditor(): AstroIntegration {
   return {
@@ -71,7 +88,10 @@ export default function deckEditor(): AstroIntegration {
               apply: "serve",
               // Observed: without this, /__deck answered with Astro's 404 page, so Astro's own dev middleware ran before ours.
               enforce: "pre",
-              configureServer(server) { server.middlewares.use("/__deck", deckMiddleware(root)); },
+              configureServer(server) {
+                server.middlewares.use(refuseWorkFiles);
+                server.middlewares.use("/__deck", deckMiddleware(root));
+              },
             }],
           },
         });

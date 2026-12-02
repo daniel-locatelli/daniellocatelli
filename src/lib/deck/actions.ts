@@ -2,8 +2,10 @@ import { randomBytes } from "node:crypto";
 import { statSync } from "node:fs";
 import { join } from "node:path";
 import * as B from "./blocks";
-import { checkText, lastEdit, revertable, saveNotesEdit } from "./edits";
-import { appendLog, isOpen, project, readLog, type BrowserEntry, type Message } from "./log";
+import { hasChange } from "./changes";
+import { checkText, lastEdit, revertable, saveNotesEdit, undoneIds } from "./edits";
+import { retryLocked } from "./lock";
+import { appendLog, isOpen, project, readLog, type BrowserEntry, type LogEntry, type Message } from "./log";
 import type { DeckRef } from "./paths";
 import { hasPending, withDeckLock } from "./record";
 import { checkUnedited, compileCheck, readDeck, SpliceError, writeDeck } from "./splice";
@@ -28,18 +30,12 @@ function freshMsgId(taken: Set<string>, gen: MsgIdGen): string {
 
 const loggedMsgIds = (ref: DeckRef): Set<string> => new Set(project(readLog(ref).entries.map((e) => e.entry)).messages.keys());
 
-async function stampIds(ref: DeckRef): Promise<B.Deck> {
-  const read = readDeck(ref);
-  const { deck, changed } = B.ensureIds(read);
-  if (changed) await writeDeck(ref, read, deck);
-  return deck;
-}
-
-/** Order: stamp ids (write), append the log line, remove the sent prompts (write). A crash between the last two is fixed by repair(). */
+/** Order: check everything, stamp ids (write), append the log line, remove the sent prompts (write). A crash between the last two is fixed by the next repair or send. */
 export async function sendChapter(ref: DeckRef, chapterId: string, gen: MsgIdGen = newMsgId): Promise<BrowserEntry> {
   return withDeckLock(ref, async () => {
-    const read = await stampIds(ref);
-    let deck = read;
+    const { deck: read } = await applyRepair(ref); // else a send that a crash interrupted would go out again
+    const stamped = B.ensureIds(read);
+    let { deck } = stamped;
     const ch = B.chaptersOf(deck).find((c) => c.chapterId === chapterId);
     if (!ch) throw new SpliceError("not-found", `no chapter ${chapterId} in ${ref.key}`);
     const live = project(readLog(ref).entries.map((e) => e.entry));
@@ -60,9 +56,10 @@ export async function sendChapter(ref: DeckRef, chapterId: string, gen: MsgIdGen
     }
     // Check the patched deck before logging: once the line is written the send is live, so the write after it must not fail.
     await compileCheck(B.serializeDeck(deck), ref.file);
-    checkUnedited(ref, read);
+    if (stamped.changed) await writeDeck(ref, read, stamped.deck);
+    await retryLocked(() => checkUnedited(ref, stamped.deck));
     appendLog(ref, entry);
-    await writeDeck(ref, read, deck, { check: false });
+    await writeDeck(ref, stamped.deck, deck, { check: false });
     return entry;
   });
 }
@@ -82,7 +79,7 @@ export async function postMessage(ref: DeckRef, input: MessageInput, gen: MsgIdG
     if (i < 0) throw new SpliceError("not-found", `slide ${input.id} is not in the deck`);
     const ch = B.chaptersOf(deck).find((c) => c.segIndexes.includes(i));
     if (!ch) throw new SpliceError("not-found", `slide ${input.id} is not in a chapter`);
-    if (!ch.chapterId) throw new SpliceError("bad-input", "chapter has no id yet; send the chapter first");
+    if (!ch.chapterId) throw new SpliceError("bad-input", "chapter has no id yet; any edit in the deck editor writes the missing ids");
     appendLog(ref, { type: "slide-message", chapterId: ch.chapterId, id: input.id, msgId, text: input.text });
   } else if (input.kind === "chapter") {
     if (!input.chapterId || !B.chaptersOf(readDeck(ref)).some((c) => c.chapterId === input.chapterId)) throw new SpliceError("not-found", `no chapter ${input.chapterId} in ${ref.key}`);
@@ -106,8 +103,16 @@ export async function cancelMessage(ref: DeckRef, msgId: string): Promise<void> 
 function planRepair(ref: DeckRef): { read: B.Deck; deck: B.Deck; removed: number } {
   const read = readDeck(ref);
   let deck = read;
-  const sends = readLog(ref).entries.map((e) => e.entry).filter((e) => e.type === "chapter-send");
-  if (!sends.length) return { read, deck, removed: 0 };
+  const entries = readLog(ref).entries.map((e) => e.entry);
+  const undone = undoneIds(entries);
+  // A prompt edited after the send was typed since, so that send no longer speaks for the slide.
+  const edited = new Set<string>();
+  const sends: { id: string; prompt: string }[][] = [];
+  for (const e of [...entries].reverse()) {
+    if (e.type === "edit" && e.id && !undone.has(e.changeId)) edited.add(e.id);
+    if (e.type === "chapter-send") sends.unshift(e.msgs.filter((m) => !edited.has(m.id)));
+  }
+  if (!sends.some((msgs) => msgs.length)) return { read, deck, removed: 0 };
   // Removing a prompt keeps every slide at its index, and a slide's prompt is only removed by its latest send, so these stay valid.
   const where = new Map<string, number>();
   let next = 0;
@@ -126,15 +131,15 @@ function planRepair(ref: DeckRef): { read: B.Deck; deck: B.Deck; removed: number
     return prompts.get(id);
   };
   const latest = new Map<string, number>(); // slide id -> index of the latest send naming it
-  sends.forEach((e, k) => e.msgs.forEach((m) => latest.set(m.id, k)));
+  sends.forEach((msgs, k) => msgs.forEach((m) => latest.set(m.id, k)));
   let removed = 0;
-  sends.forEach((entry, k) => {
+  sends.forEach((msgs, k) => {
     // A crash leaves every prompt of the send in place; a retype touches one, so it needs all of them.
-    const intact = entry.msgs.every((m) => {
+    const intact = msgs.every((m) => {
       return find(m.id) !== undefined && promptOf(m.id) === m.prompt;
     });
     if (!intact) return;
-    for (const m of entry.msgs) {
+    for (const m of msgs) {
       if (latest.get(m.id) !== k) continue;
       const i = find(m.id)!;
       deck = B.replaceSlideAt(deck, i, B.setField(deck.segments[i] as B.SlideSeg, "prompt", undefined, deck.eol));
@@ -147,14 +152,17 @@ function planRepair(ref: DeckRef): { read: B.Deck; deck: B.Deck; removed: number
 /** Lock-free check, cheap enough for every read: a write a crash interrupted, or a send whose prompts are still in the deck. */
 export const needsRepair = (ref: DeckRef): boolean => hasPending(ref) || planRepair(ref).removed > 0;
 
+/** Caller holds withDeckLock. `deck` is the deck as it is in the file now. */
+async function applyRepair(ref: DeckRef): Promise<{ deck: B.Deck; removed: number }> {
+  const { read, deck, removed } = planRepair(ref);
+  // Removing a prompt field cannot break MDX, and one broken slide elsewhere must not block repair.
+  if (removed) await writeDeck(ref, read, deck, { check: false });
+  return { deck, removed };
+}
+
 /** Finishes a write a crash interrupted (withDeckLock), then removes prompts that a logged chapter-send already carries. */
 export async function repair(ref: DeckRef): Promise<number> {
-  return withDeckLock(ref, async () => {
-    const { read, deck, removed } = planRepair(ref);
-    // Removing a prompt field cannot break MDX, and one broken slide elsewhere must not block repair.
-    if (removed) await writeDeck(ref, read, deck, { check: false });
-    return removed;
-  });
+  return withDeckLock(ref, async () => (await applyRepair(ref)).removed);
 }
 
 export interface SlideState { id: string | null; draft: boolean; index: number; prompt?: string; notes?: string }
@@ -164,7 +172,7 @@ export interface DeckState {
   chapterReplies: Record<string, string[]>;
   styleApproved: boolean;
   style?: string;
-  /** Label of the edit the next undo takes back. */
+  /** Label of the edit the next undo takes back; none when its change is no longer stored. */
   undo?: string;
   /** A watcher refreshed its heartbeat in the last 15 s. */
   listening: boolean;
@@ -178,6 +186,11 @@ export function deckState(ref: DeckRef): DeckState {
   const deck = readDeck(ref);
   const entries = readLog(ref).entries.map((e) => e.entry);
   const p = project(entries);
+  const undo = lastEdit(entries);
+  const canRevert = (m: Message) => {
+    const ids = isOpen(m.status) ? [] : revertable(entries, m.msgId);
+    return ids.length > 0 && ids.every((id) => hasChange(ref, id));
+  };
   let index = 0;
   return {
     chapters: B.chaptersOf(deck).map((c) => ({
@@ -191,11 +204,11 @@ export function deckState(ref: DeckRef): DeckState {
         return { id: B.getField(s, "id") ?? null, draft: !!prompt, index: index++, ...(prompt && { prompt }), ...(notes && { notes }) };
       }),
     })),
-    messages: [...p.messages.values()].map((m) => ({ ...m, canRevert: !isOpen(m.status) && revertable(entries, m.msgId).length > 0 })),
+    messages: [...p.messages.values()].map((m) => ({ ...m, canRevert: canRevert(m) })),
     chapterReplies: Object.fromEntries(p.chapterReplies),
     styleApproved: p.styleApproved,
     style: B.styleOf(deck),
-    undo: lastEdit(entries)?.label,
+    undo: undo && hasChange(ref, undo.changeId) ? undo.label : undefined,
     listening: isListening(ref),
   };
 }
@@ -207,7 +220,12 @@ export function chapterDump(ref: DeckRef, chapterId: string, withHistory: boolea
   if (!ch) throw new SpliceError("not-found", `no chapter ${chapterId} in ${ref.key}`);
   const entries = readLog(ref).entries.map((e) => e.entry);
   const p = project(entries);
-  const spliced = new Set(entries.flatMap((e) => (e.type === "spliced" ? [e.msgId] : [])));
+  const undone = undoneIds(entries);
+  const mark = (msgId: string) => {
+    const own = entries.filter((e) => e.type === "spliced" && e.msgId === msgId) as Extract<LogEntry, { type: "spliced" }>[];
+    if (!own.length) return "";
+    return own.every((e) => e.changeId && undone.has(e.changeId)) ? " [reverted]" : " [spliced]";
+  };
   const out: string[] = [];
   ch.segIndexes.forEach((i, k) => {
     const s = deck.segments[i] as B.SlideSeg;
@@ -216,7 +234,7 @@ export function chapterDump(ref: DeckRef, chapterId: string, withHistory: boolea
     if (withHistory) {
       for (const msgId of p.threads.get(id) ?? []) {
         const m = p.messages.get(msgId)!;
-        out.push(`<!-- [${m.status}]${spliced.has(msgId) ? " [spliced]" : ""} Daniel: ${m.text} -->`);
+        out.push(`<!-- [${m.status}]${mark(msgId)} Daniel: ${m.text} -->`);
         for (const r of m.replies) out.push(`<!--   reply: ${r} -->`);
       }
     }

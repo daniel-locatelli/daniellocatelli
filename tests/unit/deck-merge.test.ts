@@ -245,3 +245,27 @@ describe("undoChange: act markers and other text between slides", () => {
     refuses(y("z") + y("a", ...M) + b, y("z") + y("b", ...M), y("z") + d + y("b", ...M), /undoing this would move slide s-000d to another chapter/);
   });
 });
+
+describe("a deck whose line ends were converted since", () => {
+  type D = ReturnType<typeof deck>;
+  const to = (eol: string, d: D) => parseDeck(serializeDeck(d).replace(/\r?\n/g, eol));
+  const worker = s("s-000a", "title: A by worker");
+  const A2 = s("s-000a", "title: A2");
+  const cases: [string, D, D, D, D][] = [
+    ["a deleted slide, nothing else since", deck(A, B, C), deck(A, C), deck(A, C), deck(A, B, C)],
+    ["a deleted slide, then a splice", deck(A, B, C), deck(A, C), deck(worker, C), deck(worker, B, C)],
+    ["a changed slide", deck(A, B), deck(A2, B), deck(A2, B, C), deck(A, B, C)],
+    ["an added slide", deck(A, C), deck(A, B, C), deck(worker, B, C), deck(worker, C)],
+  ];
+  for (const [way, was, is] of [["CRLF to LF", "\r\n", "\n"], ["LF to CRLF", "\n", "\r\n"]]) {
+    for (const [name, b, a, c, want] of cases) {
+      test(`${way}: ${name}`, () => {
+        assert.equal(serializeDeck(undoChange(to(was, b), to(was, a), to(is, c))), serializeDeck(to(is, want)));
+      });
+    }
+  }
+  test("a file that only mixes line ends is not converted", () => {
+    const mixed = parseDeck(serializeDeck(deck(A, C)) + "\r\n");
+    assert.equal(serializeDeck(undoChange(deck(A, B, C), deck(A, C), mixed)), serializeDeck(deck(A, B, C)) + "\r\n");
+  });
+});
