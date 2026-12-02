@@ -9,10 +9,19 @@ const conflict = (what: string) => refuse(`${what} changed since`);
 
 const idOf = (s: B.Segment) => (s.kind === "slide" ? B.getField(s, "id") : undefined);
 
-/** Only the last segment of a file can lack a line break; with one, every segment can go anywhere. */
-function closed(deck: B.Deck, eol: string): B.Deck {
+/**
+ * The deck with its text as one segment per line (the frontmatter stays whole), so that a slide can go between any two:
+ * the parser joins the texts around a deleted slide. Every segment ends its line, so none can join the next.
+ */
+function inLines(deck: B.Deck, eol: string): B.Deck {
   const close = (t: string) => (t === "" || t.endsWith("\n") ? t : t + eol);
-  return { ...deck, segments: deck.segments.map((s) => (s.kind === "slide" ? { ...s, body: close(s.body) } : { ...s, text: close(s.text) })) };
+  const segments = deck.segments.flatMap((s): B.Segment[] => {
+    if (s.kind === "slide") return [{ ...s, body: close(s.body) }];
+    const front = (s.kind === "header" && s.text.match(/^---\r?\n(?:[^]*?\n)?---(?:\r?\n|$)/)?.[0]) || "";
+    const lines = B.splitLines(close(s.text.slice(front.length))).map((text) => ({ kind: "other" as const, text }));
+    return s.kind === "header" ? [{ kind: "header", text: close(front) }, ...lines] : lines;
+  });
+  return { ...deck, segments };
 }
 
 function byId(deck: B.Deck): Map<string, B.SlideSeg> {
@@ -97,27 +106,105 @@ function chapters(deck: B.Deck): Map<B.SlideSeg, string> {
   return new Map(B.slideSegs(deck).map((s) => [s, (cur = opens(s) ?? cur)]));
 }
 
-function repeatedOpeners(deck: B.Deck): number {
-  const keys = B.slideSegs(deck).map(opens).filter((k) => k !== undefined);
-  return keys.length - new Set(keys).size;
+/** The slides that open a chapter an earlier slide opens already. */
+function repeatedOpeners(deck: B.Deck): B.SlideSeg[] {
+  const keys = B.slideSegs(deck).map(opens);
+  return B.slideSegs(deck).filter((_, i) => keys[i] !== undefined && keys.indexOf(keys[i]) < i);
 }
+
+/** Finds the same slide in another deck: by id, or by identity when it has none. */
+const keyOf = (s: B.SlideSeg) => idOf(s) ?? s;
+const keyed = <T>(m: Map<B.SlideSeg, T>) => new Map([...m].map(([s, v]) => [keyOf(s), v]));
 
 /** Membership is positional, so a slide put back can pull its neighbours into another chapter: refuse that. */
 function checkChapters(before: B.Deck, after: B.Deck, cur: B.Deck, out: B.Deck): void {
-  const [b, a, c] = [before, after, cur].map((d) => {
-    const of = chapters(d);
-    return { of, slide: new Map([...of].map(([s, ch]) => [idOf(s), ch])) };
-  });
+  const [b, a, c] = [before, after, cur].map((d) => keyed(chapters(d)));
+  const moves = (s: B.SlideSeg) => refuse(`undoing this would move slide ${idOf(s) ?? "without an id"} to another chapter`);
   for (const [s, got] of chapters(out)) {
-    const id = idOf(s);
-    const what = `the chapter of slide ${id ?? "without an id"}`;
-    const want = !id ? c.of.get(s)
-      : !c.slide.has(id) ? b.slide.get(id)
-      : !a.slide.has(id) ? c.slide.get(id)
-      : inverse(b.slide.get(id), a.slide.get(id), c.slide.get(id), what);
-    if (got !== want) throw conflict(what);
+    const k = keyOf(s);
+    const [cb, ca, cc] = [b.get(k), a.get(k), c.get(k)];
+    let want = cc; // added since, or not touched by the change
+    if (!c.has(k)) want = cb; // restored
+    else if (b.has(k) && a.has(k) && ca !== cb) want = cc === ca || cc === cb ? cb : undefined;
+    if (got !== want) throw moves(s);
   }
-  if (repeatedOpeners(out) > repeatedOpeners(cur)) throw conflict("a chapter's first slide");
+  const repeated = repeatedOpeners(out);
+  if (repeated.length > repeatedOpeners(cur).length) throw moves(repeated[repeated.length - 1]);
+}
+
+// --- Text between slides ----------------------------------------------------
+
+const isImport = (s: B.Segment) => s.kind === "other" && B.IMPORT_LINE.test(s.text.trim());
+
+/** The text of a line that counts for where a slide is: an act marker, a style block; not blank lines and imports. */
+const textOf = (s: B.Segment) => (s.kind === "other" && !isImport(s) ? s.text.trim() : "");
+
+/** A slide's place among the text: `line` lines come before it, those from `from` on since the last slide in other text. */
+interface Place { from: number; line: number }
+interface Text { lines: string[]; places: Map<string | B.SlideSeg, Place> }
+
+function textAround(deck: B.Deck): Text {
+  const lines: string[] = [];
+  const places: Text["places"] = new Map();
+  let last: Place = { from: 0, line: 0 };
+  for (const s of deck.segments) {
+    if (s.kind === "slide") {
+      if (last.line !== lines.length) last = { from: last.line, line: lines.length };
+      places.set(keyOf(s), last);
+    } else if (textOf(s)) lines.push(textOf(s));
+  }
+  return { lines, places };
+}
+
+/** How many lines of `cur` come before a place of `old`: behind the same text, if that occurs exactly once. */
+function locate(old: Text, at: Place, cur: Text): number | undefined {
+  if (old.lines.join("\n") === cur.lines.join("\n")) return at.line;
+  if (at.line === 0) return [...cur.places.values()][0]?.line === 0 ? 0 : undefined; // no text before it, then or now
+  const text = old.lines.slice(at.from, at.line);
+  const hits = cur.lines.flatMap((_, i) => (text.every((l, k) => cur.lines[i + k] === l) ? [i + text.length] : []));
+  return hits.length === 1 ? hits[0] : undefined;
+}
+
+/** Slides belong to the act marker before them: each must be where it was, or where the change took it from. */
+function checkText(old: Text, done: Text, now: Text, out: Text): void {
+  for (const [k, { line }] of out.places) {
+    const [b, a, c] = [old, done, now].map((t) => t.places.get(k));
+    let want = c?.line; // added since, or not touched by the change
+    if (b && (!c || (a && a.line !== b.line))) {
+      want = locate(old, b, now);
+      if (c && a && c.line !== want && c.line !== locate(done, a, now)) want = undefined;
+    }
+    if (line !== want) throw refuse(`undoing this would move slide ${typeof k === "string" ? k : "without an id"} across the text between slides`);
+  }
+}
+
+/** `segs` with the slide behind `line` lines of text, there behind the nearest of its old predecessors. */
+function put(segs: B.Segment[], slide: B.SlideSeg, line: number, predecessors: string[]): B.Segment[] {
+  let [seen, at, nearest] = [0, 0, -1];
+  for (const [i, s] of segs.entries()) {
+    if (textOf(s)) {
+      if (seen === line) break;
+      seen++;
+      at = i;
+    } else if (seen === line && s.kind === "slide") {
+      const p = predecessors.indexOf(idOf(s) ?? "");
+      if (p > nearest) [nearest, at] = [p, i];
+    } else if (isImport(s) && nearest < 0) at = i;
+  }
+  return [...segs.slice(0, at + 1), slide, ...segs.slice(at + 1)];
+}
+
+/** The slides that, each taken alone, account for the new order: one, or both of two swapped neighbours. */
+function movedSlides(before: B.Deck, after: B.Deck): string[] {
+  const [b, a] = [textAround(before).places, textAround(after).places];
+  const shared = [...b.keys()].filter((k) => typeof k === "string" && a.has(k)) as string[];
+  const order = (d: B.Deck, without?: string) => d.segments
+    .map((s) => (s.kind === "slide" ? idOf(s) ?? "" : textOf(s) && `|${textOf(s)}`))
+    .filter((k) => k.startsWith("|") || (k !== without && shared.includes(k))).join("\n");
+  if (order(before) === order(after)) return [];
+  const moved = shared.filter((id) => order(before, id) === order(after, id));
+  if (!moved.length) throw refuse("the change moved several slides");
+  return moved;
 }
 
 // --- The deck ---------------------------------------------------------------
@@ -125,17 +212,21 @@ function checkChapters(before: B.Deck, after: B.Deck, cur: B.Deck, out: B.Deck):
 /**
  * The current deck with the change `before -> after` taken back, keeping every other change made since.
  * Throws a `conflict` when that is not possible without losing, moving or guessing at later work.
- * Header and text between slides always come from `cur` (an import added by the change stays).
+ * Header and text between slides come from `cur`. With nothing changed since, the result is `before` itself;
+ * either way an import added by the change stays.
  */
 export function undoChange(before: B.Deck, after: B.Deck, cur: B.Deck): B.Deck {
   const eol = cur.eol;
-  const [old, done, now] = [before, after, cur].map((d) => closed(d, eol));
+  const [old, done, now] = [before, after, cur].map((d) => inLines(d, eol));
   const [b, a, c] = [byId(old), byId(done), byId(now)];
   if (B.serializeDeck(cur) === B.serializeDeck(after)) { // nothing since: the exact bytes
+    // Other text can have become part of cur's header, so only lines that are new to the file count as added imports.
     const had = new Set(B.splitLines(B.serializeDeck(before)).map((l) => l.trim()));
     return B.mergeImports(before, B.importLines(cur).filter((l) => !had.has(l)));
   }
   if (anonymous(old) !== anonymous(done)) throw refuse("the change touched a slide without an id");
+  const [oldText, doneText, nowText] = [old, done, now].map(textAround);
+  if (oldText.lines.join("\n") !== doneText.lines.join("\n")) throw refuse("the change touched text outside the slides");
   let segs = [...now.segments];
 
   for (const [id, sa] of a) { // content, and slides the change added
@@ -146,34 +237,39 @@ export function undoChange(before: B.Deck, after: B.Deck, cur: B.Deck): B.Deck {
     const i = segs.indexOf(sc);
     if (sb) { segs[i] = undoSlide(id, sb, sa, sc, eol); continue; }
     if (sc.body !== sa.body || sc.leading !== sa.leading) throw conflict(`slide ${id}`);
-    // The first slide of an empty deck took the header's last comments as its own.
-    if (b.size === 0 && sc.leading.trim()) throw refuse(`the comment above slide ${id} would be lost`);
     segs.splice(i, 1);
   }
 
-  const common = (m: Map<string, B.SlideSeg>, inCur = true) => [...m.keys()].filter((id) => a.has(id) && b.has(id) && (!inCur || c.has(id)));
-  const order = common(b);
-  if (order.join() !== common(a).join()) { // the change moved slides
-    if (common(c).join() !== common(a).join()) throw conflict("the slide order");
-    const want = new Map(segs.map((s) => [idOf(s), s]));
-    const queue = [...order];
-    segs = segs.map((s) => (order.includes(idOf(s) ?? "") ? want.get(queue.shift()!)! : s));
-  } else if (common(b, false).join() !== common(a, false).join()) throw conflict("a moved slide (deleted)");
-
   const ids = [...b.keys()];
-  ids.forEach((id, k) => { // slides the change deleted, each back behind its old predecessor
-    if (a.has(id)) return;
-    if (c.has(id)) throw conflict(`slide ${id}`);
-    let at = 0; // the header segment
-    for (let j = k - 1; j >= 0 && !at; j--) at = Math.max(0, segs.findIndex((s) => idOf(s) === ids[j]));
-    segs.splice(at + 1, 0, b.get(id)!);
-  });
+  const putBack = (id: string, slide: B.SlideSeg, rest: B.Segment[]) => {
+    const line = locate(oldText, oldText.places.get(id)!, nowText);
+    if (line === undefined) throw conflict(`the text before slide ${id}`);
+    return put(rest, slide, line, ids.slice(0, ids.indexOf(id)));
+  };
 
-  checkChapters(old, done, now, { ...cur, segments: segs });
-  if (!B.serializeDeck(cur).endsWith("\n")) { // the file still ends the way it did
-    const last = segs[segs.length - 1];
-    const open = (t: string) => t.replace(/\r?\n$/, "");
-    segs[segs.length - 1] = last.kind === "slide" ? { ...last, body: open(last.body) } : { ...last, text: open(last.text) };
+  const moved = movedSlides(old, done);
+  if (moved.length) {
+    const order = (m: Map<string, B.SlideSeg>) => [...m.keys()].filter((id) => a.has(id) && b.has(id) && c.has(id)).join();
+    if (order(c) !== order(a) || moved.some((id) => !c.has(id))) throw conflict("the slide order");
+    const results = moved.map((id) => {
+      const slide = segs.find((s) => idOf(s) === id) as B.SlideSeg;
+      return putBack(id, slide, segs.filter((s) => s !== slide));
+    });
+    const text = (segments: B.Segment[]) => B.serializeDeck({ ...cur, segments });
+    if (results.some((r) => text(r) !== text(results[0]))) throw conflict("the slides between the moved ones");
+    segs = results[0];
   }
-  return { ...cur, segments: segs };
+
+  for (const id of ids) { // slides the change deleted
+    if (a.has(id)) continue;
+    if (c.has(id)) throw conflict(`slide ${id}`);
+    segs = putBack(id, b.get(id)!, segs);
+  }
+
+  const out = { ...cur, segments: segs };
+  checkChapters(old, done, now, out);
+  checkText(oldText, doneText, nowText, textAround(out));
+  const text = B.serializeDeck(out);
+  // The file still ends the way it did; parsing joins the text lines again.
+  return { ...B.parseDeck(B.serializeDeck(cur).endsWith("\n") ? text : text.replace(/\r?\n$/, "")), eol };
 }

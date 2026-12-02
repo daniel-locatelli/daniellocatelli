@@ -513,7 +513,7 @@ export function deleteSlideAt(deck: Deck, i: number): Deck {
   return { ...d, segments };
 }
 
-const IMPORT_LINE = /^import\s.+\sfrom\s+["'][^"']+["'];?$/;
+export const IMPORT_LINE = /^import\s.+\sfrom\s+["'][^"']+["'];?$/;
 
 /** The header's single-line imports, the only kind `mergeImports` adds. */
 export function importLines(deck: Deck): string[] {

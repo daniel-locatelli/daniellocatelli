@@ -195,3 +195,53 @@ describe("undoChange: whole decks", () => {
     assert.equal(undo(y("a", "t: 1"), imp + y("a", "t: 2"), imp + y("a", "t: 2")), imp + y("a", "t: 1"));
   });
 });
+
+describe("undoChange: act markers and other text between slides", () => {
+  const act = (id: string) => `\n<Act id="${id}" />\n`;
+  const X = act("x"), Y = act("y"), a = y("a"), b = y("b"), c = y("c"), d = y("d"), a2 = y("a", "t: 2"), b2 = y("b", "t: 2"), c2 = y("c", "t: 2");
+  test("a deleted slide comes back into its act", () => {
+    assert.equal(undo(a + X + b + c, a + X + c, a + X + c2), a + X + b + c2);
+    assert.equal(undo(X + a + Y + b, X + Y + b, X + Y + b2), X + a + Y + b2);
+    assert.equal(undo(a + X + b + Y + c, a + X + Y + c, a + X + Y + c2), a + X + b + Y + c2);
+    assert.equal(undo(a + b + X + c, a + X + c, a + X + c2), a + b + X + c2);
+    assert.equal(undo(a + X + b, X + b, X + b2), a + X + b2);
+  });
+  test("a marker used twice is no problem while the text is unchanged", () => {
+    assert.equal(undo(a + X + b + Y + X + c, a + X + b + Y + X, a + X + b2 + Y + X), a + X + b2 + Y + X + c);
+  });
+  test("a moved slide goes back across markers, alone", () => {
+    assert.equal(undo(a + X + b + c, c + a + X + b, c + a2 + X + b), a2 + X + b + c);
+    assert.equal(undo(a + X + b + c, X + a + b + c, X + a + b + c2), a + X + b + c2);
+    assert.equal(undo(a + X + b + Y + c, a + X + Y + c + b, a + X + Y + c2 + b), a + X + b + Y + c2);
+    assert.equal(undo(a + X + b + c, c + a + X + b, c + a + X + b + d), a + X + b + c + d);
+  });
+  test("swapped neighbours go back, unless a slide added between them makes it ambiguous", () => {
+    assert.equal(undo(a + b + c, b + a + c, b + a + c2), a + b + c2);
+    refuses(a + b, b + a, b + d + a);
+  });
+  test("text changed since: only next to the same text, and only when that occurs once", () => {
+    assert.equal(undo(a + X + b + c, a + X + c, a + X + c + Y), a + X + b + c + Y);
+    assert.equal(undo(a + X + b + c, a + X + c, a + Y + d + X + c), a + Y + d + X + b + c);
+    assert.equal(undo(a + b + X + c, a + X + c, a + Y + c), a + b + Y + c);
+    refuses(a + X + b + c, a + X + c, a + Y + c);
+    refuses(a + X + b + c, a + X + c, a + X + c + X + d);
+    refuses(a + b, b, Y + b);
+  });
+  test("a slide moved to another act since is not moved again", () => {
+    const Z = act("z");
+    refuses(X + a + Y + Z + b, X + Y + a + Z + b, X + Y + Z + a + b2);
+    assert.equal(undo(X + a + Y + b, X + Y + a + b, X + a + Y + b2), X + a + Y + b2); // already back
+  });
+  test("several slides moved at once is a conflict once something else changed", () => {
+    refuses(a + b + c + d, d + c + b + a, d + c + b + a2);
+  });
+  test("an import or a new frontmatter since does not matter", () => {
+    const imp = '\nimport Z from "./Z.astro";\n';
+    assert.equal(undo(imp + a + X + b, imp + X + b, imp.trimEnd() + '\nimport W from "./W.astro";\n' + X + b2), imp.trimEnd() + '\nimport W from "./W.astro";\n' + a + X + b2);
+    const styled = parseDeck("---\nName: T\nStyle: t\n---\n" + b);
+    assert.equal(serializeDeck(undoChange(deck(a, b), deck(b), styled)), "---\nName: T\nStyle: t\n---\n" + a + b);
+  });
+  test("the refusal names the slide that would change chapter", () => {
+    refuses(y("z") + y("a", ...M) + b, y("z") + y("b", ...M), y("z") + d + y("b", ...M), /undoing this would move slide s-000d to another chapter/);
+  });
+});
