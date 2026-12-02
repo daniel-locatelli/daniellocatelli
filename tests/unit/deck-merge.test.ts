@@ -55,3 +55,143 @@ describe("undoChange", () => {
     assert.equal(serializeDeck(undoChange(b, a, a)), serializeDeck(b));
   });
 });
+
+// Triples as raw slide text, so that what is compared is the whole file.
+const y = (id: string, ...rest: string[]) => s(`s-000${id}`, ...rest);
+const j = (text: string, notes = "", at = "") =>
+  `\n<Slide id="s-000a"${at}>\n  <p>${text}</p>\n${notes ? `  <SlideNotes>${notes}</SlideNotes>\n` : ""}</Slide>\n`;
+const undo = (b: string, a: string, c: string) => serializeDeck(undoChange(deck(b), deck(a), deck(c))).slice(HEAD.length);
+const refuses = (b: string, a: string, c: string, message = /./) =>
+  assert.throws(() => undo(b, a, c), (e: DeckError) => e.code === "conflict" && message.test(e.message));
+const M = ["chapter: M", "chapterId: c-mmmm"], N = ["chapter: N", "chapterId: c-nnnn"];
+
+describe("undoChange: values it cannot read", () => {
+  test("a numeric chapter and numeric notes stay", () => {
+    assert.equal(
+      undo(y("a", "chapter: 2024", "prompt: x"), y("a", "chapter: 2024", "prompt: y"), y("a", "chapter: 2024", "prompt: y", "notes: 42")),
+      y("a", "chapter: 2024", "prompt: x", "notes: 42"));
+  });
+  test("a chapter expression stays", () => {
+    assert.equal(
+      undo(j("T", "", ' chapter={TITLE} prompt="x"'), j("T", "", ' chapter={TITLE} prompt="y"'), j("T", "n", ' chapter={TITLE} prompt="y"')),
+      j("T", "n", ' chapter={TITLE} prompt="x"'));
+  });
+  test("having to write one is a conflict", () => {
+    refuses(y("a", "title: A"), y("a", "title: A2"), y("a", "title: A2", "notes: 42"));
+    refuses(y("a", "prompt: 1"), y("a", "prompt: x"), y("a", "prompt: x", "notes: n"));
+    refuses(j("T", "", ' chapter="A &amp; B"'), j("T", "", ' chapter="C"'), j("T", "n", ' chapter="C"'));
+  });
+});
+
+describe("undoChange: notes with markup", () => {
+  const em = "say <em>this</em> slowly";
+  test("added since, they survive a content revert", () => {
+    assert.equal(undo(j("Old"), j("New"), j("New", em)), j("Old", em));
+  });
+  test("undoing a notes edit brings them back", () => {
+    assert.equal(undo(j("T", em), j("T", "plain"), j("T", "plain", ' prompt="p"')), j("T", em, ' prompt="p"'));
+  });
+  test("between two syntaxes they are a conflict", () => {
+    refuses(y("a", "title: A"), j("T"), j("T", em));
+  });
+  test("several or self-closing notes elements are a conflict", () => {
+    refuses(j("Old", "n"), j("New", "n"), j("New", "n</SlideNotes><SlideNotes>m"));
+    refuses(j("Old"), j("New<SlideNotes />"), j("New<SlideNotes />", "", ' prompt="p"'));
+  });
+  test("notes added to a self-closing slide survive a content revert", () => {
+    const tag = (t: string) => `\n<Slide id="s-000a" t="${t}"`;
+    const notes = ">\n  <SlideNotes>n</SlideNotes>\n</Slide>\n";
+    assert.equal(undo(tag("1") + " />\n", tag("2") + " />\n", tag("2") + notes), tag("1") + notes);
+  });
+});
+
+describe("undoChange: chapters", () => {
+  test("no slide changes chapter silently", () => {
+    refuses(y("z") + y("a", ...M) + y("b"), y("z") + y("b", ...M), y("z") + y("d") + y("b", ...M));
+    refuses(y("z") + y("a", ...M) + y("b") + y("c", ...N), y("z") + y("b", ...M) + y("c", ...N), y("z") + y("c", ...N) + y("b", ...M));
+    refuses(y("a", ...M) + y("b", ...N) + y("c"), y("b", ...N) + y("c") + y("a", ...M), y("b", ...N) + y("c") + y("a", ...M) + y("d"));
+    refuses(y("z") + y("a", ...M) + y("b") + y("c"), y("z") + y("a", ...M) + y("c"), y("z") + y("c", ...M));
+  });
+  test("a slide without an id keeps its chapter too", () => {
+    const anon = "\n---\ntitle: new\n---\n";
+    refuses(y("z") + y("a", ...M) + y("b"), y("z") + y("b", ...M), y("z") + anon + y("b", ...M));
+    assert.equal(undo(y("z") + y("a", ...M) + y("b"), y("z") + y("b", ...M), y("z") + y("b", ...M) + anon), y("z") + y("a", ...M) + y("b") + anon);
+  });
+  test("a chapter never gets two openers", () => {
+    refuses(y("a", ...M) + y("b") + y("c"), y("b", ...M) + y("c"), y("c", ...M) + y("b"));
+  });
+  test("undos across chapters work when another slide changed since", () => {
+    const z = y("z", "title: worker");
+    const cases = [
+      [y("a", ...M) + y("b") + y("c", ...N), y("a", ...M) + y("c", ...N) + y("b")], // move to another chapter
+      [y("a", ...M) + y("b") + y("c", ...N), y("b", ...M) + y("c", ...N) + y("a")], // move an opener
+      [y("a", ...M), y("a", ...M) + y("b", ...N)], // new chapter
+      [y("a", ...M) + y("b"), y("a", "chapter: M2", "chapterId: c-mmmm") + y("b")], // rename
+      [y("a", ...M) + y("b"), y("b", ...M)], // delete of an opener
+    ];
+    for (const [b, a] of cases) assert.equal(undo(y("z") + b, y("z") + a, z + a), z + b);
+  });
+  test("a new chapter that holds another slide by now stays", () => {
+    refuses(y("a"), y("a") + y("b", ...N), y("a") + y("b", ...N) + y("d"));
+  });
+});
+
+describe("undoChange: ids, newlines, comments", () => {
+  test("a repeated id is a conflict in any deck", () => {
+    refuses(y("a", "title: A"), y("a", "title: A2"), y("a", "title: Mine") + y("a", "title: A2"), /s-000a/);
+    refuses(y("a") + y("b"), y("b") + y("a"), y("b") + y("a") + y("a", "title: copy"));
+    refuses(y("a") + y("a"), y("a"), y("a"));
+    refuses(y("a"), y("a") + y("a"), y("a"));
+  });
+  test("a changed slide without an id is a conflict", () => {
+    refuses("\n---\ntitle: A\n---\n", "\n---\ntitle: A2\n---\n", "\n---\ntitle: A2\n---\n" + y("b"));
+  });
+  test("moving a slide that was deleted since cannot be undone", () => {
+    refuses(y("a") + y("b") + y("c"), y("c") + y("a") + y("b"), y("a") + y("b"));
+  });
+  test("a missing final newline never joins two slides", () => {
+    const J = (i: string) => `<Slide id="s-000${i}">\n</Slide>`;
+    assert.equal(undo(`${J("a")}\n${J("b")}`, `${J("a")}\n`, `${J("a")}\n${J("d")}\n`), `${J("a")}\n${J("b")}\n${J("d")}\n`);
+    assert.equal(undo(`${J("a")}\n${J("b")}`, `${J("b")}\n${J("a")}`, `${J("b")}\n${J("a")}\n${J("d")}`), `${J("a")}\n${J("b")}\n${J("d")}`);
+    // Nothing in between: the exact bytes.
+    assert.equal(undo(`${J("a")}\n${J("b")}\n${J("c")}`, `${J("a")}\n${J("b")}`, `${J("a")}\n${J("b")}`), `${J("a")}\n${J("b")}\n${J("c")}`);
+    const b = (y("a") + y("b")).trimEnd(), a = y("b") + y("a");
+    assert.equal(undo(b, a, a), b);
+  });
+  test("unparsable YAML elsewhere is a conflict that says so", () => {
+    refuses(y("a", "title: A") + y("b"), y("a", "title: A2") + y("b"), y("a", "title: A2") + y("b", "title: [x"), /YAML does not parse/);
+  });
+  test("undoing an insert refuses when a comment was added above the slide", () => {
+    refuses(y("a"), y("a") + y("b"), `${y("a")}\n{/* todo */}${y("b")}`);
+  });
+  test("the first slide of an empty deck takes no header text with it", () => {
+    const c = "\n{/* plan */}\n";
+    assert.equal(undo(c, c + y("a"), c + y("a")), c);
+    refuses(c, c + y("a"), c + y("a") + y("b"));
+  });
+});
+
+describe("undoChange: whole decks", () => {
+  const before = y("a", "title: A", "prompt: p", "notes: n") + y("b");
+  const after = j("T", "n", ' prompt="p"') + y("b");
+  test("a YAML slide turned into JSX and back", () => {
+    assert.equal(undo(before, after, after), before);
+    assert.equal(undo(before, after, after + y("c")), before + y("c"));
+    assert.equal(undo(before, after, j("T", "mine", ' prompt="p"') + y("b")), y("a", "title: A", "prompt: p", "notes: mine") + y("b"));
+    assert.equal(undo(before, after, j("T", "n", ' prompt="q"') + y("b")), y("a", "title: A", "prompt: q", "notes: n") + y("b"));
+    assert.equal(undo(before, after, j("T", "n") + y("b")), y("a", "title: A", "notes: n") + y("b"));
+  });
+  test("a CRLF deck stays CRLF", () => {
+    const crlf = (t: string) => parseDeck((HEAD + t).replace(/\n/g, "\r\n"));
+    const r = undoChange(crlf(y("a", "title: A") + y("b")), crlf(y("a", "title: A2")), crlf(y("a", "title: A2", "notes: mine")));
+    assert.equal(serializeDeck(r), (HEAD + y("a", "title: A", "notes: mine") + y("b")).replace(/\n/g, "\r\n"));
+  });
+  test("text between slides is kept once, and an import added by the change stays", () => {
+    const css = "\n<style>x</style>\n";
+    assert.equal(undo(y("a") + css + y("b"), css + y("b"), css + y("b")), y("a") + css + y("b"));
+    assert.equal(undo(y("a") + css + y("b"), y("a") + css, y("a") + css), y("a") + css + y("b"));
+    assert.equal(undo(y("a", "t: 1") + css + y("b"), y("a", "t: 2") + css + y("b"), y("a", "t: 2") + css + y("b", "t: 3")), y("a", "t: 1") + css + y("b", "t: 3"));
+    const imp = 'import X from "./X.astro";\n';
+    assert.equal(undo(y("a", "t: 1"), imp + y("a", "t: 2"), imp + y("a", "t: 2")), imp + y("a", "t: 1"));
+  });
+});

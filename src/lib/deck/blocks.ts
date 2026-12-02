@@ -378,6 +378,24 @@ export function setNotes(seg: SlideSeg, v: string | undefined, eol = "\n"): Slid
   return { ...seg, body: body.slice(0, ls) + "  " + el + eol + body.slice(ls) };
 }
 
+/** `to` with the <SlideNotes> element of `from`, source and all; both slides are JSX. */
+export function copyJsxNotes(to: SlideSeg, from: SlideSeg, eol = "\n"): SlideSeg {
+  const raw = rawOf(from, "notes");
+  const out = setNotes(to, raw === undefined ? undefined : "x", eol);
+  return raw === undefined ? out : { ...out, body: out.body.replace(NOTES_RE, () => raw) };
+}
+
+/** The source of a field or of the notes, or undefined when the slide has none; never parses the YAML. */
+export function rawOf(seg: SlideSeg, k: Field | "notes"): string | undefined {
+  if (seg.syntax === "yaml") {
+    const { inner } = yamlParts(seg.body);
+    const ext = keyExtent(inner, k);
+    return ext ? inner.slice(...ext).join("") : undefined;
+  }
+  if (k === "notes") return seg.body.match(NOTES_RE)?.[0];
+  return attrs(openTag(seg.body).tag).find((x) => x.name === k)?.raw;
+}
+
 // --- Identity, chapters, edits --------------------------------------------
 
 export function hashBody(body: string): string {
@@ -496,6 +514,12 @@ export function deleteSlideAt(deck: Deck, i: number): Deck {
 }
 
 const IMPORT_LINE = /^import\s.+\sfrom\s+["'][^"']+["'];?$/;
+
+/** The header's single-line imports, the only kind `mergeImports` adds. */
+export function importLines(deck: Deck): string[] {
+  const h = deck.segments[0];
+  return h?.kind === "header" ? splitLines(h.text).map((l) => l.trim()).filter((l) => IMPORT_LINE.test(l)) : [];
+}
 
 export function mergeImports(deck: Deck, lines: string[]): Deck {
   const header = deck.segments[0];
