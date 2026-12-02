@@ -526,7 +526,8 @@ export function ensureIds(deck: Deck): { deck: Deck; changed: boolean } {
         if (hasRaw(seg, f) && !getField(seg, f)) throw new DeckParseError(`${f} is present but not a non-empty string`);
       }
     } catch (e) {
-      throw new DeckParseError(`segment ${i}: ${(e as Error).message}`);
+      if (!(e instanceof DeckParseError)) throw e;
+      throw new DeckParseError(`segment ${i}: ${e.message}`);
     }
     if (!getField(seg, "id")) { seg = setField(seg, "id", newSlideId(d), d.eol); changed = true; }
     if (hasValue(seg, "chapter") && !getField(seg, "chapterId")) { // also a title that is not a string

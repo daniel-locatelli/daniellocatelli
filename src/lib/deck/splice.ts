@@ -9,7 +9,7 @@ import { retryLocked } from "./lock";
 import type { DeckRef } from "./paths";
 import { beginRecord, discardRecord, finishRecord, tmpPaths, withDeckLock } from "./record";
 
-import { DeckError as SpliceError, EXIT } from "./errors";
+import { DeckError as SpliceError, DeckParseError, EXIT } from "./errors";
 export { SpliceError, EXIT };
 
 const HISTORY_KEEP = 100;
@@ -117,7 +117,10 @@ const splicedBy = (ref: DeckRef, msgId: string) =>
 /** The deck with an id on every slide, which undoChange needs on both sides of a change. Segment positions do not move. */
 export function stampIds(deck: B.Deck): B.Deck {
   try { return B.ensureIds(deck).deck; }
-  catch (e) { throw new SpliceError("bad-input", (e as Error).message, { cause: e }); }
+  catch (e) {
+    if (!(e instanceof DeckParseError)) throw e;
+    throw new SpliceError("bad-input", e.message, { cause: e });
+  }
 }
 
 function indexOf(deck: B.Deck, id: string): number {

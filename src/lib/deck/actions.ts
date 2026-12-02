@@ -106,13 +106,19 @@ function planRepair(ref: DeckRef): { deck: B.Deck; removed: number } {
   if (!sends.length) return { deck, removed: 0 };
   // Removing a prompt keeps every slide at its index, and a slide's prompt is only removed by its latest send, so these stay valid.
   const where = new Map<string, number>();
-  deck.segments.forEach((s, i) => {
-    const id = s.kind === "slide" ? B.getField(s, "id") : undefined;
-    if (id !== undefined && !where.has(id)) where.set(id, i);
-  });
+  let next = 0;
+  /** Index of the first slide with this id. Scans forward only as far as needed, so a broken slide behind it is never parsed. */
+  const find = (id: string): number | undefined => {
+    for (; !where.has(id) && next < deck.segments.length; next++) {
+      const s = deck.segments[next];
+      const sid = s.kind === "slide" ? B.getField(s, "id") : undefined;
+      if (sid !== undefined && !where.has(sid)) where.set(sid, next);
+    }
+    return where.get(id);
+  };
   const prompts = new Map<string, string | undefined>();
   const promptOf = (id: string) => {
-    if (!prompts.has(id)) prompts.set(id, B.getField(deck.segments[where.get(id)!] as B.SlideSeg, "prompt"));
+    if (!prompts.has(id)) prompts.set(id, B.getField(deck.segments[find(id)!] as B.SlideSeg, "prompt"));
     return prompts.get(id);
   };
   const latest = new Map<string, number>(); // slide id -> index of the latest send naming it
@@ -121,12 +127,12 @@ function planRepair(ref: DeckRef): { deck: B.Deck; removed: number } {
   sends.forEach((entry, k) => {
     // A crash leaves every prompt of the send in place; a retype touches one, so it needs all of them.
     const intact = entry.msgs.every((m) => {
-      return where.has(m.id) && promptOf(m.id) === m.prompt;
+      return find(m.id) !== undefined && promptOf(m.id) === m.prompt;
     });
     if (!intact) return;
     for (const m of entry.msgs) {
       if (latest.get(m.id) !== k) continue;
-      const i = where.get(m.id)!;
+      const i = find(m.id)!;
       deck = B.replaceSlideAt(deck, i, B.setField(deck.segments[i] as B.SlideSeg, "prompt", undefined, deck.eol));
       removed++;
     }

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDeck } from "./deck-helpers";
+import { needsRepair, repair } from "../../src/lib/deck/actions";
 import { insertSlide } from "../../src/lib/deck/edits";
 import { handleDeck, type DeckRequest } from "../../src/lib/deck/handler";
 import { appendLog, readLog } from "../../src/lib/deck/log";
@@ -278,4 +279,21 @@ describe("the other routes", () => {
       check(ref, readFileSync(ref.file, "utf8"), r.json);
     });
   }
+});
+
+describe("repair with a broken slide behind the sent one", () => {
+  const SEND = { type: "chapter-send", chapterId: "c-mmmm", chapter: "M", msgs: [{ id: "s-0001", msgId: "m-0001", prompt: "draw it" }] } as const;
+  test("a leftover prompt is still removed", async () => {
+    const ref = tempDeck(BROKEN);
+    appendLog(ref, SEND);
+    assert.equal(needsRepair(ref), true);
+    assert.equal(await repair(ref), 1);
+    assert.doesNotMatch(readFileSync(ref.file, "utf8"), /prompt/);
+  });
+  test("a finished send needs no repair", async () => {
+    const ref = tempDeck(BROKEN.replace("prompt: draw it" + String.fromCharCode(10), ""));
+    appendLog(ref, SEND);
+    assert.equal(needsRepair(ref), false);
+    assert.equal(await repair(ref), 0);
+  });
 });
