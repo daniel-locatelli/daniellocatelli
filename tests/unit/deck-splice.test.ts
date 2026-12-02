@@ -40,7 +40,7 @@ describe("get / put", () => {
     stage(ref, "m-0001", "---\ntitle: New A\nnotes: old\n---\n");
     assert.deepEqual(await putSlide(ref, "s-0001", "m-0001"), { merged: "none" });
     const text = readFileSync(ref.file, "utf8");
-    assert.match(text, /id: "s-0001"\nchapter: "Method"\nchapterId: "c-meth"\ntitle: New A/);
+    assert.match(text, /id: s-0001\nchapter: Method\nchapterId: c-meth\ntitle: New A/);
     const spliced = readLog(ref).entries.map((e) => e.entry).find((e) => e.type === "spliced");
     assert.ok(spliced && "previous" in spliced && /title: A/.test(spliced.previous));
     assert.equal(readdirSync(join(ref.work, "history")).length, 1);
@@ -254,7 +254,7 @@ describe("Windows robustness", () => {
     const deck = readDeck(ref);
     const i = slideIndex(deck, "s-0002");
     await writeDeck(ref, replaceSlideAt(deck, i, setField(deck.segments[i] as SlideSeg, "chapter", "Z")), { unlink: () => { throw eperm(); } });
-    assert.match(readFileSync(ref.file, "utf8"), /chapter: "Z"/);
+    assert.match(readFileSync(ref.file, "utf8"), /chapter: Z/);
   });
 
   test("the temp file lives in the runtime folder, not next to the deck", async () => {

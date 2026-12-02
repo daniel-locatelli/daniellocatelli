@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { DeckError } from "./errors";
 
 export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((r) => {
@@ -88,7 +89,7 @@ export async function withLock<T>(
     } catch (e) {
       const code = (e as NodeJS.ErrnoException).code;
       if (code !== "EEXIST" && !transient(e)) throw e;
-      if (Date.now() - start > timeoutMs) throw new Error(`deck is locked (${path}); another write is in progress`);
+      if (Date.now() - start > timeoutMs) throw new DeckError("locked", `deck is locked (${path}); another write is in progress`);
       if (code !== "EEXIST") { await sleep(20); continue; } // EPERM/EBUSY/EACCES: back off, never spin
       const raw = readRaw(path);
       if (raw === null) continue; // EEXIST, then the file is gone: retry now (deadline checked above)

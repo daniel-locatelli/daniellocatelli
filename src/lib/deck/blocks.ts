@@ -204,11 +204,19 @@ function keyExtent(inner: string[], key: string): [number, number] | null {
   return [s, e];
 }
 
+const YAML_WORDS = /^(y|n|yes|no|on|off|true|false|null)$/i;
+
+/** Safe as an unquoted YAML scalar: plain characters only, and it parses back to the same string. */
+function isPlain(v: string): boolean {
+  if (!/^[\p{L}\p{N}][\p{L}\p{N} _.,/()-]*$/u.test(v) || v.endsWith(" ") || YAML_WORDS.test(v)) return false;
+  try { return parseYaml(v) === v; } catch { return false; }
+}
+
 function yamlLines(key: string, value: string, eol: string): string[] {
   if (value.includes("\n") && !/^\s/.test(value) && !value.endsWith("\n")) {
     return [`${key}: |-${eol}`, ...value.split("\n").map((l) => (l.length ? `  ${l.replace(/\r$/, "")}` : "") + eol)];
   }
-  return [`${key}: ${JSON.stringify(value)}${eol}`];
+  return [`${key}: ${isPlain(value) ? value : JSON.stringify(value)}${eol}`];
 }
 
 function setYaml(body: string, key: string, value: string | undefined, eol: string, at: "meta" | "end"): string {
@@ -280,7 +288,10 @@ function setJsxAttr(body: string, name: string, value: string | undefined): stri
   if (a) {
     let s = a.start;
     while (s > 0 && /[ \t]/.test(t[s - 1])) s--;
-    t = t.slice(0, s) + t.slice(a.end);
+    let e = a.end;
+    // Alone on its line: take the line break too.
+    if (t[s - 1] === "\n" && /^[ \t]*\r?\n/.test(t.slice(e))) e += t.slice(e).match(/^[ \t]*\r?\n/)![0].length;
+    t = t.slice(0, s) + t.slice(e);
   }
   if (value !== undefined) {
     const v = /^[^"\n\r{}<>&\\]*$/.test(value) ? `"${value}"` : `{${jsonExpr(value)}}`;
@@ -304,8 +315,14 @@ export function getField(seg: SlideSeg, f: Field): string | undefined {
 }
 
 export function setField(seg: SlideSeg, f: Field, v: string | undefined, eol = "\n"): SlideSeg {
+  if (v === undefined ? !hasRaw(seg, f) : sameValue(() => getField(seg, f), v)) return seg;
   const body = seg.syntax === "yaml" ? setYaml(seg.body, f, v, eol, "meta") : setJsxAttr(seg.body, f, v);
   return { ...seg, body };
+}
+
+/** Unparsable YAML never counts as "the same": the write goes ahead and the compile check reports it. */
+function sameValue(read: () => string | undefined, v: string): boolean {
+  try { return read() === v; } catch { return false; }
 }
 
 // --- Notes ----------------------------------------------------------------
@@ -326,12 +343,18 @@ export function getNotes(seg: SlideSeg): string | undefined {
 }
 
 export function setNotes(seg: SlideSeg, v: string | undefined, eol = "\n"): SlideSeg {
+  if (v !== undefined && sameValue(() => getNotes(seg), v)) return seg;
   if (seg.syntax === "yaml") return { ...seg, body: setYaml(seg.body, "notes", v, eol, "end") };
   const body = seg.body;
   const el = v === undefined ? "" : `<SlideNotes>{${jsonExpr(v)}}</SlideNotes>`;
   const m = body.match(NOTES_RE);
   if (m) {
-    if (el) return { ...seg, body: body.replace(NOTES_RE, () => el) };
+    if (v !== undefined) {
+      // Plain text stays plain only where MDX cannot read markup or typography into it.
+      const keep = !m[2].trim().startsWith("{") && /^[\p{L}\p{N}][\p{L}\p{N} ,;?!().%-]*$/u.test(v) && !/\.\.|--|www\./i.test(v);
+      const inner = keep ? v : `{${jsonExpr(v)}}`;
+      return { ...seg, body: body.replace(NOTES_RE, () => `<SlideNotes${m[1] ?? ""}>${inner}</SlideNotes>`) };
+    }
     const s = m.index!;
     const e = s + m[0].length;
     const ls = body.lastIndexOf("\n", s - 1) + 1;
@@ -485,7 +508,12 @@ export function mergeImports(deck: Deck, lines: string[]): Deck {
   }
   if (!add.length) return deck;
   let at = -1;
-  hl.forEach((l, k) => { if (/^import\s/.test(l)) at = k; });
+  for (let k = 0; k < hl.length; k++) {
+    if (!/^import[\s{*"']/.test(hl[k])) continue;
+    // An import can span lines; its last line carries the quoted source.
+    while (k + 1 < hl.length && !/["'][^"']+["']\s*;?\s*$/.test(bare(hl[k]))) k++;
+    at = k;
+  }
   if (at < 0) {
     at = 0;
     if (bare(hl[0] ?? "") === "---") { at = 1; while (at < hl.length && bare(hl[at]) !== "---") at++; }

@@ -7,17 +7,14 @@ import { appendLog, readLog } from "./log";
 import { withLock, sleep } from "./lock";
 import type { DeckRef } from "./paths";
 
-export type SpliceCode = "bad-input" | "conflict" | "not-found" | "compile-error" | "em-dash" | "already-spliced";
-export class SpliceError extends Error {
-  constructor(public code: SpliceCode, message: string) { super(message); }
-}
-export const EXIT: Record<SpliceCode, number> = { "bad-input": 2, conflict: 3, "not-found": 4, "compile-error": 5, "em-dash": 6, "already-spliced": 9 };
+import { DeckError as SpliceError, EXIT } from "./errors";
+export { SpliceError, EXIT };
 
 const HISTORY_KEEP = 100;
 const RENAME_RETRIES = 10;
 // U+2014 itself, plus the ways it can be written out: the named, decimal and hex entities and the text backslash-u2014 (also braced, with leading zeros).
 const EM_DASH_RE = /\u2014|&mdash;|&#0*8212;|&#x0*2014;|\\u2014|\\u\{0*2014\}/i;
-const hasEmDash = (s: string) => EM_DASH_RE.test(s);
+export const hasEmDash = (s: string) => EM_DASH_RE.test(s);
 
 export const outPath = (ref: DeckRef, msgId: string) => join(ref.work, "out", `${msgId}.mdx`);
 const basePath = (ref: DeckRef, msgId: string) => join(ref.work, "out", `${msgId}.base.mdx`);

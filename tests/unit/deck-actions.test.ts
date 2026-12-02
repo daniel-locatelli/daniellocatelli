@@ -68,7 +68,7 @@ describe("messages, notes, cancel, dump", () => {
     const ch = deckState(ref).chapters.find((c) => c.title === "Method")!;
     const id = ch.slides[0].id!;
     await saveNotes(ref, id, "Explain slowly.");
-    assert.match(readFileSync(ref.file, "utf8"), /notes: "Explain slowly."/);
+    assert.match(readFileSync(ref.file, "utf8"), /notes: Explain slowly\./);
     await postMessage(ref, { kind: "slide", id, text: "tighter" });
     const dump = chapterDump(ref, ch.chapterId, true);
     assert.match(dump, new RegExp(`slide ${id} \\(1 of 2 in "Method"\\)`));

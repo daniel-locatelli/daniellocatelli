@@ -27,7 +27,7 @@ const loggedMsgIds = (ref: DeckRef): Set<string> => new Set(project(readLog(ref)
 
 function checkText(text: string): void {
   const bytes = Buffer.byteLength(text, "utf8");
-  if (bytes > MAX_TEXT) throw new Error(`text too long (${bytes} > ${MAX_TEXT} bytes)`);
+  if (bytes > MAX_TEXT) throw new SpliceError("bad-input", `text too long (${bytes} > ${MAX_TEXT} bytes)`);
 }
 
 async function stampIds(ref: DeckRef): Promise<B.Deck> {
@@ -41,17 +41,17 @@ export async function sendChapter(ref: DeckRef, chapterId: string, gen: MsgIdGen
   return withLock(ref.work, async () => {
     let deck = await stampIds(ref);
     const ch = B.chaptersOf(deck).find((c) => c.chapterId === chapterId);
-    if (!ch) throw new Error(`no chapter ${chapterId} in ${ref.key}`);
+    if (!ch) throw new SpliceError("not-found", `no chapter ${chapterId} in ${ref.key}`);
     const taken = loggedMsgIds(ref);
     const msgs = ch.segIndexes
       .map((i) => deck.segments[i] as B.SlideSeg)
       .filter((s) => B.getField(s, "prompt"))
       .map((s) => ({ id: B.getField(s, "id")!, msgId: freshMsgId(taken, gen), prompt: B.getField(s, "prompt")! }));
-    if (!msgs.length) throw new Error(`chapter ${chapterId} has no draft prompts`);
+    if (!msgs.length) throw new SpliceError("bad-input", `chapter ${chapterId} has no draft prompts`);
     const entry: BrowserEntry = { type: "chapter-send", chapterId, chapter: ch.title, msgs };
     for (const m of msgs) {
       const i = B.slideIndex(deck, m.id);
-      if (i < 0) throw new Error(`slide ${m.id} vanished while sending ${chapterId}`);
+      if (i < 0) throw new SpliceError("not-found", `slide ${m.id} vanished while sending ${chapterId}`);
       deck = B.replaceSlideAt(deck, i, B.setField(deck.segments[i] as B.SlideSeg, "prompt", undefined, deck.eol));
     }
     // Check the patched deck before logging: once the line is written the send is live, so the write after it must not fail.
@@ -93,7 +93,7 @@ export async function saveNotes(ref: DeckRef, id: string, text: string | undefin
   await withLock(ref.work, async () => {
     const deck = readDeck(ref);
     const i = B.slideIndex(deck, id);
-    if (i < 0) throw new Error(`slide ${id} is not in the deck`);
+    if (i < 0) throw new SpliceError("not-found", `slide ${id} is not in the deck`);
     await writeDeck(ref, B.replaceSlideAt(deck, i, B.setNotes(deck.segments[i] as B.SlideSeg, text || undefined, deck.eol)));
   });
 }
@@ -101,7 +101,7 @@ export async function saveNotes(ref: DeckRef, id: string, text: string | undefin
 export async function cancelMessage(ref: DeckRef, msgId: string): Promise<void> {
   await withLock(ref.work, () => {
     const m = project(readLog(ref).entries.map((e) => e.entry)).messages.get(msgId);
-    if (!m || m.status !== "queued") throw new Error(`message ${msgId} is not queued`);
+    if (!m || m.status !== "queued") throw new SpliceError("conflict", `message ${msgId} is not queued`);
     appendLog(ref, { type: "cancel", msgId });
   });
 }

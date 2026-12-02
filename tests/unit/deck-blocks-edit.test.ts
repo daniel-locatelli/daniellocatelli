@@ -17,7 +17,7 @@ describe("fields on YAML slides", () => {
     let t = setField(s, "chapterId", "c-ab12");
     t = setField(t, "id", "s-aaaa");
     t = setField(t, "chapter", "02 Method");
-    assert.equal(t.body.split("\n").slice(1, 4).join("|"), 'id: "s-aaaa"|chapter: "02 Method"|chapterId: "c-ab12"');
+    assert.equal(t.body.split("\n").slice(1, 4).join("|"), 'id: s-aaaa|chapter: 02 Method|chapterId: c-ab12');
     assert.equal(getField(t, "chapter"), "02 Method");
   });
   test("whitespace-only slot lines in text survive", () => {
