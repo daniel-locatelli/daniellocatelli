@@ -181,15 +181,23 @@ export async function repair(ref: DeckRef): Promise<number> {
   return withDeckLock(ref, async () => (await applyRepair(ref)).removed);
 }
 
+/** A message whose changes (one or more) have all been taken back. */
+function isReverted(entries: LogEntry[], undone: Set<string>, msgId: string): boolean {
+  const own = entries.flatMap((e) => (e.type === "spliced" && e.msgId === msgId ? [e] : []));
+  return own.length > 0 && own.every((e) => !!e.changeId && undone.has(e.changeId));
+}
+
 export interface SlideState { id: string | null; draft: boolean; index: number; prompt?: string; notes?: string }
 export interface DeckState {
   chapters: { chapterId: string; title: string; live: boolean; slides: SlideState[] }[];
-  messages: (Message & { canRevert: boolean })[];
+  messages: (Message & { canRevert: boolean; reverted: boolean })[];
   chapterReplies: Record<string, string[]>;
   styleApproved: boolean;
   style?: string;
   /** Label of the edit the next undo takes back; none when its change is no longer stored. */
   undo?: string;
+  /** The change `undo` names. */
+  undoId?: string;
   /** A watcher refreshed its heartbeat in the last 15 s. */
   listening: boolean;
 }
@@ -203,6 +211,7 @@ export function deckState(ref: DeckRef): DeckState {
   const entries = readLog(ref).entries.map((e) => e.entry);
   const p = project(entries);
   const undo = lastEdit(entries);
+  const undone = undoneIds(entries);
   const canRevert = (m: Message) => {
     const ids = isOpen(m.status) ? [] : revertable(entries, m.msgId);
     return ids.length > 0 && ids.every((id) => hasChange(ref, id));
@@ -220,11 +229,12 @@ export function deckState(ref: DeckRef): DeckState {
         return { id: B.getField(s, "id") ?? null, draft: !!prompt, index: index++, ...(prompt && { prompt }), ...(notes && { notes }) };
       }),
     })),
-    messages: [...p.messages.values()].map((m) => ({ ...m, canRevert: canRevert(m) })),
+    messages: [...p.messages.values()].map((m) => ({ ...m, canRevert: canRevert(m), reverted: isReverted(entries, undone, m.msgId) })),
     chapterReplies: Object.fromEntries(p.chapterReplies),
     styleApproved: p.styleApproved,
     style: B.styleOf(deck),
     undo: undo && hasChange(ref, undo.changeId) ? undo.label : undefined,
+    undoId: undo && hasChange(ref, undo.changeId) ? undo.changeId : undefined,
     listening: isListening(ref),
   };
 }
@@ -238,9 +248,8 @@ export function chapterDump(ref: DeckRef, chapterId: string, withHistory: boolea
   const p = project(entries);
   const undone = undoneIds(entries);
   const mark = (msgId: string) => {
-    const own = entries.filter((e) => e.type === "spliced" && e.msgId === msgId) as Extract<LogEntry, { type: "spliced" }>[];
-    if (!own.length) return "";
-    return own.every((e) => e.changeId && undone.has(e.changeId)) ? " [reverted]" : " [spliced]";
+    if (!entries.some((e) => e.type === "spliced" && e.msgId === msgId)) return "";
+    return isReverted(entries, undone, msgId) ? " [reverted]" : " [spliced]";
   };
   const out: string[] = [];
   ch.segIndexes.forEach((i, k) => {

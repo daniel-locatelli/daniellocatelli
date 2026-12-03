@@ -671,11 +671,12 @@ Runs the YAML schema validator over every `deck.mdx` in the content tree. Errors
 | | `{op:"move",id,chapterId,beforeId?}` | |
 | | `{op:"new-chapter",title}` | `id`, `chapterId` |
 | | `{op:"rename-chapter",chapterId,title}` | |
+| | `{op:"stamp"}` (writes the missing slide and chapter ids; not undoable) | |
 | | `{op:"notes",id,text}`, `{op:"prompt",id,text}` (empty text clears) | |
 | `POST /<key>/send-chapter` | `{chapterId}` | |
 | `POST /<key>/message` | `{kind:"slide",id,text}`, `{kind:"chapter",chapterId,text}`, `{kind:"deck",text}` | `msgId` |
 | `POST /<key>/cancel`, `/revert` | `{msgId}` | |
-| `POST /<key>/undo` | `{}` | `undone` (label) |
+| `POST /<key>/undo` | `{changeId?}` (409 when it is not the last edit; the state's `undoId`) | `undone` (label) |
 | `POST /<key>/approve-style` | `{}` | |
 
 Failure is `{ error: { code, message } }` with one of these statuses:

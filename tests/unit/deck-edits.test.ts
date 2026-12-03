@@ -11,7 +11,7 @@ import { loadChange } from "../../src/lib/deck/changes";
 import { undoChange } from "../../src/lib/deck/merge";
 import { appendLog, readLog } from "../../src/lib/deck/log";
 import { getSlide, insertAfter, outPath, putSlide, readDeck, removeSlide } from "../../src/lib/deck/splice";
-import { cancelMessage, postMessage, sendChapter } from "../../src/lib/deck/actions";
+import { cancelMessage, deckState, postMessage, sendChapter } from "../../src/lib/deck/actions";
 import type { DeckRef } from "../../src/lib/deck/paths";
 import type { DeckError } from "../../src/lib/deck/errors";
 
@@ -615,5 +615,29 @@ describe("a slide that a message points at is not taken away", () => {
     await E.saveNotesEdit(ref, "s-0002", "n");
     await E.undoLast(ref);
     assert.equal(text(ref), DECK);
+  });
+});
+
+describe("state for the browser editor", () => {
+  test("the state says which messages were reverted", async () => {
+    const ref = tempDeck(DECK);
+    const msgId = await postMessage(ref, { kind: "slide", id: "s-0002", text: "new title" });
+    await splice(ref, "s-0002", msgId, "---\ntitle: B2\n---\n");
+    appendLog(ref, { type: "status", msgId, status: "done" });
+    const of = () => deckState(ref).messages.find((m) => m.msgId === msgId)!;
+    assert.deepEqual([of().reverted, of().canRevert], [false, true]);
+    await E.revertMessage(ref, msgId);
+    assert.deepEqual([of().reverted, of().canRevert], [true, false]);
+  });
+  test("undo refuses when the edit it names is not the last one any more", async () => {
+    const ref = tempDeck(DECK);
+    await E.saveNotesEdit(ref, "s-0001", "first");
+    const seen = deckState(ref).undoId!;
+    await E.saveNotesEdit(ref, "s-0002", "second");
+    const before = text(ref);
+    assert.equal(await code(E.undoLast(ref, seen)), "conflict");
+    assert.equal(text(ref), before);
+    assert.equal(await E.undoLast(ref, deckState(ref).undoId), "edit notes");
+    assert.equal(deckState(ref).undoId, seen);
   });
 });

@@ -1,4 +1,4 @@
-import { cancelMessage, deckState, needsRepair, postMessage, repair, sendChapter } from "./actions";
+import { cancelMessage, deckState, needsRepair, postMessage, repair, sendChapter, stampDeck } from "./actions";
 import * as E from "./edits";
 import { DeckError, DeckParseError, HTTP } from "./errors";
 import { CHAPTER_ID, DECK_KEY, MSG_ID, resolveDeck, SLIDE_ID, type DeckRef } from "./paths";
@@ -67,6 +67,7 @@ async function slides(ref: DeckRef, b: Fields): Promise<object> {
       return {};
     case "new-chapter": return E.newChapter(ref, str(b, "title"));
     case "rename-chapter": await E.renameChapter(ref, idOf(b, "chapterId", CHAPTER_ID), str(b, "title")); return {};
+    case "stamp": await stampDeck(ref); return {};
     case "notes": await E.saveNotesEdit(ref, idOf(b, "id", SLIDE_ID), str(b, "text")); return {};
     case "prompt": await E.savePrompt(ref, idOf(b, "id", SLIDE_ID), str(b, "text")); return {};
     default: throw new DeckError("bad-input", "unknown op");
@@ -90,7 +91,7 @@ async function act(ref: DeckRef, action: string, b: Fields): Promise<object> {
     case "send-chapter": await sendChapter(ref, idOf(b, "chapterId", CHAPTER_ID)); return {};
     case "cancel": await cancelMessage(ref, idOf(b, "msgId", MSG_ID)); return {};
     case "revert": await E.revertMessage(ref, idOf(b, "msgId", MSG_ID)); return {};
-    case "undo": return { undone: await E.undoLast(ref) };
+    case "undo": return { undone: await E.undoLast(ref, b.changeId === undefined ? undefined : str(b, "changeId")) };
     case "approve-style": await E.approveStyle(ref); return {};
     default: throw new DeckError("not-found", "unknown action");
   }

@@ -297,3 +297,17 @@ describe("repair with a broken slide behind the sent one", () => {
     assert.equal(await repair(ref), 0);
   });
 });
+
+test("stamp writes the missing ids once, and nothing to undo", async () => {
+  const ref = tempDeck("---\nName: T\n---\n\n---\ntitle: A\n---\n\n---\nchapter: M\ntitle: B\n---\n");
+  const first = await run(ref.root, post("slides", { op: "stamp" }));
+  assert.equal(first.status, 200);
+  const slides = first.json.state.chapters.flatMap((c: { slides: { id: string }[] }) => c.slides);
+  assert.equal(slides.length, 2);
+  for (const s of slides) assert.match(s.id, /^s-[0-9a-z]{4}$/);
+  assert.match(first.json.state.chapters[1].chapterId, /^c-[0-9a-z]{4}$/);
+  assert.equal(first.json.state.undo, undefined);
+  const text = readFileSync(ref.file, "utf8");
+  assert.equal((await run(ref.root, post("slides", { op: "stamp" }))).status, 200);
+  assert.equal(readFileSync(ref.file, "utf8"), text);
+});

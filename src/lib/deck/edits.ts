@@ -260,12 +260,13 @@ async function takeBack(ref: DeckRef, entries: LogEntry[], changeIds: string[], 
   await writeDeck(ref, read, deck, { record: { log: changeIds.map((changeId) => ({ type: "undone", changeId })) } });
 }
 
-/** Takes back the last browser edit that is still in place; returns its label. */
-export async function undoLast(ref: DeckRef): Promise<string> {
+/** Takes back the last browser edit that is still in place; returns its label. `expected`: the change the caller means. */
+export async function undoLast(ref: DeckRef, expected?: string): Promise<string> {
   return withDeckLock(ref, async () => {
     const entries = entriesOf(ref);
     const last = lastEdit(entries);
     if (!last) throw new DeckError("not-found", "nothing to undo");
+    if (expected !== undefined && last.changeId !== expected) throw new DeckError("conflict", "another edit is the last one now; look at the Undo button again");
     await takeBack(ref, entries, [last.changeId]);
     return last.label;
   });
