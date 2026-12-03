@@ -1,11 +1,12 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDeck } from "./deck-helpers";
 import { watchDeck } from "../../src/lib/deck/watch";
 import { appendLog, readLog } from "../../src/lib/deck/log";
+import type { DeckRef } from "../../src/lib/deck/paths";
 
 const SCRIPT = join(import.meta.dirname, "..", "..", "src", "scripts", "deck.ts");
 const cli = (root: string, args: string[]) =>
@@ -33,6 +34,43 @@ describe("watchDeck", () => {
     ac2.abort();
     await run2;
     assert.deepEqual(again.map((l) => JSON.parse(l)), [{ type: "resume", deck: "teaching/en/t", open: ["m-0001"] }]);
+  });
+});
+
+/** Runs the watcher until `until` is true (or 5 s passed) and returns what it emitted. */
+async function watchUntil(ref: DeckRef, until: (lines: string[]) => boolean): Promise<string[]> {
+  const lines: string[] = [];
+  const ac = new AbortController();
+  const done = watchDeck(ref, { emit: (l) => lines.push(l), intervalMs: 10, signal: ac.signal });
+  for (let k = 0; k < 500 && !until(lines); k++) await new Promise((ok) => setTimeout(ok, 10));
+  ac.abort();
+  await done;
+  return lines;
+}
+
+describe("watchDeck gaps", () => {
+  test("a torn last line is emitted once, when it is whole", async () => {
+    const ref = tempDeck();
+    mkdirSync(ref.work, { recursive: true });
+    const path = join(ref.work, "log.jsonl");
+    const line = JSON.stringify({ type: "deck-message", msgId: "m-aaaa", text: "hi", deck: ref.key, ts: "2026-12-03T00:00:00Z" });
+    writeFileSync(path, line.slice(0, 20));
+    const end = Date.now() + 100;
+    assert.deepEqual(await watchUntil(ref, () => Date.now() > end), []);
+    appendFileSync(path, line.slice(20) + "\n");
+    assert.deepEqual(await watchUntil(ref, (l) => l.length > 0), [line]);
+  });
+
+  test("a restart resumes the open message and does not emit it again; a new one is emitted once", async () => {
+    const ref = tempDeck();
+    appendLog(ref, { type: "deck-message", msgId: "m-aaaa", text: "one" });
+    assert.equal((await watchUntil(ref, (l) => l.length > 0)).length, 1);
+    appendLog(ref, { type: "status", msgId: "m-aaaa", status: "working" });
+    appendLog(ref, { type: "deck-message", msgId: "m-bbbb", text: "two, while nobody watched" });
+    const lines = (await watchUntil(ref, (l) => l.length > 1)).map((l) => JSON.parse(l));
+    assert.deepEqual(lines[0], { type: "resume", deck: ref.key, open: ["m-aaaa"] });
+    assert.deepEqual(lines.slice(1).map((l) => l.msgId), ["m-bbbb"]);
+    assert.equal((await watchUntil(ref, (l) => l.length > 0)).filter((l) => !l.includes('"resume"')).length, 0);
   });
 });
 

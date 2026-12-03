@@ -25,7 +25,7 @@ import {
   validateSlide,
   type SlideValidationError,
 } from "../lib/vite-presentation-slides.ts";
-import { isRoutedDeck, promptSlides } from "../lib/deck/leaks.ts";
+import { emDashSlides, isRoutedDeck, promptSlides, yamlSlideCount } from "../lib/deck/leaks.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const CONTENT_DIR = join(ROOT, "src", "content");
@@ -74,6 +74,13 @@ async function main(): Promise<void> {
       for (const id of promptSlides(code)) {
         allErrors.push({ file: relPath, line: 1, message: `slide ${id} still has a draft prompt; send it or remove it (only _-prefixed decks may hold prompts)` });
       }
+    }
+    for (const id of emDashSlides(code)) {
+      allErrors.push({ file: relPath, line: 1, message: `slide ${id} has an em dash in its text or notes; use a comma, colon, semicolon or parentheses` });
+    }
+    // The deck editor's parser and the slide plugin must see the same slides, or an edit lands on the wrong one.
+    if (parseErrors.length === 0 && yamlSlideCount(code) !== slides.length) {
+      allErrors.push({ file: relPath, line: 1, message: `the deck editor reads ${yamlSlideCount(code)} YAML slides, the slide plugin ${slides.length}` });
     }
   }
 

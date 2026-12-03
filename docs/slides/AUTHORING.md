@@ -657,6 +657,20 @@ npm run check:decks
 
 Runs the YAML schema validator over every `deck.mdx` in the content tree. Errors are slide-scoped (file:line) with "did you mean..." hints for unknown fields. Runs in under a second on the full tree.
 
+## Deck editor (dev only)
+
+Under `pnpm dev` every deck page shows a round ✎ button. It opens the slide editor for the slide on screen: a draft prompt (what Claude should build; once the slide has been built, a message box to Claude about that slide instead, sent with Ctrl+Enter) and the speaker notes. The prompt and the notes are saved when you leave the field. When some text could not be saved (the deck changed underneath, or the server refused it), the ✎ button shows a mark and its tooltip says so; open the editor and the unsaved text is shown there, so it can be copied or saved again.
+
+In the overview, each chapter has a header (rename it, send it, a message box) and each slide has controls: ✎ to edit, 🗑 to delete, a grip to drag it to another place or chapter, and a **+** between slides to add one. The bar on top has **New chapter**, **Undo** (also Ctrl+Z in the overview when no text field has focus), **Approve style** for a deck that asks Claude for its own style, and a message box for the whole deck. Each click does one action. **E** turns the editor on and off; with it off the deck looks as it does in production.
+
+A deck without slide ids shows **Set up for editing** instead of the controls: it writes the ids (the same as `node --import tsx src/scripts/deck.ts stamp <deck key>`). Edits land in `deck.mdx` at once; see "Known issue" below if the editor goes missing after two quick writes.
+
+A folder whose name starts with `_` is a draft deck: `src/content/teaching/en/_<slug>/deck.mdx` is served at `/teaching/_<slug>/deck/` under `pnpm dev` only, and it is not in the production build. To present one without going online: `pnpm deck:present <slug>` builds into `dist-present/` (git-ignored) and serves it on this machine. It refuses to run when a build with drafts would end up outside `dist-present/`.
+
+`pnpm test:deck-editor` runs the browser tests of the editor on their own deck, on port 4377. `pnpm build` ends with `pnpm check:deck-editor-leak`, which fails when the build holds anything of the editor (`deck-editor-ui`, `/__deck`, `.deck-work`, the slide and chapter id attributes) or the text of a draft deck. Its canary is the draft prompt in `_demo/deck.mdx`; the check also fails when the canary is gone, because it would then prove nothing. `pnpm check:decks` fails on a draft prompt left in a routed deck, on an em dash in a slide's text or notes, and when the editor's parser and the slide plugin disagree on the number of YAML slides.
+
+**Warning:** a draft deck has no page online, but the GitHub repository is public, so a draft that is pushed can be read there, prompts included.
+
 ## Deck editor API (dev only)
 
 `astro dev` serves a small JSON API under `/__deck/` (source: `src/integrations/deck-editor.ts`, the rules in `src/lib/deck/handler.ts`). It exists only in the dev server: a build does not contain it. It answers requests from this machine only, from a page of the dev server itself: a request from another computer on the network, from another site or from another port is refused with 403. The dev server also answers 403 to any URL that names `.deck-work`, so the runtime files are not served.
