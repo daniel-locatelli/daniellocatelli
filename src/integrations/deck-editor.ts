@@ -1,4 +1,5 @@
 import type { AstroIntegration } from "astro";
+import type { Plugin } from "vite";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { fileURLToPath } from "node:url";
 import { handleDeck, refuseCaller, type DeckResponse } from "../lib/deck/handler";
@@ -69,12 +70,29 @@ export function refuseWorkFiles(req: IncomingMessage, res: ServerResponse, next:
   res.end();
 }
 
-/** Dev-only API of the deck editor (docs/slides/AUTHORING.md). Nothing here runs in a build. */
+/**
+ * For a build that holds draft decks (`pnpm deck:present`). Every build points `wrangler deploy` at its own output
+ * (.wrangler/deploy/config.json); this one must never be what gets deployed, so the hook that writes the pointer goes.
+ */
+export function noDeployPointer(): Plugin {
+  return {
+    name: "deck-present-no-deploy-pointer",
+    apply: "build",
+    configResolved(config) {
+      const writer = config.plugins.find((p) => p.name === "vite-plugin-cloudflare:output-config");
+      if (!writer) throw new Error("deck:present: cannot find the plugin that writes the deploy pointer; a build with drafts is not safe");
+      delete (writer as { writeBundle?: unknown }).writeBundle;
+    },
+  };
+}
+
+/** Dev-only API of the deck editor (docs/slides/AUTHORING.md). The API does not run in a build; a present build only drops the deploy pointer. */
 export default function deckEditor(): AstroIntegration {
   return {
     name: "deck-editor",
     hooks: {
       "astro:config:setup": ({ command, config, injectScript, updateConfig }) => {
+        if (command === "build" && process.env.DECK_INCLUDE_DRAFTS === "1") updateConfig({ vite: { plugins: [noDeployPointer()] } });
         if (command !== "dev") return;
         injectScript("page", 'import "/src/lib/deck-editor/main.ts";');
         const root = process.env.DECK_ROOT ?? fileURLToPath(config.root);

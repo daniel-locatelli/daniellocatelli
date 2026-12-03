@@ -24,6 +24,7 @@
     "check:links": "pnpm build && pnpm check:links:internal",
     "check:decks": "tsx src/scripts/check-decks.ts",
     "deck": "node --import tsx src/scripts/deck.ts",
+    "deck:present": "node --import tsx src/scripts/deck-present.ts",
     "check:credits": "tsx src/scripts/check-credits.ts",
     "build:skills": "tsx src/scripts/build-agent-skills-index.ts"
   },
