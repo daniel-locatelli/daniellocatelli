@@ -4,7 +4,7 @@ import { lf } from "./view";
  * `sent`: this very text went out, so nothing sends it again by itself; typing clears it.
  * `known`: for a message, the ids that were in the thread before it went out.
  */
-interface Draft { text: string; base: string; sent?: boolean; known?: string[] }
+export interface Draft { text: string; base: string; sent?: boolean; known?: string[] }
 export interface Saved {
   enabled: boolean;
   slideId?: string;

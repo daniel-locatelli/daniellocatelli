@@ -3,7 +3,7 @@ import { Api } from "./api";
 import { Dialog } from "./dialog";
 import { add, el, guard, typing, type Ctx } from "./dom";
 import { Store } from "./store";
-import { deckKey, inserted, needsIds } from "./view";
+import { deckKey, inserted, needsIds, sentDrafts } from "./view";
 
 const key = deckKey(location.pathname);
 const deckEl = document.getElementById("deck");
@@ -13,14 +13,22 @@ function start(key: string, deck: HTMLElement): void {
   const store = new Store(key, sessionStorage);
   const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
   const slides = Array.from(deck.querySelectorAll<HTMLElement>("[data-slide]"));
-  const current = () => Math.min(slides.length, Math.max(1, Number(location.hash.slice(1)) || 1)) - 1;
+  /** The hash stays behind when the presenter window changes the slide; it counts only before the deck shows its first one. */
+  const current = () => {
+    const shown = slides.findIndex((s) => s.classList.contains("is-active"));
+    return shown >= 0 ? shown : Math.min(slides.length, Math.max(1, Number(location.hash.slice(1)) || 1)) - 1;
+  };
   const active = () => store.data.enabled && !document.fullscreenElement;
 
   // --- Back to where the page was before the reload ---
   let restoring = nav?.type === "reload";
   if (restoring) {
     const i = slides.findIndex((s) => s.dataset.slideId && s.dataset.slideId === store.data.slideId);
-    if (i >= 0) location.hash = `#${i + 1}`;
+    if (i >= 0) {
+      location.hash = `#${i + 1}`;
+      // The deck follows the hash a moment later, and `current()` must be right until then.
+      slides.forEach((s, k) => s.classList.toggle("is-active", k === i));
+    }
     if (store.data.overview) document.body.classList.add("deck-overview");
   } else store.save({ overview: false, dialog: undefined, focus: undefined, insert: undefined, scroll: 0 });
 
@@ -32,26 +40,44 @@ function start(key: string, deck: HTMLElement): void {
 
   // --- UI ---
   const errorLine = el("p", { class: "de-error", role: "alert", hidden: true });
-  const error = (m: string) => { errorLine.textContent = m; errorLine.hidden = !m; };
+  /** An error that came while the dialog was closed is still there when it opens. */
+  let unseen = false;
+  const error = (m: string) => { errorLine.textContent = m; errorLine.hidden = !m; unseen = !!m && !dialog.root.open; };
+  let checked = false;
   const api = new Api(key, {
     onError: error,
     onState: (s) => {
+      // Answers that a reload cut off. Once, before any field is built: later the open fields look after their own drafts.
+      if (!checked) for (const f of sentDrafts(s, store.data.drafts, (x) => store.isSaving(x)).arrived) store.drop(f);
+      checked = true;
       if (dialog.openId === "?" && !needsIds(s)) {
         const id = s.chapters.flatMap((c) => c.slides)[current()]?.id;
         if (id) dialog.open(id);
       }
       dialog.update(s);
+      showUnsaved();
       restore();
     },
   });
-  const ctx: Ctx = { api, store, active, error, openDialog: (id) => { error(""); dialog.open(id); if (!api.state) void api.refresh(); } };
+  const ctx: Ctx = { api, store, active, error, showUnsaved, openDialog: (id) => { if (!unseen) error(""); unseen = false; dialog.open(id); if (!api.state) void api.refresh(); } };
   const dialog = new Dialog(ctx, errorLine);
 
   const openHere = () => {
     ctx.openDialog(slides[current()]?.dataset.slideId ?? "?");
     void api.poll();
   };
-  const hud = guard(el("button", { id: "de-open", type: "button", class: "deck-editor-ui de-hud", title: "Edit slide", "aria-label": "Edit slide", text: "✎", onclick: openHere }), "shortcuts");
+  const hud = guard(el("button", { id: "de-open", type: "button", class: "deck-editor-ui de-hud", title: "Edit slide", "aria-label": "Edit slide", text: "✎", onclick: openHere, onmouseenter: () => showUnsaved(), onfocus: () => showUnsaved() }), "shortcuts");
+  /** Marks the button while the deck does not have a text that went out. Nothing is known before the first state. */
+  function showUnsaved(): void {
+    if (!api.state) return;
+    const unsaved = sentDrafts(api.state, store.data.drafts, (f) => store.isSaving(f)).unsaved.map((u) => u.slide);
+    const others = [...new Set(unsaved)].filter((n) => n !== current() + 1);
+    const where = others.length ? ` It is on slide ${others.join(", ")}.` : "";
+    const title = unsaved.length ? `Some text was not saved. Open the editor to save it again.${where}` : "Edit slide";
+    hud.classList.toggle("de-unsaved", unsaved.length > 0);
+    hud.title = title;
+    hud.setAttribute("aria-label", title);
+  }
   document.getElementById("deck-presenter-btn")?.insertAdjacentElement("beforebegin", hud);
   const help = document.querySelector("#deck-help-dialog dl");
   if (help) add(help, el("dt", { class: "font-mono text-zinc-400", text: "E" }), el("dd", { text: "Deck editor on / off (dev)" }));
@@ -59,10 +85,16 @@ function start(key: string, deck: HTMLElement): void {
   function apply(): void {
     document.body.classList.toggle("de-on", active());
     if (!active() && dialog.root.open) dialog.close();
+    // Texts that went out before a reload: ask the deck whether it has them.
+    if (active() && !api.state && Object.values(store.data.drafts).some((d) => d.sent)) void api.poll();
   }
   document.addEventListener("fullscreenchange", apply);
+  // A rebuilt list or field drops the focus to <body>, outside the dialog's own guard. Esc still closes the dialog.
   document.addEventListener("keydown", (e) => {
-    if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (dialog.root.open && !dialog.root.contains(e.target as Node)) e.stopImmediatePropagation();
+  }, true);
+  document.addEventListener("keydown", (e) => {
+    if (e.repeat || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key.toLowerCase() === "e") { store.save({ enabled: !store.data.enabled }); apply(); }
   });
 

@@ -1,4 +1,5 @@
 import type { DeckState } from "../deck/actions";
+import type { Draft } from "./store";
 
 export type Chapter = DeckState["chapters"][number];
 export type Slide = Chapter["slides"][number];
@@ -64,6 +65,24 @@ export function inserted(s: DeckState, insert: { chapterId: string; known: strin
 }
 
 export const statusText = (m: Msg): string => (m.reverted ? "reverted" : m.status);
+
+/**
+ * The texts of the slide dialog that went out and are not being saved now. `arrived`: the deck or the thread has them.
+ * `unsaved`: it does not; `slide` is the slide's number. A slide that is gone has neither: nothing can save its text.
+ */
+export function sentDrafts(s: DeckState, drafts: Record<string, Draft>, saving: (field: string) => boolean): { arrived: string[]; unsaved: { field: string; slide: number }[] } {
+  const out: ReturnType<typeof sentDrafts> = { arrived: [], unsaved: [] };
+  for (const [field, d] of Object.entries(drafts)) {
+    const [, kind, id] = field.match(/^(notes|input):(.*)$/) ?? [];
+    const slide = id && find(s, id)?.slide;
+    if (!slide || !d.sent || saving(field)) continue;
+    const inThread = kind === "input" && thread(s, id).some((m) => m.text === d.text && !d.known?.includes(m.msgId));
+    // `known` marks a message. A prompt of only white space is saved as none.
+    const inDeck = kind === "notes" ? lf(slide.notes ?? "") === d.text : !d.known && lf(slide.prompt ?? "") === (d.text.trim() ? d.text : "");
+    if (inThread || inDeck) out.arrived.push(field); else out.unsaved.push({ field, slide: slide.index + 1 });
+  }
+  return out;
+}
 
 /** A textarea always gives LF; a deck can hold CRLF. */
 export const lf = (text: string): string => text.replace(/\r\n/g, "\n");

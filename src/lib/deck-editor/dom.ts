@@ -2,7 +2,7 @@ import type { Api } from "./api";
 import type { Store } from "./store";
 import { statusText, type Msg } from "./view";
 
-export interface Ctx { api: Api; store: Store; active(): boolean; openDialog(id: string): void; error(message: string): void }
+export interface Ctx { api: Api; store: Store; active(): boolean; openDialog(id: string): void; error(message: string): void; /** Call it after a save or send has ended. */ showUnsaved(): void }
 
 type Props = Record<string, string | boolean | ((e: Event) => void) | undefined>;
 
@@ -38,8 +38,13 @@ export function guard<T extends HTMLElement>(e: T, keys: "none" | "shortcuts" = 
   return e;
 }
 
+/** The boxes with a send under way, by field. Such a box is used again: a new one could send its text a second time. */
+const pending = new Map<string, HTMLElement>();
+
 /** A textarea with a Send button; the text is kept in the store until the server has it. `thread`: the messages it adds to. */
 export function sendBox(ctx: Ctx, field: string, placeholder: string, thread: () => Msg[], send: (text: string) => Promise<unknown>): HTMLElement {
+  const sending = pending.get(field);
+  if (sending) return sending;
   ctx.store.dropArrived(field, thread());
   const area = el("textarea", { "data-de-field": field, placeholder, rows: "1", oninput: () => ctx.store.setDraft(field, area.value, "") });
   area.value = ctx.store.draft(field)?.text ?? "";
@@ -47,17 +52,19 @@ export function sendBox(ctx: Ctx, field: string, placeholder: string, thread: ()
     const text = area.value;
     if (!text.trim() || button.disabled) return;
     button.disabled = true;
+    pending.set(field, box);
     try {
       ctx.store.setDraft(field, text, "");
       ctx.store.markSent(field, thread().map((m) => m.msgId));
-      if (await send(text)) ctx.store.accepted(field, text);
+      if (await ctx.store.saving(field, send(text))) ctx.store.accepted(field, text);
       else ctx.store.dropArrived(field, thread()); // the answer was lost, the message may be there
       if (area.value === text && !ctx.store.draft(field)) area.value = "";
-    } finally { button.disabled = false; }
+    } finally { pending.delete(field); button.disabled = false; ctx.showUnsaved(); }
   };
   const button = el("button", { type: "button", class: "de-send", text: "Send", onclick: () => void go() });
   area.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void go(); } });
-  return el("div", { class: "de-sendbox" }, area, button);
+  const box = el("div", { class: "de-sendbox" }, area, button);
+  return box;
 }
 
 export function messageRow(ctx: Ctx, m: Msg): HTMLElement {

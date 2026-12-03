@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { deckText, holdReloads, log, reloads, resetDeck, URL_PATH, writeDeck } from "./fixture";
+import { expect, test, type Page } from "@playwright/test";
+import { deckText, holdReloads, KEY, log, reloads, resetDeck, URL_PATH, writeDeck } from "./fixture";
 
 test.beforeEach(async ({ page }) => { await resetDeck(page); });
 const field = (name: string) => `[data-de-field^="${name}:"]`;
@@ -179,4 +179,162 @@ test("a deck without ids is only written after Set up for editing", async ({ pag
   await page.getByRole("button", { name: "Set up for editing" }).click();
   await expect.poll(deckText).toMatch(/id: s-[0-9a-z]{4}/);
   await expect(page.locator(field("notes"))).toBeVisible();
+});
+
+/** Makes the first POST to `action` wait until the returned function is called. */
+async function hold(page: Page, action: string, posts: string[]): Promise<() => void> {
+  let release!: () => void;
+  const held = new Promise<void>((ok) => { release = ok; });
+  await page.route(`**/__deck/**/${action}`, async (r) => {
+    posts.push(r.request().postDataJSON().text);
+    if (posts.length === 1) await held;
+    await r.continue();
+  });
+  return release;
+}
+const goLive = () => log({ type: "chapter-send", chapterId: "c-mmmm", chapter: "Method", msgs: [{ id: "s-0003", msgId: "m-aaaa", prompt: "x" }] });
+
+test("a message being sent cannot be sent again from a reopened dialog", async ({ page }) => {
+  goLive();
+  await page.keyboard.press("ArrowRight");
+  await expect(page).toHaveURL(/#2$/);
+  const posts: string[] = [];
+  const release = await hold(page, "message", posts);
+  const send = page.locator(".de-dialog .de-send");
+  await page.locator("#de-open").click();
+  await page.locator(field("input")).fill("make it blue");
+  await send.click();
+  await expect.poll(() => posts).toEqual(["make it blue"]);
+  await page.locator(".de-dialog .de-close").click();
+  await page.locator("#de-open").click();
+  await expect(page.locator(field("input"))).toHaveValue("make it blue");
+  await expect(send).toBeDisabled();
+  await page.locator(field("input")).press("Control+Enter");
+  release();
+  await expect(page.locator(".de-dialog .de-msg", { hasText: "make it blue" })).toHaveCount(1);
+  await expect(page.locator(field("input"))).toHaveValue("");
+  await expect(send).toBeEnabled();
+  expect(posts).toEqual(["make it blue"]);
+});
+
+test("the dialog opens the slide the presenter window went to", async ({ page, context }) => {
+  const presenter = await context.newPage();
+  await presenter.goto(`${URL_PATH}?presenter=1`);
+  await expect(presenter.locator('[data-slide-id="s-0001"]')).toHaveClass(/is-active/);
+  await presenter.keyboard.press("End");
+  await expect(page.locator('[data-slide-id="s-0004"]')).toHaveClass(/is-active/);
+  await page.locator("#de-open").click();
+  await expect(page.locator(".de-dialog .de-pos")).toHaveText("Slide 4 of 4");
+});
+
+test("keys do not reach the deck after the focus was lost in the open dialog", async ({ page }) => {
+  goLive();
+  await page.keyboard.press("ArrowRight");
+  await expect(page).toHaveURL(/#2$/);
+  await page.locator("#de-open").click();
+  await page.locator(field("input")).fill("make it blue");
+  await page.locator(".de-dialog .de-send").click();
+  const row = page.locator(".de-dialog .de-msg", { hasText: "make it blue" });
+  await row.getByRole("button", { name: "Cancel" }).click();
+  await expect(row).toContainText("cancelled");
+  for (const key of ["e", "f", "ArrowRight", "o"]) await page.keyboard.press(key);
+  await page.waitForTimeout(600); // the deck changes slides after at most 400 ms
+  await expect(page.locator("dialog.de-dialog")).toBeVisible();
+  await expect(page).toHaveURL(/#2$/);
+  await expect(page.locator("body")).toHaveClass(/de-on/);
+  await expect(page.locator("body")).not.toHaveClass(/deck-overview/);
+  expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog.de-dialog")).toBeHidden();
+});
+
+test("a focused button in the thread keeps the focus while nothing changes", async ({ page }) => {
+  goLive();
+  await page.keyboard.press("ArrowRight");
+  await expect(page).toHaveURL(/#2$/);
+  await page.locator("#de-open").click();
+  await page.locator(field("input")).fill("make it blue");
+  await page.locator(".de-dialog .de-send").click();
+  const cancel = page.locator(".de-dialog .de-msg", { hasText: "make it blue" }).getByRole("button", { name: "Cancel" });
+  await cancel.focus();
+  await page.waitForResponse((r) => r.request().method() === "GET" && r.url().includes("/__deck/"));
+  await page.waitForResponse((r) => r.request().method() === "GET" && r.url().includes("/__deck/")); // the first one's state is shown by now
+  await expect(cancel).toBeFocused();
+});
+
+test("a save that fails while the dialog closes shows on the button, also after a reload, until it is saved", async ({ page }) => {
+  const open = page.locator("#de-open");
+  await open.click();
+  await page.locator(field("notes")).fill("a \u2014 b");
+  await page.locator(".de-dialog .de-close").click();
+  await expect(open).toHaveClass(/de-unsaved/);
+  await expect(open).toHaveAttribute("title", "Some text was not saved. Open the editor to save it again.");
+  await open.click();
+  await expect(page.locator(".de-dialog .de-error")).toContainText("em dash");
+  await page.locator(".de-dialog .de-close").click();
+  await page.reload();
+  await expect(open).toHaveClass(/de-unsaved/);
+  await page.keyboard.press("ArrowRight");
+  await expect(page).toHaveURL(/#2$/);
+  await open.hover();
+  await expect(open).toHaveAttribute("title", /not saved.*slide 1/);
+  await page.keyboard.press("ArrowLeft");
+  await expect(page).toHaveURL(/#1$/);
+  await open.click();
+  await page.locator(field("notes")).fill("a, b");
+  await reloads(page, () => page.locator(field("input")).focus());
+  await expect.poll(deckText).toContain("notes: a, b");
+  await expect(page.locator(field("notes"))).toHaveValue("a, b");
+  await expect(open).not.toHaveClass(/de-unsaved/);
+  await expect(open).toHaveAttribute("title", "Edit slide");
+});
+
+test("a save whose answer a reload cut off is no false alarm", async ({ page }) => {
+  await page.evaluate((key) => {
+    sessionStorage.setItem(`deck-editor:${key}`, "{}");
+    addEventListener("pagehide", () => {
+      const name = `deck-editor:${key}`;
+      const data = JSON.parse(sessionStorage.getItem(name)!);
+      sessionStorage.setItem(name, JSON.stringify({ ...data, drafts: { "notes:s-0002": { text: "old notes", base: "x", sent: true } } }));
+    });
+  }, KEY);
+  const read = page.waitForResponse((r) => r.url().includes("/__deck/"));
+  await page.reload();
+  await read;
+  await expect.poll(() => page.evaluate((key) => JSON.parse(sessionStorage.getItem(`deck-editor:${key}`)!).drafts, KEY)).toEqual({});
+  await expect(page.locator("#de-open")).not.toHaveClass(/de-unsaved/);
+});
+
+test("notes that were just emptied stay empty when the chapter goes live under the cursor", async ({ page }) => {
+  await holdReloads(page);
+  await page.keyboard.press("ArrowRight");
+  await expect(page).toHaveURL(/#2$/);
+  await page.locator("#de-open").click();
+  await expect(page.locator(field("notes"))).toHaveValue("old notes");
+  await page.locator(field("notes")).fill("");
+  goLive();
+  await expect(page.locator(".de-dialog .de-send")).toBeVisible();
+  await page.locator(field("input")).focus();
+  await expect.poll(deckText).not.toContain("old notes");
+  await expect(page.locator(field("notes"))).toHaveValue("");
+});
+
+test("text typed for a slide that was deleted meanwhile stays readable", async ({ page }) => {
+  await holdReloads(page);
+  await page.keyboard.press("End");
+  await expect(page).toHaveURL(/#4$/);
+  await page.locator("#de-open").click();
+  await page.locator(field("notes")).fill("precious");
+  writeDeck(deckText().replace(/\n---\nid: s-0004[\s\S]*$/, ""));
+  await expect(page.locator(".de-dialog")).toContainText("This slide is not in the deck any more.");
+  const kept = page.locator(".de-dialog textarea");
+  await expect(kept).toHaveValue("precious");
+  await expect(kept).not.toBeEditable();
+});
+
+test("holding E down switches the editor once", async ({ page }) => {
+  await page.keyboard.down("e");
+  await page.keyboard.down("e"); // a repeat
+  await page.keyboard.up("e");
+  await expect(page.locator("body")).not.toHaveClass(/de-on/);
 });

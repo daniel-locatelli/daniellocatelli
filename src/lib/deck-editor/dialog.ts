@@ -1,6 +1,6 @@
 import type { DeckState } from "../deck/actions";
 import { add, el, guard, messageRow, sendBox, type Ctx } from "./dom";
-import { chaptersOf, find, lf, needsIds, thread } from "./view";
+import { chaptersOf, find, lf, needsIds, thread, type Slide } from "./view";
 
 /** `id`: its slide. `again`: the button for a save that failed. */
 interface SavedField { area: HTMLTextAreaElement; again: HTMLElement; field: string; id: string; op: "notes" | "prompt"; server: string }
@@ -13,6 +13,8 @@ export class Dialog {
   private fields: SavedField[] = [];
   private body = el("div", { class: "de-body" });
   private list = el("ul", { class: "de-thread" });
+  /** The messages `list` shows. */
+  private listed = "";
   private title = el("span", { class: "de-pos" });
   private select = el("select", { "aria-label": "Chapter", onchange: () => void this.move() });
   private back = el("button", { type: "button", text: "‹", "aria-label": "Previous slide", onclick: () => this.step(-1) });
@@ -26,7 +28,13 @@ export class Dialog {
       errorLine, this.body));
     // Esc closes the dialog natively, without a blur that can be relied on.
     this.root.addEventListener("cancel", () => this.flush());
-    this.root.addEventListener("close", () => { this.openId = undefined; this.built = undefined; ctx.store.save({ dialog: undefined, focus: undefined }); });
+    this.root.addEventListener("close", () => {
+      if (this.root.open) return; // opened again before this event came
+      this.flush();
+      this.openId = undefined; this.built = undefined;
+      ctx.store.save({ dialog: undefined, focus: undefined });
+      ctx.showUnsaved();
+    });
     add(document.body, this.root);
   }
 
@@ -54,10 +62,8 @@ export class Dialog {
     }
     const at = find(s, this.openId);
     if (!at) {
-      this.built = undefined;
-      this.fields = [];
-      this.slideControls(false);
-      this.body.replaceChildren(el("p", { text: "This slide is not in the deck any more." }));
+      if (this.built !== "gone") this.gone(this.openId);
+      this.built = "gone";
       return;
     }
     this.slideControls(true);
@@ -67,9 +73,21 @@ export class Dialog {
       this.select.value = at.chapter.chapterId;
     }
     const mode = `${this.openId} ${at.chapter.live}`;
-    if (this.built !== mode) { this.build(at.chapter.live, at.slide.prompt); this.built = mode; }
+    if (this.built !== mode) { this.build(at.chapter.live, at.slide); this.built = mode; }
     for (const f of this.fields) this.sync(f, (f.op === "notes" ? at.slide.notes : at.slide.prompt) ?? "");
-    this.list.replaceChildren(...thread(s, this.openId).map((m) => messageRow(this.ctx, m)));
+    const messages = thread(s, this.openId);
+    const listed = JSON.stringify(messages);
+    if (listed !== this.listed) this.list.replaceChildren(...messages.map((m) => messageRow(this.ctx, m))); // else a focused button keeps the focus
+    this.listed = listed;
+  }
+
+  /** The slide was deleted: what was typed for it can still be copied. */
+  private gone(id: string): void {
+    const texts = [`input:${id}`, `notes:${id}`].flatMap((f) => this.ctx.store.draft(f)?.text || []);
+    this.fields = [];
+    this.slideControls(false);
+    this.body.replaceChildren(el("p", { text: "This slide is not in the deck any more." }),
+      ...texts.map((t) => el("textarea", { readonly: true, rows: "5", "aria-label": "Text that was not saved", text: t })));
   }
 
   /** Saves what was typed, each text once. The text of a failed save stays in the field and in the store. */
@@ -84,14 +102,16 @@ export class Dialog {
     // While a save is on its way the deck's text is about to change, so an equal text must go out too.
     if (text === f.server && !store.isSaving(f.field)) return store.accepted(f.field, text);
     store.markSent(f.field);
+    f.again.hidden = true;
     const ok = await store.saving(f.field, api.post("slides", { op: f.op, id: f.id, text }));
     if (ok) store.accepted(f.field, text);
     // The dialog may have built the field again since; `f.server` of the old one is out of date.
     const now = this.fields.find((x) => x.field === f.field);
     if (now) this.sync(now, ok && !ok.state ? text : now.server); // no state: saved, but the deck could not be read back
+    this.ctx.showUnsaved();
   }
 
-  private build(live: boolean, prompt: string | undefined): void {
+  private build(live: boolean, slide: Slide): void {
     const { ctx } = this;
     const id = this.openId!;
     this.fields = [];
@@ -99,7 +119,7 @@ export class Dialog {
       const area = el("textarea", { "data-de-field": field, placeholder, rows: op === "notes" ? "6" : "5", "aria-label": op === "notes" ? "Speaker notes" : "Draft prompt",
         oninput: () => { ctx.store.setDraft(field, area.value, f.server); again.hidden = true; }, onblur: () => this.flush() });
       const again = el("button", { type: "button", class: "de-link", text: "Save again", hidden: true, onclick: () => void this.save(f, area.value) });
-      const f: SavedField = { area, again, field, id, op, server: "" };
+      const f: SavedField = { area, again, field, id, op, server: lf(slide[op] ?? "") }; // right from the start: replacing a focused field saves at once
       this.fields.push(f);
       return el("div", {}, area, again);
     };
@@ -108,7 +128,7 @@ export class Dialog {
       ? sendBox(ctx, input, "Message to Claude about this slide (Ctrl+Enter sends)", () => thread(ctx.api.state!, id), (text) => ctx.api.post("message", { kind: "slide", id, text }))
       : saved("prompt", input, "Draft prompt: what should be on this slide? Saved when you leave the field.");
     this.body.replaceChildren(this.list,
-      ...(live && prompt ? [el("p", { class: "de-hint", text: "This slide still has a draft prompt; it goes out with Send in the overview." })] : []),
+      ...(live && slide.prompt ? [el("p", { class: "de-hint", text: "This slide still has a draft prompt; it goes out with Send in the overview." })] : []),
       box, el("div", { class: "de-label" }, "Speaker notes", saved("notes", `notes:${id}`, "Saved when you leave the field")));
   }
 

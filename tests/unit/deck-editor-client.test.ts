@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import * as V from "../../src/lib/deck-editor/view";
-import { Store } from "../../src/lib/deck-editor/store";
+import { Store, type Draft } from "../../src/lib/deck-editor/store";
 import { Api } from "../../src/lib/deck-editor/api";
 import type { DeckState } from "../../src/lib/deck/actions";
 
@@ -161,6 +161,38 @@ describe("store", () => {
   test("broken stored data is ignored", () => {
     const st = fakeStorage(); st.setItem("deck-editor:k", "{");
     assert.equal(new Store("k", st).data.enabled, true);
+  });
+});
+
+describe("sent drafts", () => {
+  const none = () => false;
+  const msg = (over: object) => ({ msgId: "m-1", kind: "slide", id: "s-0003", text: "make it blue", status: "queued", replies: [], canRevert: false, reverted: false, ...over }) as unknown as V.Msg;
+  const run = (drafts: Record<string, Draft>, s = state(), saving: (f: string) => boolean = none) => V.sentDrafts(s, drafts, saving);
+
+  test("a text that went out and is not in the deck is unsaved, with its slide number", () => {
+    assert.deepEqual(run({ "notes:s-0002": { text: "n", base: "", sent: true } }), { arrived: [], unsaved: [{ field: "notes:s-0002", slide: 2 }] });
+    assert.deepEqual(run({ "input:s-0001": { text: "new", base: "p", sent: true } }), { arrived: [], unsaved: [{ field: "input:s-0001", slide: 1 }] });
+  });
+  test("a text the deck has is arrived, also an emptied one and one with CRLF", () => {
+    const s = state(); s.chapters[0].slides[1].notes = "a\r\nb";
+    assert.deepEqual(run({ "notes:s-0002": { text: "a\nb", base: "", sent: true }, "notes:s-0001": { text: "", base: "x", sent: true }, "input:s-0001": { text: "p", base: "", sent: true } }, s),
+      { arrived: ["notes:s-0002", "notes:s-0001", "input:s-0001"], unsaved: [] });
+  });
+  test("typed but not sent, or being saved now, is neither", () => {
+    assert.deepEqual(run({ "notes:s-0001": { text: "n", base: "" } }), { arrived: [], unsaved: [] });
+    assert.deepEqual(run({ "notes:s-0001": { text: "n", base: "", sent: true } }, state(), (f) => f === "notes:s-0001"), { arrived: [], unsaved: [] });
+  });
+  test("a message has arrived only when a new one has its text", () => {
+    const drafts = { "input:s-0003": { text: "make it blue", base: "", sent: true, known: ["m-1"] } };
+    assert.deepEqual(run(drafts, state({ messages: [msg({})] })).unsaved, [{ field: "input:s-0003", slide: 3 }]);
+    assert.deepEqual(run(drafts, state({ messages: [msg({}), msg({ msgId: "m-2" })] })).arrived, ["input:s-0003"]);
+  });
+  test("a draft prompt that went out with its chapter has arrived", () => {
+    assert.deepEqual(run({ "input:s-0003": { text: "make it blue", base: "", sent: true } }, state({ messages: [msg({})] })).arrived, ["input:s-0003"]);
+  });
+  test("fields of the overview and slides that are gone are left alone", () => {
+    const d = { text: "x", base: "", sent: true };
+    assert.deepEqual(run({ "title:c-mmmm": d, "deck:all": d, "notes:s-9999": d }), { arrived: [], unsaved: [] });
   });
 });
 
