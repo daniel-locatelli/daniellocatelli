@@ -22,8 +22,8 @@ export async function getStaticPaths() {
     for (const deck of decks) {
       if (getEntryLocale(deck.id) !== locale) continue;
       const parentSlug = getDeckParentSlug(deck.id);
-      // Skip drafts (parent folder prefixed with "_").
-      if (parentSlug.startsWith("_")) continue;
+      // Drafts (parent folder prefixed with "_") have a page in dev and in `pnpm deck:present` only.
+      if (parentSlug.startsWith("_") && !import.meta.env.DEV && process.env.DECK_INCLUDE_DRAFTS !== "1") continue;
       paths.push({
         params: {
           locale: isDefault ? undefined : locale,

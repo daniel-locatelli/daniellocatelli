@@ -60,3 +60,6 @@ scripts/benchmark-results.json
 
 # Deck editor runtime state (log, staged slides, history, lock)
 .deck-work/
+
+dist-present/
+src/content/teaching/en/_e2e-*/

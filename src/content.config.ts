@@ -303,7 +303,11 @@ export const collections = {
   }),
   decks: defineCollection({
     loader: glob({
-      pattern: "**/deck.mdx",
+      // A draft deck (folder starting with "_") exists in dev and for `pnpm deck:present` only: its text,
+      // prompts included, would otherwise sit in the deployed Worker's data bundle.
+      pattern: import.meta.env?.DEV || process.env.DECK_INCLUDE_DRAFTS === "1"
+        ? "**/deck.mdx"
+        : ["**/deck.mdx", "!**/_*/deck.mdx"],
       base: "./src/content/teaching",
     }),
     schema: deckSchema,

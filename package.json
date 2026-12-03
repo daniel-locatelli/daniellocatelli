@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "astro dev",
     "start": "astro dev",
-    "build": "pnpm build:profile && pnpm check:decks && wrangler types && astro check && astro build && pnpm check:hexaplan-docs-leak",
+    "build": "pnpm build:profile && pnpm check:decks && wrangler types && astro check && astro build && pnpm check:hexaplan-docs-leak && pnpm check:deck-editor-leak",
+    "check:deck-editor-leak": "tsx src/scripts/check-deck-editor-leak.ts",
     "check:hexaplan-docs-leak": "tsx src/scripts/check-hexaplan-docs-leak.ts",
     "test:hexaplan-docs-fixtures": "node scripts/hexaplan-docs-fixture-build.mjs",
     "build:profile": "tsx src/scripts/generate-knowledge.ts",
