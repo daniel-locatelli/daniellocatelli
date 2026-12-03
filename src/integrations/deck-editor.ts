@@ -70,9 +70,14 @@ export function refuseWorkFiles(req: IncomingMessage, res: ServerResponse, next:
   res.end();
 }
 
+/** Writer plugins already stripped (the config may be resolved more than once, by this or another plugin instance). */
+const handled = new WeakSet<object>();
+
 /**
  * For a build that holds draft decks (`pnpm deck:present`). Every build points `wrangler deploy` at its own output
  * (.wrangler/deploy/config.json); this one must never be what gets deployed, so the hook that writes the pointer goes.
+ * Limit: `vite-plugin-cloudflare:config` also writes a pointer, in `buildApp`, when the build is assets-only
+ * (`output: "static"`). This does not stop that one; the check after the build in deck-present.ts does.
  */
 export function noDeployPointer(): Plugin {
   return {
@@ -80,10 +85,22 @@ export function noDeployPointer(): Plugin {
     apply: "build",
     configResolved(config) {
       const writer = config.plugins.find((p) => p.name === "vite-plugin-cloudflare:output-config");
-      if (!writer) throw new Error("deck:present: cannot find the plugin that writes the deploy pointer; a build with drafts is not safe");
+      if (writer && handled.has(writer)) return; // the same config resolved again
+      if (!writer || typeof (writer as { writeBundle?: unknown }).writeBundle !== "function") {
+        throw new Error("deck:present: cannot find the hook that writes the deploy pointer; a build with drafts is not safe");
+      }
       delete (writer as { writeBundle?: unknown }).writeBundle;
+      handled.add(writer);
     },
   };
+}
+
+/** Drafts may only be built into dist-present at the project root. The error text, or null when the build is fine. */
+export function presentBuildProblem(command: string, includeDrafts: string | undefined, outDir: URL, root: URL): string | null {
+  if (command !== "build" || includeDrafts !== "1") return null;
+  const want = new URL("dist-present/", root).href;
+  const got = outDir.href.endsWith("/") ? outDir.href : `${outDir.href}/`;
+  return got === want ? null : `DECK_INCLUDE_DRAFTS=1 builds drafts and may only go into dist-present/ at the project root, not ${outDir.href}`;
 }
 
 /** Dev-only API of the deck editor (docs/slides/AUTHORING.md). The API does not run in a build; a present build only drops the deploy pointer. */
@@ -92,6 +109,8 @@ export default function deckEditor(): AstroIntegration {
     name: "deck-editor",
     hooks: {
       "astro:config:setup": ({ command, config, injectScript, updateConfig }) => {
+        const problem = presentBuildProblem(command, process.env.DECK_INCLUDE_DRAFTS, config.outDir, config.root);
+        if (problem) throw new Error(problem);
         if (command === "build" && process.env.DECK_INCLUDE_DRAFTS === "1") updateConfig({ vite: { plugins: [noDeployPointer()] } });
         if (command !== "dev") return;
         injectScript("page", 'import "/src/lib/deck-editor/main.ts";');

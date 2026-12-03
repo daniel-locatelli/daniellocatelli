@@ -15,10 +15,16 @@ if (!slug || !existsSync(`src/content/teaching/${locale}/${slug}/deck.mdx`)) {
   console.error("usage: pnpm deck:present [locale/]<slug>   (no such deck)");
   process.exit(2);
 }
-const built = spawnSync("pnpm exec astro build --outDir dist-present", { stdio: "inherit", shell: true, env: { ...process.env, DECK_INCLUDE_DRAFTS: "1" } });
-if (existsSync(POINTER) && readFileSync(POINTER, "utf8").includes("dist-present")) { // noDeployPointer() did not do its work
+/** A pointer left by an earlier present build is removed, with the folder it names. Returns whether there was one. */
+function dropDraftPointer(): boolean {
+  if (!existsSync(POINTER) || !readFileSync(POINTER, "utf8").includes("dist-present")) return false;
   rmSync("dist-present", { recursive: true, force: true });
   rmSync(POINTER, { force: true });
+  return true;
+}
+if (dropDraftPointer()) console.error("deck:present: a deploy pointer left by an earlier present build named dist-present. Both are deleted.");
+const built = spawnSync("pnpm exec astro build --outDir dist-present", { stdio: "inherit", shell: true, env: { ...process.env, DECK_INCLUDE_DRAFTS: "1" } });
+if (dropDraftPointer()) { // noDeployPointer() did not do its work
   console.error("deck:present: the build pointed `wrangler deploy` at the drafts. Both are deleted; run `pnpm build` before any deploy.");
   process.exit(1);
 }
