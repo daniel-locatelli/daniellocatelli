@@ -9,7 +9,7 @@ export class Api {
   state: DeckState | null = null;
   private tail: Promise<unknown> = Promise.resolve();
   private waiting = 0;
-  constructor(private key: string, private hooks: Hooks, private fetcher: typeof fetch = (u, i) => fetch(u, i)) {}
+  constructor(private key: string, private hooks: Hooks, private fetcher: typeof fetch = (u, i) => fetch(u, i), private timeoutMs = 60000) {}
 
   /** Skipped while something else is under way: its answer carries the state. */
   async poll(): Promise<void> { if (!this.waiting) await this.refresh(); }
@@ -21,7 +21,7 @@ export class Api {
       const r = await this.send(action, body);
       if (r.error) {
         this.hooks.onError(r.error);
-        if (!r.done) await this.read();
+        if (!r.done) await this.read(false);
       }
       if (r.json?.state) this.take(r.json.state as DeckState);
       return r.done ? r.json! : null;
@@ -30,21 +30,28 @@ export class Api {
 
   private async send(action: string, body?: object): Promise<{ done: boolean; json?: Answer; error?: string }> {
     try {
-      const res = await this.fetcher(`/__deck/${this.key}${action && `/${action}`}`, body && {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+      const res = await this.fetcher(`/__deck/${this.key}${action && `/${action}`}`, {
+        signal: AbortSignal.timeout(this.timeoutMs),
+        ...(body && { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
       });
       const json = (await res.json()) as Answer;
       return { done: res.ok, json, error: json.error && `${json.error.message}` };
     } catch {
-      return { done: false, error: "no answer from the dev server; check the deck before trying again" };
+      return { done: false, error: body ? "no answer from the dev server; check the deck before trying again" : "no answer from the dev server" };
     }
   }
-  private async read(): Promise<void> {
+  /** `report` false: an error was reported already and must stay the message shown. */
+  private async read(report = true): Promise<void> {
     const r = await this.send("");
-    if (r.error) this.hooks.onError(r.error);
+    if (r.error && report) this.hooks.onError(r.error);
     if (r.json?.state) this.take(r.json.state as DeckState);
   }
-  private take(s: DeckState): void { this.state = s; this.hooks.onState(s); }
+  private take(s: DeckState): void {
+    this.state = s;
+    try { this.hooks.onState(s); } catch (e) {
+      this.hooks.onError(`the editor could not show the deck: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
   private queue<T>(fn: () => Promise<T>): Promise<T> {
     this.waiting++;
     const run = this.tail.then(fn).finally(() => { this.waiting--; });

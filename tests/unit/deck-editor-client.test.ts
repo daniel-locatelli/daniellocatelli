@@ -54,6 +54,15 @@ test("the slide of an insert without an answer is the only new one in its chapte
   assert.equal(V.inserted(state(), { chapterId: "c-mmmm", known: [] }), undefined);
 });
 
+test("thread, chapterMessages and statusText", () => {
+  const m = (o: object) => ({ msgId: "m", text: "t", status: "done", reverted: false, ...o });
+  const s = state({ messages: [m({ id: "s-0001", chapterId: "c-mmmm" }), m({ id: "s-0002", chapterId: "c-mmmm" }), m({ id: "s-0003", chapterId: "c-rrrr", status: "queued", reverted: true })] as unknown as DeckState["messages"] });
+  assert.equal(V.thread(s, "s-0001").length, 1);
+  assert.equal(V.chapterMessages(s, "c-mmmm").length, 2);
+  assert.equal(V.statusText(s.messages[0]), "done");
+  assert.equal(V.statusText(s.messages[2]), "reverted");
+});
+
 describe("store", () => {
   test("a draft survives, and goes away when the server has the text", () => {
     const st = fakeStorage();
@@ -82,6 +91,48 @@ describe("store", () => {
     assert.ok(s.draft("f"));
     s.dropArrived("f", [old, { msgId: "m-2", text: "make it blue" }]);
     assert.equal(s.draft("f"), undefined);
+  });
+  test("a draft typed back to the server's text stays while a save is pending", async () => {
+    const s = new Store("k", fakeStorage());
+    s.setDraft("f", "new", "old");
+    let land!: () => void;
+    const saving = s.saving("f", new Promise<void>((ok) => { land = ok; }));
+    assert.equal(s.isSaving("f"), true);
+    s.setDraft("f", "old", "old");
+    assert.deepEqual(s.field("f", "old"), { text: "old", dirty: true, stale: false });
+    land(); await saving;
+    assert.equal(s.isSaving("f"), false);
+    s.accepted("f", "new");
+    assert.deepEqual(s.draft("f"), { text: "old", base: "new" });
+  });
+  test("after a refused save the equal draft is dropped", async () => {
+    const s = new Store("k", fakeStorage());
+    s.setDraft("f", "old", "old");
+    await assert.rejects(s.saving("f", Promise.reject(new Error("refused"))), /refused/);
+    assert.equal(s.isSaving("f"), false);
+    assert.deepEqual(s.field("f", "old"), { text: "old", dirty: false, stale: false });
+    assert.equal(s.draft("f"), undefined);
+  });
+  test("two overlapping saves of one field count until both are done", async () => {
+    const s = new Store("k", fakeStorage());
+    let a!: () => void, b!: () => void;
+    const pa = s.saving("f", new Promise<string>((ok) => { a = () => ok("a"); }));
+    const pb = s.saving("f", new Promise<string>((ok) => { b = () => ok("b"); }));
+    a(); assert.equal(await pa, "a"); assert.equal(s.isSaving("f"), true);
+    b(); assert.equal(await pb, "b"); assert.equal(s.isSaving("f"), false);
+  });
+  test("line ends: a CRLF server text equals the textarea's LF text", () => {
+    const s = new Store("k", fakeStorage());
+    s.setDraft("f", "a\nb", "a\nb");
+    assert.deepEqual(s.field("f", "a\r\nb"), { text: "a\nb", dirty: false, stale: false });
+    assert.deepEqual(s.field("g", "x\r\ny"), { text: "x\ny", dirty: false, stale: false });
+    assert.equal(V.lf("a\r\nb\r\n"), "a\nb\n");
+  });
+  test("a storage that throws on write keeps the record in memory", () => {
+    const s = new Store("k", { getItem: () => null, setItem: () => { throw new Error("quota"); } });
+    s.setDraft("f", "x", "");
+    s.markSent("f");
+    assert.deepEqual(s.draft("f"), { text: "x", base: "", sent: true });
   });
   test("broken stored data is ignored", () => {
     const st = fakeStorage(); st.setItem("deck-editor:k", "{");
@@ -115,8 +166,56 @@ describe("api", () => {
     assert.equal((await api.post("message", {}))!.msgId, "m-1"); assert.match(seen[0], /YAML/);
   });
   test("no answer is an error, not a throw", async () => {
+    const seen: string[] = []; const calls: string[] = [];
+    const api = new Api("teaching/en/t", { onState: () => {}, onError: (m) => seen.push(m) }, async (_u, init) => { calls.push(init?.method ?? "GET"); throw new TypeError("Failed to fetch"); });
+    assert.equal(await api.post("undo", {}), null); assert.equal(seen.length, 1);
+    assert.deepEqual(calls, ["POST", "GET"]);
+  });
+  test("a request that never answers times out, says so, and the next one goes out", async () => {
+    const seen: string[] = []; let calls = 0;
+    const api = new Api("teaching/en/t", { onState: () => {}, onError: (m) => seen.push(m) }, (_u, init) => {
+      calls++;
+      assert.ok(init?.signal, "every request carries a timeout signal");
+      if (calls > 2) return Promise.resolve(reply(200, { state: state() }));
+      return new Promise<Response>((_ok, no) => init!.signal!.addEventListener("abort", () => no(init!.signal!.reason)));
+    }, 20);
+    assert.equal(await api.post("undo", {}), null);
+    assert.equal(seen.length, 1); assert.match(seen[0], /no answer/);
+    await api.refresh();
+    assert.ok(api.state);
+  });
+  test("an exception in onState does not reject an accepted POST", async () => {
     const seen: string[] = [];
-    const api = new Api("teaching/en/t", { onState: () => {}, onError: (m) => seen.push(m) }, async () => { throw new TypeError("Failed to fetch"); });
-    assert.equal(await api.post("undo", {}), null); assert.ok(seen.length >= 1);
+    const api = new Api("teaching/en/t", { onState: () => { throw new Error("boom"); }, onError: (m) => seen.push(m) }, async () => reply(200, { state: state(), id: "s-1" }));
+    assert.equal((await api.post("slides", {}))!.id, "s-1");
+    assert.match(seen[0], /the editor could not show the deck: boom/);
+  });
+  test("the refusal stays the message when the read after it fails too", async () => {
+    const seen: string[] = []; let n = 0;
+    const api = new Api("teaching/en/t", { onState: () => {}, onError: (m) => seen.push(m) }, async () =>
+      ++n === 1 ? reply(409, { error: { code: "bad", message: "no em dashes" } }) : Promise.reject(new TypeError("Failed to fetch")));
+    assert.equal(await api.post("message", {}), null);
+    assert.deepEqual(seen, ["no em dashes"]);
+  });
+  test("a failed GET does not say to check before trying again; a failed POST does", async () => {
+    const seen: string[] = [];
+    const api = new Api("teaching/en/t", { onState: () => {}, onError: (m) => seen.push(m) }, async () => { throw new TypeError("x"); });
+    await api.refresh();
+    assert.match(seen[0], /no answer from the dev server/); assert.doesNotMatch(seen[0], /trying again/);
+    await api.post("undo", {});
+    assert.match(seen[1], /check the deck before trying again/);
+  });
+  test("poll is skipped while a request is under way", async () => {
+    let calls = 0; let release!: () => void;
+    const api = new Api("teaching/en/t", { onState: () => {}, onError: () => {} }, async () => {
+      calls++; if (calls === 1) await new Promise<void>((ok) => { release = ok; });
+      return reply(200, { state: state() });
+    });
+    const p = api.post("undo", {});
+    await api.poll();
+    assert.equal(calls, 1);
+    release(); await p;
+    await api.poll();
+    assert.equal(calls, 2);
   });
 });

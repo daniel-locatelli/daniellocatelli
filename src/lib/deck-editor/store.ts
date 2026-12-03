@@ -1,3 +1,5 @@
+import { lf } from "./view";
+
 /**
  * `sent`: this very text went out, so nothing sends it again by itself; typing clears it.
  * `known`: for a message, the ids that were in the thread before it went out.
@@ -20,6 +22,8 @@ export interface Saved {
 export class Store {
   data: Saved;
   private name: string;
+  /** In memory only: fields with a save under way. */
+  private saves = new Map<string, number>();
   constructor(key: string, private storage: Pick<Storage, "getItem" | "setItem">) {
     this.name = `deck-editor:${key}`;
     const fresh: Saved = { enabled: true, overview: false, scroll: 0, drafts: {} };
@@ -27,7 +31,8 @@ export class Store {
   }
   save(change: Partial<Saved> = {}): void {
     Object.assign(this.data, change);
-    this.storage.setItem(this.name, JSON.stringify(this.data));
+    // A full storage must not stop a send half way: the record stays in memory.
+    try { this.storage.setItem(this.name, JSON.stringify(this.data)); } catch { /* only a reload loses it */ }
   }
   setDraft(field: string, text: string, base: string): void {
     const old = this.data.drafts[field];
@@ -50,12 +55,22 @@ export class Store {
     const d = this.data.drafts[field];
     if (d?.sent && messages.some((m) => m.text === d.text && !d.known?.includes(m.msgId))) this.drop(field);
   }
+  /** Counts `field` as being saved until `work` settles; passes the result or the rejection on. */
+  async saving<T>(field: string, work: Promise<T>): Promise<T> {
+    this.saves.set(field, (this.saves.get(field) ?? 0) + 1);
+    try { return await work; } finally {
+      const n = (this.saves.get(field) ?? 1) - 1;
+      if (n > 0) this.saves.set(field, n); else this.saves.delete(field);
+    }
+  }
+  isSaving(field: string): boolean { return this.saves.has(field); }
   draft(field: string): Draft | undefined { return this.data.drafts[field]; }
   drop(field: string): void { delete this.data.drafts[field]; this.save(); }
   /** What a saved field shows. `stale`: the server's text changed since the typing began. */
-  field(field: string, server: string): { text: string; dirty: boolean; stale: boolean } {
+  field(field: string, serverText: string): { text: string; dirty: boolean; stale: boolean } {
+    const server = lf(serverText);
     const d = this.data.drafts[field];
-    if (d && d.text === server) this.drop(field);
+    if (d && d.text === server && !this.isSaving(field)) this.drop(field);
     else if (d) return { text: d.text, dirty: true, stale: d.base !== server };
     return { text: server, dirty: false, stale: false };
   }
