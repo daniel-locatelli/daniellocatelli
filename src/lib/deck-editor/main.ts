@@ -2,6 +2,7 @@ import "./editor.css";
 import { Api } from "./api";
 import { Dialog } from "./dialog";
 import { add, el, guard, typing, type Ctx } from "./dom";
+import { Overview } from "./overview";
 import { Store } from "./store";
 import { deckKey, inserted, needsIds, sentDrafts } from "./view";
 
@@ -39,28 +40,43 @@ function start(key: string, deck: HTMLElement): void {
   setTimeout(typed, 3000);
 
   // --- UI ---
-  const errorLine = el("p", { class: "de-error", role: "alert", hidden: true });
-  /** An error that came while the dialog was closed is still there when it opens. */
+  // One line in the dialog and one in the overview's bar.
+  const errorLines = [0, 1].map(() => el("p", { class: "de-error", role: "alert", hidden: true }));
+  /** An error that came while neither was there to show it is still there when the dialog opens. */
   let unseen = false;
-  const error = (m: string) => { errorLine.textContent = m; errorLine.hidden = !m; unseen = !!m && !dialog.root.open; };
+  const error = (m: string) => {
+    for (const e of errorLines) { e.textContent = m; e.hidden = !m; }
+    unseen = !!m && !dialog.root.open && !overview.mounted;
+  };
+  const isOverview = () => document.body.classList.contains("deck-overview");
+  const busy = () => !!dialog.openId || isOverview();
   let checked = false;
   const api = new Api(key, {
     onError: error,
     onState: (s) => {
-      // Answers that a reload cut off. Once, before any field is built: later the open fields look after their own drafts.
-      if (!checked) for (const f of sentDrafts(s, store.data.drafts, (x) => store.isSaving(x)).arrived) store.drop(f);
+      // Answers that a reload cut off. Before any field is built, or while none is open: open fields look after their own drafts.
+      if (!checked || !busy()) for (const f of sentDrafts(s, store.data.drafts, (x) => store.isSaving(x)).arrived) store.drop(f);
       checked = true;
       if (dialog.openId === "?" && !needsIds(s)) {
         const id = s.chapters.flatMap((c) => c.slides)[current()]?.id;
         if (id) dialog.open(id);
       }
       dialog.update(s);
+      overview.update(s);
       showUnsaved();
       restore();
     },
   });
-  const ctx: Ctx = { api, store, active, error, showUnsaved, openDialog: (id) => { if (!unseen) error(""); unseen = false; dialog.open(id); if (!api.state) void api.refresh(); } };
-  const dialog = new Dialog(ctx, errorLine);
+  const ctx: Ctx = { api, store, active, error, showUnsaved, openDialog };
+  function openDialog(id: string): void {
+    if (!active()) return; // it would be invisible and block every click
+    if (!unseen) error("");
+    unseen = false;
+    dialog.open(id);
+    if (!api.state) void api.refresh();
+  }
+  const dialog = new Dialog(ctx, errorLines[0]);
+  const overview = new Overview(ctx, deck, errorLines[1]);
 
   const openHere = () => {
     ctx.openDialog(slides[current()]?.dataset.slideId ?? "?");
@@ -71,8 +87,11 @@ function start(key: string, deck: HTMLElement): void {
   function showUnsaved(): void {
     if (!api.state) return;
     const unsaved = sentDrafts(api.state, store.data.drafts, (f) => store.isSaving(f)).unsaved.map((u) => u.slide);
-    const others = [...new Set(unsaved)].filter((n) => n !== current() + 1);
-    const where = others.length ? ` It is on slide ${others.join(", ")}.` : "";
+    const others = [...new Set(unsaved)].filter((n) => n !== undefined && n !== current() + 1);
+    const places = [...(others.length ? [`on slide ${others.join(", ")}`] : []), ...(unsaved.includes(undefined) ? ["in the overview"] : [])];
+    const where = places.length ? ` It is ${places.join(" and ")}.` : "";
+    // The first state after a reload can be older than a save that was still under way, so look once more.
+    if (unsaved.length && !hud.classList.contains("de-unsaved")) setTimeout(() => { if (active() && !busy()) void api.poll(); }, 4000);
     const title = unsaved.length ? `Some text was not saved. Open the editor to save it again.${where}` : "Edit slide";
     hud.classList.toggle("de-unsaved", unsaved.length > 0);
     hud.title = title;
@@ -85,17 +104,26 @@ function start(key: string, deck: HTMLElement): void {
   function apply(): void {
     document.body.classList.toggle("de-on", active());
     if (!active() && dialog.root.open) dialog.close();
+    if (!active() || !isOverview()) overview.hide();
+    else if (!overview.mounted) { overview.show(); void api.refresh(); }
     // Texts that went out before a reload: ask the deck whether it has them.
     if (active() && !api.state && Object.values(store.data.drafts).some((d) => d.sent)) void api.poll();
   }
   document.addEventListener("fullscreenchange", apply);
+  let was = isOverview();
+  new MutationObserver(() => { if (isOverview() !== was) { was = !was; apply(); } }).observe(document.body, { attributeFilter: ["class"] });
   // A rebuilt list or field drops the focus to <body>, outside the dialog's own guard. Esc still closes the dialog.
   document.addEventListener("keydown", (e) => {
     if (dialog.root.open && !dialog.root.contains(e.target as Node)) e.stopImmediatePropagation();
   }, true);
   document.addEventListener("keydown", (e) => {
-    if (e.repeat || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key.toLowerCase() === "e") { store.save({ enabled: !store.data.enabled }); apply(); }
+    if (e.repeat || typing(e.target) || e.altKey) return; // text fields keep their own Ctrl+Z
+    const k = e.key.toLowerCase();
+    if (e.ctrlKey || e.metaKey) {
+      if (k === "z" && !e.shiftKey && active() && isOverview()) { e.preventDefault(); void overview.undoLast(); }
+      return;
+    }
+    if (k === "e") { store.save({ enabled: !store.data.enabled }); apply(); }
   });
 
   function restore(): void {
@@ -125,10 +153,12 @@ function start(key: string, deck: HTMLElement): void {
     });
   });
 
-  apply();
+  apply(); // mounts a restored overview and reads the state for it, or for texts that went out
   if (active() && restoring && store.data.dialog) dialog.open(store.data.dialog);
-  if (active() && (dialog.openId || store.data.overview)) void api.refresh();
-  else restoring = false;
-  const busy = () => !!dialog.openId || document.body.classList.contains("deck-overview");
+  if (dialog.openId && !overview.mounted) void api.refresh();
+  if (!dialog.openId && !overview.mounted) { // nothing to restore; else restore() ends it with the first state
+    restoring = false;
+    store.save({ insert: undefined }); // else a much later reload would open its slide
+  }
   setInterval(() => { if (active() && !document.hidden && busy()) void api.poll(); }, 3000);
 }

@@ -40,7 +40,11 @@ export function find(s: DeckState, id: string): { chapter: Chapter; slide: Slide
 }
 
 export const thread = (s: DeckState, id: string): Msg[] => s.messages.filter((m) => m.id === id);
+/** Everything in the chapter, the messages about its slides too. */
 export const chapterMessages = (s: DeckState, chapterId: string): Msg[] => s.messages.filter((m) => m.chapterId === chapterId);
+/** Only the messages about the chapter as a whole. */
+export const chapterThread = (s: DeckState, chapterId: string): Msg[] => chapterMessages(s, chapterId).filter((m) => m.kind === "chapter");
+export const deckMessages = (s: DeckState): Msg[] => s.messages.filter((m) => m.kind === "deck");
 
 /** `Style: new`: until the style is approved only the chapter sent first may send. */
 export const pilotBlocked = (s: DeckState, chapterId: string): boolean =>
@@ -67,21 +71,32 @@ export function inserted(s: DeckState, insert: { chapterId: string; known: strin
 export const statusText = (m: Msg): string => (m.reverted ? "reverted" : m.status);
 
 /**
- * The texts of the slide dialog that went out and are not being saved now. `arrived`: the deck or the thread has them.
- * `unsaved`: it does not; `slide` is the slide's number. A slide that is gone has neither: nothing can save its text.
+ * The texts that went out and are not being saved now. `arrived`: the deck or the thread has them. `unsaved`: it does not;
+ * `slide` is the slide's number, none for a field of the overview. A slide or chapter that is gone has neither: nothing can save its text.
  */
-export function sentDrafts(s: DeckState, drafts: Record<string, Draft>, saving: (field: string) => boolean): { arrived: string[]; unsaved: { field: string; slide: number }[] } {
+export function sentDrafts(s: DeckState, drafts: Record<string, Draft>, saving: (field: string) => boolean): { arrived: string[]; unsaved: { field: string; slide: number | undefined }[] } {
   const out: ReturnType<typeof sentDrafts> = { arrived: [], unsaved: [] };
   for (const [field, d] of Object.entries(drafts)) {
-    const [, kind, id] = field.match(/^(notes|input):(.*)$/) ?? [];
-    const slide = id && find(s, id)?.slide;
-    if (!slide || !d.sent || saving(field)) continue;
-    const inThread = kind === "input" && thread(s, id).some((m) => m.text === d.text && !d.known?.includes(m.msgId));
-    // `known` marks a message. A prompt of only white space is saved as none.
-    const inDeck = kind === "notes" ? lf(slide.notes ?? "") === d.text : !d.known && lf(slide.prompt ?? "") === (d.text.trim() ? d.text : "");
-    if (inThread || inDeck) out.arrived.push(field); else out.unsaved.push({ field, slide: slide.index + 1 });
+    if (!d.sent || saving(field)) continue;
+    const at = arrival(s, field, d);
+    if (at?.there) out.arrived.push(field); else if (at) out.unsaved.push({ field, slide: at.slide });
   }
   return out;
+}
+function arrival(s: DeckState, field: string, d: Draft): { there: boolean; slide?: number } | undefined {
+  const [, kind, id] = field.match(/^(notes|input|title|chapter|deck):(.*)$/) ?? [];
+  const isNew = (messages: Msg[]) => messages.some((m) => m.text === d.text && !d.known?.includes(m.msgId));
+  if (kind === "deck") return { there: isNew(deckMessages(s)) };
+  if (kind === "title" || kind === "chapter") {
+    const chapter = s.chapters.find((c) => c.chapterId === id);
+    return chapter && { there: kind === "title" ? chapter.title === d.text.trim() : isNew(chapterThread(s, id)) };
+  }
+  const slide = id && find(s, id)?.slide;
+  if (!slide) return undefined;
+  // `known` marks a message. A prompt of only white space is saved as none.
+  const there = kind === "notes" ? lf(slide.notes ?? "") === d.text
+    : isNew(thread(s, id)) || (!d.known && lf(slide.prompt ?? "") === (d.text.trim() ? d.text : ""));
+  return { there, slide: slide.index + 1 };
 }
 
 /** A textarea always gives LF; a deck can hold CRLF. */

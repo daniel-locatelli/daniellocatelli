@@ -1,5 +1,5 @@
 import type { DeckState } from "../deck/actions";
-import { add, el, guard, messageRow, sendBox, type Ctx } from "./dom";
+import { add, el, fill, guard, messageRow, sendBox, type Ctx } from "./dom";
 import { chaptersOf, find, lf, needsIds, thread, type Slide } from "./view";
 
 /** `id`: its slide. `again`: the button for a save that failed. */
@@ -13,8 +13,6 @@ export class Dialog {
   private fields: SavedField[] = [];
   private body = el("div", { class: "de-body" });
   private list = el("ul", { class: "de-thread" });
-  /** The messages `list` shows. */
-  private listed = "";
   private title = el("span", { class: "de-pos" });
   private select = el("select", { "aria-label": "Chapter", onchange: () => void this.move() });
   private back = el("button", { type: "button", text: "‹", "aria-label": "Previous slide", onclick: () => this.step(-1) });
@@ -76,9 +74,7 @@ export class Dialog {
     if (this.built !== mode) { this.build(at.chapter.live, at.slide); this.built = mode; }
     for (const f of this.fields) this.sync(f, (f.op === "notes" ? at.slide.notes : at.slide.prompt) ?? "");
     const messages = thread(s, this.openId);
-    const listed = JSON.stringify(messages);
-    if (listed !== this.listed) this.list.replaceChildren(...messages.map((m) => messageRow(this.ctx, m))); // else a focused button keeps the focus
-    this.listed = listed;
+    fill(this.list, messages, () => messages.map((m) => messageRow(this.ctx, m)));
   }
 
   /** The slide was deleted: what was typed for it can still be copied. */

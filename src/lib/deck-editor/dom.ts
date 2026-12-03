@@ -67,6 +67,16 @@ export function sendBox(ctx: Ctx, field: string, placeholder: string, thread: ()
   return box;
 }
 
+/** What `fill` put into each list. */
+const filled = new WeakMap<HTMLElement, string>();
+/** Builds the rows again only when `content` is not what `list` shows already; else a focused button would lose the focus. */
+export function fill(list: HTMLElement, content: unknown, rows: () => HTMLElement[]): void {
+  const now = JSON.stringify(content);
+  if (filled.get(list) === now) return;
+  filled.set(list, now);
+  list.replaceChildren(...rows());
+}
+
 export function messageRow(ctx: Ctx, m: Msg): HTMLElement {
   const row = el("li", { class: "de-msg" },
     el("span", { class: "de-chip", "data-status": m.reverted ? "reverted" : m.status, text: statusText(m) }),

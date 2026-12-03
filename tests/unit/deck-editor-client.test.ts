@@ -190,9 +190,27 @@ describe("sent drafts", () => {
   test("a draft prompt that went out with its chapter has arrived", () => {
     assert.deepEqual(run({ "input:s-0003": { text: "make it blue", base: "", sent: true } }, state({ messages: [msg({})] })).arrived, ["input:s-0003"]);
   });
-  test("fields of the overview and slides that are gone are left alone", () => {
+  test("a chapter title has arrived when the deck has it, as the server trims it", () => {
+    const drafts = { "title:c-mmmm": { text: " New ", base: "M", sent: true } };
+    assert.deepEqual(run(drafts), { arrived: [], unsaved: [{ field: "title:c-mmmm", slide: undefined }] });
+    const s = state(); s.chapters[0].title = "New";
+    assert.deepEqual(run(drafts, s), { arrived: ["title:c-mmmm"], unsaved: [] });
+  });
+  test("a chapter message and a deck message count only in their own thread", () => {
+    const d = { text: "make it blue", base: "", sent: true, known: [] };
+    const drafts = { "chapter:c-rrrr": d, "deck:all": d };
+    const slide = msg({ chapterId: "c-rrrr" });
+    const chapter = msg({ msgId: "m-2", kind: "chapter", id: undefined, chapterId: "c-rrrr" });
+    const deck = msg({ msgId: "m-3", kind: "deck", id: undefined });
+    assert.deepEqual(run(drafts, state({ messages: [slide] })), { arrived: [], unsaved: [{ field: "chapter:c-rrrr", slide: undefined }, { field: "deck:all", slide: undefined }] });
+    assert.deepEqual(run(drafts, state({ messages: [slide, chapter] })).arrived, ["chapter:c-rrrr"]);
+    assert.deepEqual(run(drafts, state({ messages: [slide, deck] })).arrived, ["deck:all"]);
+    const old = { ...d, known: ["m-2", "m-3"] };
+    assert.deepEqual(run({ "chapter:c-rrrr": old, "deck:all": old }, state({ messages: [chapter, deck] })).arrived, []);
+  });
+  test("slides and chapters that are gone are left alone", () => {
     const d = { text: "x", base: "", sent: true };
-    assert.deepEqual(run({ "title:c-mmmm": d, "deck:all": d, "notes:s-9999": d }), { arrived: [], unsaved: [] });
+    assert.deepEqual(run({ "title:c-9999": d, "chapter:c-9999": d, "notes:s-9999": d }), { arrived: [], unsaved: [] });
   });
 });
 

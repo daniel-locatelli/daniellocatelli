@@ -20,6 +20,7 @@ let n = 0;
 
 /** Writes the deck, waits until the server renders it, and opens it with a clean session. */
 export async function resetDeck(page: Page, slides = SLIDES): Promise<void> {
+  if (!/^title: /m.test(slides)) throw new Error("resetDeck: the slides need a `title:` line, the wait below looks for it");
   const name = `E2E ${process.pid}-${++n}`;
   await page.goto("about:blank"); // an open deck would reload by itself and interrupt the navigation below
   rmSync(WORK, { recursive: true, force: true });
