@@ -21,6 +21,8 @@ export class Overview {
   /** This page was rendered without ids: its slides cannot be matched to the state before the reload. */
   private unmatched = false;
   private undoing = false;
+  /** Inserts, new chapters and deletes under way: a second click before the answer would do it twice. */
+  private running = new Set<string>();
   private undo = el("button", { type: "button", onclick: () => void this.undoLast() });
   private approve = el("button", { type: "button", text: "Approve style", onclick: () => void this.ctx.api.post("approve-style", {}) });
   private quiet = el("span", { class: "de-hint", text: "No Claude is listening: messages wait until a session watches this deck." });
@@ -96,7 +98,7 @@ export class Overview {
   private buildBar(): void {
     const { ctx } = this;
     this.bar.replaceChildren(this.undo,
-      el("button", { type: "button", text: "New chapter", onclick: () => void ctx.api.post("slides", { op: "new-chapter", title: "New chapter" }) }),
+      el("button", { type: "button", text: "New chapter", onclick: (e) => void this.once("new-chapter", e, () => ctx.api.post("slides", { op: "new-chapter", title: "New chapter" })) }),
       this.approve, this.quiet, this.errorLine,
       sendBox(ctx, "deck:all", "Message about the whole deck, for example its style", () => V.deckMessages(ctx.api.state!), (text) => ctx.api.post("message", { kind: "deck", text })), this.deckLog);
   }
@@ -160,7 +162,7 @@ export class Overview {
   private add(chapterId: string): HTMLElement {
     let e = this.adds.get(chapterId);
     if (!e) {
-      e = guard(el("button", { type: "button", class: "deck-editor-ui de-add", "data-chapter": chapterId, "aria-label": "Add slide", text: "+", onclick: () => void this.insert(chapterId) }), "shortcuts");
+      e = guard(el("button", { type: "button", class: "deck-editor-ui de-add", "data-chapter": chapterId, "aria-label": "Add slide", text: "+", onclick: (x) => void this.once("insert", x, () => this.insert(chapterId)) }), "shortcuts");
       this.droppable(e, () => ({ chapterId, beforeId: undefined }));
       add(this.deck, e);
       this.adds.set(chapterId, e);
@@ -210,7 +212,16 @@ export class Overview {
     return guard(el("div", { class: "deck-editor-ui de-tile" },
       el("span", { class: "de-dot", title: "Has a draft prompt", text: "●" }), el("span", { class: "de-chip" }), grip,
       el("button", { type: "button", "aria-label": "Edit slide", title: "Edit slide", text: "✎", onclick: () => this.ctx.openDialog(id) }),
-      el("button", { type: "button", "aria-label": "Delete slide", title: "Delete slide (Undo brings it back)", text: "🗑", onclick: () => void this.ctx.api.post("slides", { op: "delete", id }) })), "shortcuts");
+      el("button", { type: "button", "aria-label": "Delete slide", title: "Delete slide (Undo brings it back)", text: "🗑", onclick: (e) => void this.once(`delete:${id}`, e, () => this.ctx.api.post("slides", { op: "delete", id })) })), "shortcuts");
+  }
+
+  /** Runs `work` unless the same work is under way; its button is disabled meanwhile. One insert at a time, in any chapter. */
+  private async once(key: string, e: Event, work: () => Promise<unknown>): Promise<void> {
+    if (this.running.has(key)) return;
+    const button = e.currentTarget as HTMLButtonElement;
+    this.running.add(key);
+    button.disabled = true;
+    try { await work(); } finally { this.running.delete(key); button.disabled = false; }
   }
 
   private droppable(e: HTMLElement, target: (e: DragEvent) => V.Target): void {

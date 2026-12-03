@@ -346,3 +346,69 @@ test("a mark from a state older than the save goes away by itself", async ({ pag
   expect(reads).toBe(2);
   expect(await page.evaluate((key) => JSON.parse(sessionStorage.getItem(`deck-editor:${key}`)!).drafts, KEY)).toEqual({});
 });
+
+/** Holds every POST to `action` until the returned function is called; `posts` counts them. */
+async function holdPosts(page: Page, action: string): Promise<{ posts: () => number; release: () => void }> {
+  let n = 0;
+  let release!: () => void;
+  const held = new Promise<void>((ok) => { release = ok; });
+  await page.route(`**/__deck/**/${action}`, async (r) => { n++; await held; await r.continue(); });
+  return { posts: () => n, release };
+}
+
+test("a double click on + inserts one slide and opens it", async ({ page }) => {
+  await holdReloads(page);
+  await page.keyboard.press("o");
+  const { posts, release } = await holdPosts(page, "slides");
+  await page.locator('.de-add[data-chapter="c-mmmm"]').dblclick();
+  release(); // requests go out one at a time, so a second post would only leave now
+  await expect.poll(deckText).toContain("New slide");
+  await expect(page.locator(".de-dialog [data-de-field^='notes:']")).toHaveAttribute("data-de-field", `notes:${added()}`);
+  await page.evaluate((k) => fetch(`/__deck/${k}`).then((r) => r.text()), KEY); // behind a second post, if there was one
+  expect(posts()).toBe(1);
+  expect(deckText().match(/New slide/g)).toHaveLength(1);
+});
+
+test("a double click on New chapter adds one chapter", async ({ page }) => {
+  await holdReloads(page);
+  await page.keyboard.press("o");
+  const { posts, release } = await holdPosts(page, "slides");
+  await page.getByRole("button", { name: "New chapter" }).dblclick();
+  release();
+  await expect.poll(deckText).toContain("chapter: New chapter");
+  await expect(page.locator(".de-head")).toHaveCount(4);
+  await page.evaluate((k) => fetch(`/__deck/${k}`).then((r) => r.text()), KEY);
+  expect(posts()).toBe(1);
+  expect(deckText().match(/chapter: New chapter/g)).toHaveLength(1);
+});
+
+test("a double click on Delete deletes once and shows no error", async ({ page }) => {
+  await holdReloads(page);
+  await page.keyboard.press("o");
+  const { posts, release } = await holdPosts(page, "slides");
+  await tile(page, "s-0004").getByRole("button", { name: "Delete slide" }).dblclick();
+  release();
+  await expect.poll(deckText).not.toContain("s-0004");
+  await expect(page.getByRole("button", { name: "Undo: delete slide" })).toBeEnabled();
+  await page.evaluate((k) => fetch(`/__deck/${k}`).then((r) => r.text()), KEY);
+  expect(posts()).toBe(1);
+  await expect(page.locator(".de-bar .de-error")).toBeHidden();
+});
+
+test("Ctrl+Z does nothing while the slide dialog is open over the overview", async ({ page }) => {
+  await holdReloads(page);
+  await page.keyboard.press("o");
+  await tile(page, "s-0004").getByRole("button", { name: "Delete slide" }).click();
+  await expect(page.getByRole("button", { name: "Undo: delete slide" })).toBeEnabled();
+  let undos = 0;
+  page.on("request", (r) => { if (r.url().endsWith("/undo")) undos++; });
+  await tile(page, "s-0002").getByRole("button", { name: "Edit slide" }).click();
+  await expect(page.locator("dialog.de-dialog")).toBeVisible();
+  for (const focus of [() => page.locator(".de-dialog .de-close").focus(), () => page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())]) {
+    await focus();
+    await page.keyboard.press("Control+z");
+  }
+  await page.evaluate((k) => fetch(`/__deck/${k}`).then((r) => r.text()), KEY); // what the keys sent would be out by now
+  expect(undos).toBe(0);
+  expect(deckText()).not.toContain("s-0004");
+});

@@ -714,6 +714,10 @@ The CLI (`node --import tsx src/scripts/deck.ts`) ends with one of these exit co
 | 9 | already-spliced: `get` on a message that already put this slide, do not apply it again |
 | 10 | locked, try again (also `message`) |
 
+### Known issue: the editor can be missing after two quick writes
+
+After two writes of a deck within about a second (two quick edits in the browser, or an agent writing just after one), `astro dev` may serve the deck page without the editor: the page works, but the ✎ button and the rest of the editor are not there, and reloading the page does not bring them back. They return after another change of a file under `src/`. Nothing is lost: the deck file and the edit log are written as usual. The likely cause is not confirmed: Astro's `core/app/dev/pipeline.js` finds a page's injected scripts by route object identity, and `astro:routes-updated` replaces the route objects.
+
 ## Related references
 
 - **Plugin source**: `src/lib/vite-presentation-slides.ts`

@@ -119,8 +119,8 @@ function start(key: string, deck: HTMLElement): void {
   document.addEventListener("keydown", (e) => {
     if (e.repeat || typing(e.target) || e.altKey) return; // text fields keep their own Ctrl+Z
     const k = e.key.toLowerCase();
-    if (e.ctrlKey || e.metaKey) {
-      if (k === "z" && !e.shiftKey && active() && isOverview()) { e.preventDefault(); void overview.undoLast(); }
+    if (e.ctrlKey || e.metaKey) { // no undo while the dialog hides the Undo button and its label
+      if (k === "z" && !e.shiftKey && active() && isOverview() && !dialog.root.open) { e.preventDefault(); void overview.undoLast(); }
       return;
     }
     if (k === "e") { store.save({ enabled: !store.data.enabled }); apply(); }
