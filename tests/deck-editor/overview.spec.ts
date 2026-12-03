@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { deckText, holdReloads, KEY, log, reloads, resetDeck, writeDeck } from "./fixture";
 
 /** Slide ids in the order the grid shows them. */
@@ -390,6 +391,41 @@ test("a double click on Delete deletes once and shows no error", async ({ page }
   release();
   await expect.poll(deckText).not.toContain("s-0004");
   await expect(page.getByRole("button", { name: "Undo: delete slide" })).toBeEnabled();
+  await page.evaluate((k) => fetch(`/__deck/${k}`).then((r) => r.text()), KEY);
+  expect(posts()).toBe(1);
+  await expect(page.locator(".de-bar .de-error")).toBeHidden();
+});
+
+test("a double click on Revert reverts once and shows no error", async ({ page }) => {
+  await holdReloads(page);
+  await page.keyboard.press("o");
+  // A finished message whose change is stored: the deck before and after are the same text, so taking it back is accepted.
+  const dir = `.deck-work/${KEY}/changes`;
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(`${dir}/c-0001.before.mdx`, deckText());
+  writeFileSync(`${dir}/c-0001.after.mdx`, deckText());
+  log({ type: "chapter-send", chapterId: "c-mmmm", chapter: "Method", msgs: [{ id: "s-0003", msgId: "m-rrrr", prompt: "x" }] });
+  log({ type: "spliced", msgId: "m-rrrr", id: "s-0003", previous: "", changeId: "c-0001" });
+  log({ type: "status", msgId: "m-rrrr", status: "done" });
+  await page.reload();
+  await expect(head(page, "c-mmmm")).toBeVisible(); // the overview stays open over a reload
+  await tile(page, "s-0003").getByRole("button", { name: "Edit slide" }).click();
+  const { posts, release } = await holdPosts(page, "revert");
+  await page.locator(".de-dialog").getByRole("button", { name: "Revert" }).dblclick();
+  release();
+  await expect(page.locator(".de-dialog .de-chip[data-status='reverted']")).toBeVisible();
+  await page.evaluate((k) => fetch(`/__deck/${k}`).then((r) => r.text()), KEY);
+  expect(posts()).toBe(1);
+  await expect(page.locator(".de-dialog .de-error")).toBeHidden();
+});
+
+test("a double click on Send chapter sends once and shows no error", async ({ page }) => {
+  await holdReloads(page);
+  await page.keyboard.press("o");
+  const { posts, release } = await holdPosts(page, "send-chapter");
+  await head(page, "c-mmmm").getByRole("button", { name: /^Send chapter/ }).dblclick();
+  release();
+  await expect(head(page, "c-mmmm")).toContainText("1 queued");
   await page.evaluate((k) => fetch(`/__deck/${k}`).then((r) => r.text()), KEY);
   expect(posts()).toBe(1);
   await expect(page.locator(".de-bar .de-error")).toBeHidden();

@@ -1,5 +1,5 @@
 import type { DeckState } from "../deck/actions";
-import { add, el, fill, guard, messageRow, sendBox, type Ctx } from "./dom";
+import { add, el, fill, guard, messageRow, once, sendBox, type Ctx } from "./dom";
 import { chaptersOf, find, lf, needsIds, thread, type Slide } from "./view";
 
 /** `id`: its slide. `again`: the button for a save that failed. */
@@ -155,4 +155,4 @@ export class Dialog {
 /** No id, no editing: the ids are written into deck.mdx only when Daniel asks for it. */
 export const setUp = (ctx: Ctx): HTMLElement => el("div", { class: "de-setup" },
   el("p", { text: "This deck has no slide ids yet. Setting it up writes an id onto every slide and chapter in deck.mdx; the slides look the same." }),
-  el("button", { type: "button", text: "Set up for editing", onclick: () => void ctx.api.post("slides", { op: "stamp" }) }));
+  el("button", { type: "button", text: "Set up for editing", onclick: (e) => void once("stamp", e, () => ctx.api.post("slides", { op: "stamp" })) }));

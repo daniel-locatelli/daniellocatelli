@@ -38,6 +38,18 @@ export function guard<T extends HTMLElement>(e: T, keys: "none" | "shortcuts" = 
   return e;
 }
 
+/** The actions under way, by key. */
+const running = new Set<string>();
+
+/** Runs `work` unless the same key is under way (a double click would send it twice); the button is disabled meanwhile. */
+export async function once(key: string, e: Event, work: () => Promise<unknown>): Promise<void> {
+  if (running.has(key)) return;
+  const button = e.currentTarget as HTMLButtonElement;
+  running.add(key);
+  button.disabled = true;
+  try { await work(); } finally { running.delete(key); button.disabled = false; }
+}
+
 /** The boxes with a send under way, by field. Such a box is used again: a new one could send its text a second time. */
 const pending = new Map<string, HTMLElement>();
 
@@ -81,8 +93,8 @@ export function messageRow(ctx: Ctx, m: Msg): HTMLElement {
   const row = el("li", { class: "de-msg" },
     el("span", { class: "de-chip", "data-status": m.reverted ? "reverted" : m.status, text: statusText(m) }),
     el("span", { class: "de-text", text: m.text }));
-  if (m.status === "queued") add(row, el("button", { type: "button", class: "de-link", text: "Cancel", onclick: () => void ctx.api.post("cancel", { msgId: m.msgId }) }));
-  if (m.canRevert) add(row, el("button", { type: "button", class: "de-link", text: "Revert", title: "Takes back this message's changes. Cannot be undone.", onclick: () => void ctx.api.post("revert", { msgId: m.msgId }) }));
+  if (m.status === "queued") add(row, el("button", { type: "button", class: "de-link", text: "Cancel", onclick: (e) => void once(`cancel:${m.msgId}`, e, () => ctx.api.post("cancel", { msgId: m.msgId })) }));
+  if (m.canRevert) add(row, el("button", { type: "button", class: "de-link", text: "Revert", title: "Takes back this message's changes. Cannot be undone.", onclick: (e) => void once(`revert:${m.msgId}`, e, () => ctx.api.post("revert", { msgId: m.msgId })) }));
   if (m.reason) add(row, el("p", { class: "de-reply", text: m.reason }));
   for (const r of m.replies) add(row, el("p", { class: "de-reply", text: r }));
   return row;

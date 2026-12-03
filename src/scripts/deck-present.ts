@@ -22,7 +22,7 @@ function dropDraftPointer(): boolean {
   rmSync(POINTER, { force: true });
   return true;
 }
-if (dropDraftPointer()) console.error("deck:present: a deploy pointer left by an earlier present build named dist-present. Both are deleted.");
+if (dropDraftPointer()) console.error("deck:present: a deploy pointer left by an earlier present build named dist-present. Both are deleted. Run `pnpm build` before any deploy.");
 const built = spawnSync("pnpm exec astro build --outDir dist-present", { stdio: "inherit", shell: true, env: { ...process.env, DECK_INCLUDE_DRAFTS: "1" } });
 if (dropDraftPointer()) { // noDeployPointer() did not do its work
   console.error("deck:present: the build pointed `wrangler deploy` at the drafts. Both are deleted; run `pnpm build` before any deploy.");
