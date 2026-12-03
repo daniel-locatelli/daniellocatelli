@@ -105,6 +105,30 @@ describe("store", () => {
     s.accepted("f", "new");
     assert.deepEqual(s.draft("f"), { text: "old", base: "new" });
   });
+  test("an accepted save does not drop a draft typed again while another save of the field is pending", async () => {
+    const s = new Store("k", fakeStorage());
+    let first!: () => void, second!: () => void;
+    s.setDraft("f", "new", "old"); s.markSent("f");
+    const a = s.saving("f", new Promise<void>((ok) => { first = ok; }));
+    s.setDraft("f", "old", "old"); s.markSent("f");
+    const b = s.saving("f", new Promise<void>((ok) => { second = ok; }));
+    s.setDraft("f", "new", "old");
+    first(); await a;
+    s.accepted("f", "new");
+    assert.deepEqual(s.draft("f"), { text: "new", base: "new" });
+    second(); await b;
+    s.accepted("f", "old");
+    assert.deepEqual(s.draft("f"), { text: "new", base: "old" });
+  });
+  test("a draft that equals the server's text is not stale while a save is pending", async () => {
+    const s = new Store("k", fakeStorage());
+    s.setDraft("f", "new", "old");
+    let land!: () => void;
+    const saving = s.saving("f", new Promise<void>((ok) => { land = ok; }));
+    assert.deepEqual(s.field("f", "new"), { text: "new", dirty: true, stale: false });
+    assert.deepEqual(s.field("f", "other"), { text: "new", dirty: true, stale: true });
+    land(); await saving;
+  });
   test("after a refused save the equal draft is dropped", async () => {
     const s = new Store("k", fakeStorage());
     s.setDraft("f", "old", "old");

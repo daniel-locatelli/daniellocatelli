@@ -16,6 +16,7 @@
     "astro": "astro",
     "test:unit": "tsx --test tests/unit/**/*.test.ts",
     "test:e2e": "playwright test",
+    "test:deck-editor": "playwright test -c playwright.deck.config.ts",
     "test:e2e:ui": "playwright test --ui",
     "validate:links": "tsx src/scripts/validate-internal-links.ts",
     "check:links:internal": "tsx src/scripts/check-links-internal.ts",

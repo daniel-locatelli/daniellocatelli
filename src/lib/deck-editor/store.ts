@@ -48,7 +48,8 @@ export class Store {
   accepted(field: string, text: string): void {
     const d = this.data.drafts[field];
     if (!d) return;
-    if (d.text === text) this.drop(field); else { d.base = text; this.save(); }
+    // Another save of the field still on its way would replace `text`, so an equal draft is still needed.
+    if (d.text === text && !this.isSaving(field)) this.drop(field); else { d.base = text; this.save(); }
   }
   /** A message whose answer was lost: gone from its box when the thread has a new message with its text. */
   dropArrived(field: string, messages: { msgId: string; text: string }[]): void {
@@ -71,7 +72,7 @@ export class Store {
     const server = lf(serverText);
     const d = this.data.drafts[field];
     if (d && d.text === server && !this.isSaving(field)) this.drop(field);
-    else if (d) return { text: d.text, dirty: true, stale: d.base !== server };
+    else if (d) return { text: d.text, dirty: true, stale: d.base !== server && d.text !== server };
     return { text: server, dirty: false, stale: false };
   }
 }

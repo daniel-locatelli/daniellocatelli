@@ -66,4 +66,4 @@ export function inserted(s: DeckState, insert: { chapterId: string; known: strin
 export const statusText = (m: Msg): string => (m.reverted ? "reverted" : m.status);
 
 /** A textarea always gives LF; a deck can hold CRLF. */
-export const lf = (text: string): string => text.split(String.fromCharCode(13, 10)).join(String.fromCharCode(10));
+export const lf = (text: string): string => text.replace(/\r\n/g, "\n");

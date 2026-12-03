@@ -74,8 +74,9 @@ export default function deckEditor(): AstroIntegration {
   return {
     name: "deck-editor",
     hooks: {
-      "astro:config:setup": ({ command, config, updateConfig }) => {
+      "astro:config:setup": ({ command, config, injectScript, updateConfig }) => {
         if (command !== "dev") return;
+        injectScript("page", 'import "/src/lib/deck-editor/main.ts";');
         const root = process.env.DECK_ROOT ?? fileURLToPath(config.root);
         updateConfig({
           vite: {

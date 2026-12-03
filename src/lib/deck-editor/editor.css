@@ -1,0 +1,26 @@
+body:not(.de-on) .deck-editor-ui { display: none; }
+.deck-editor-ui { font: 14px/1.4 system-ui, sans-serif; color: #e4e4e7; }
+.deck-editor-ui button { cursor: pointer; border-radius: 4px; background: #3f3f46; padding: 2px 8px; color: inherit; }
+.deck-editor-ui button:disabled { cursor: default; opacity: 0.4; }
+.deck-editor-ui textarea, .deck-editor-ui input, .deck-editor-ui select { width: 100%; border: 1px solid #52525b; border-radius: 4px; background: #18181b; padding: 4px 8px; color: inherit; font: inherit; }
+.deck-editor-ui :focus-visible { outline: 2px solid #4ade80; outline-offset: 1px; }
+.deck-editor-ui [hidden] { display: none !important; }
+button.de-hud { cursor: pointer; border-radius: 999px; background: rgb(0 0 0 / 0.5); padding: 6px 12px; font-size: 12px; color: rgb(255 255 255 / 0.6); }
+.de-dialog { margin: auto 16px auto auto; width: min(460px, 90vw); max-height: 92vh; overflow-y: auto; border: 1px solid #3f3f46; border-radius: 8px; background: #27272a; padding: 12px; }
+.de-dialog::backdrop { background: rgb(0 0 0 / 0.15); }
+.de-dialog header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.de-dialog .de-pos { white-space: nowrap; }
+.de-dialog .de-label { margin-top: 12px; }
+.de-thread { max-height: 34vh; overflow-y: auto; }
+.de-msg { margin-bottom: 8px; border-left: 2px solid #52525b; padding-left: 8px; overflow-wrap: anywhere; }
+.de-text, .de-reply { white-space: pre-wrap; }
+.de-reply { margin-left: 12px; color: #a1a1aa; }
+.de-chip { margin-right: 6px; border-radius: 999px; background: #52525b; padding: 0 8px; font-size: 11px; }
+.de-chip[data-status="working"] { background: #b45309; }
+.de-chip[data-status="done"] { background: #15803d; }
+.de-chip[data-status="failed"] { background: #b91c1c; }
+.deck-editor-ui button.de-link { background: none; text-decoration: underline; }
+.de-sendbox { display: flex; gap: 6px; }
+.de-error { margin: 4px 0; background: #7f1d1d; padding: 4px 8px; }
+.de-hint { color: #fbbf24; }
+.deck-editor-ui textarea.de-stale { border-color: #fbbf24; }
