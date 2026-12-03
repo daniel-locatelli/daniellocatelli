@@ -23,12 +23,10 @@ export async function resetDeck(page: Page, slides = SLIDES): Promise<void> {
   const name = `E2E ${process.pid}-${++n}`;
   await page.goto("about:blank"); // an open deck would reload by itself and interrupt the navigation below
   rmSync(WORK, { recursive: true, force: true });
-  // Vite's file watcher drops a change that comes a few ms after another one, here the save that ended the last test:
-  // the server then shows the older deck until the file is written again.
-  await expect(async () => {
-    writeDeck(head(name) + slides);
-    await expect.poll(async () => (await page.request.get(URL_PATH)).text(), { timeout: 5_000 }).toContain(name);
-  }).toPass({ timeout: 30_000 });
+  // The name is in the first slide too, and that is what the wait looks at: after two quick writes Astro sometimes keeps
+  // serving the older frontmatter (the page's <title>), though the slides are the new ones.
+  writeDeck(head(name) + slides.replace(/^title: .*$/m, `$& ${name}`));
+  await expect.poll(async () => (await (await page.request.get(URL_PATH)).text()).split('id="deck"')[1], { timeout: 30_000 }).toContain(name);
   // With no page connected, Vite keeps the reload for the next one that connects, right behind "connected".
   // Another tab takes it, else the test would begin in the middle of a reload.
   const tab = await page.context().newPage();

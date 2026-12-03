@@ -1,5 +1,7 @@
 import type { AstroIntegration } from "astro";
+import { readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { basename, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { handleDeck, refuseCaller, type DeckResponse } from "../lib/deck/handler";
 
@@ -69,6 +71,41 @@ export function refuseWorkFiles(req: IncomingMessage, res: ServerResponse, next:
   res.end();
 }
 
+type Listener = (path: string) => void;
+interface Watcher {
+  prependListener(event: "change" | "add", listener: Listener): unknown;
+  off(event: "change" | "add", listener: Listener): unknown;
+  emit(event: "change", path: string): unknown;
+}
+
+/**
+ * Vite's file watcher reports one change per file in 50 ms and drops the others, the last one too. Two quick writes of a
+ * deck (an edit and an agent, say) then left the page at the first. So after each event the deck is read again, and an
+ * event is sent only when its text is another one: each event reloads the page. Returns a function that ends it.
+ */
+export function announceMissedWrites(watcher: Watcher, content: string, delays = [100, 1000]): () => void {
+  const timers = new Map<string, NodeJS.Timeout[]>();
+  const read = (path: string) => { try { return readFileSync(path, "utf8"); } catch { return null; } }; // deleted, or held by another program
+  const clear = (path: string) => { timers.get(path)?.forEach(clearTimeout); timers.delete(path); };
+  const check: Listener = (path) => {
+    if (basename(path) !== "deck.mdx" || relative(content, path).startsWith("..")) return;
+    clear(path);
+    const text = read(path);
+    timers.set(path, delays.map((ms) => setTimeout(() => {
+      const now = read(path);
+      if (now !== null && now !== text) watcher.emit("change", path); // comes back here, and the checks start again
+    }, ms).unref()));
+  };
+  // Ahead of Vite and Astro: what they read is then never older than `text`.
+  watcher.prependListener("change", check);
+  watcher.prependListener("add", check);
+  return () => {
+    watcher.off("change", check);
+    watcher.off("add", check);
+    for (const path of [...timers.keys()]) clear(path);
+  };
+}
+
 /** Dev-only API of the deck editor (docs/slides/AUTHORING.md). Nothing here runs in a build. */
 export default function deckEditor(): AstroIntegration {
   return {
@@ -78,6 +115,8 @@ export default function deckEditor(): AstroIntegration {
         if (command !== "dev") return;
         injectScript("page", 'import "/src/lib/deck-editor/main.ts";');
         const root = process.env.DECK_ROOT ?? fileURLToPath(config.root);
+        /** By the client environment of each server: in a restart the new server starts before the old one closes. */
+        const stopChecks = new WeakMap<object, () => void>();
         updateConfig({
           vite: {
             // Vite adds CORS headers (and answers preflights) for localhost origins before any plugin runs, and the
@@ -92,7 +131,10 @@ export default function deckEditor(): AstroIntegration {
               configureServer(server) {
                 server.middlewares.use(refuseWorkFiles);
                 server.middlewares.use("/__deck", deckMiddleware(root));
+                stopChecks.set(server.environments.client, announceMissedWrites(server.watcher, join(fileURLToPath(config.srcDir), "content")));
               },
+              // In dev, Vite calls this when the server closes.
+              closeBundle() { stopChecks.get(this.environment)?.(); },
             }],
           },
         });
