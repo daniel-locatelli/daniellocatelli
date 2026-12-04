@@ -7,9 +7,10 @@
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { cancelMessage, chapterDump, deckState, postMessage, repair, saveNotes, sendChapter, stampDeck } from "../lib/deck/actions";
+import { adoptDeck, proposeChapters, type AdoptPlan } from "../lib/deck/adopt";
 import { appendLog, project, readLog, type NewEntry } from "../lib/deck/log";
 import { CHAPTER_ID, MSG_ID, repoRoot, resolveDeck, SLIDE_ID } from "../lib/deck/paths";
-import { EXIT, getSlide, insertAfter, putSlide, removeSlide, SpliceError } from "../lib/deck/splice";
+import { EXIT, getSlide, insertAfter, putSlide, readDeck, removeSlide, SpliceError } from "../lib/deck/splice";
 import { watchDeck } from "../lib/deck/watch";
 
 type LogReply = Extract<NewEntry, { type: "reply" }>;
@@ -18,8 +19,9 @@ class CliError extends Error { constructor(public exit: number, message: string)
 
 const USAGE = `usage: deck <command> <deck key> ...
   watch | get | put | insert-after | delete | log | status | state | chapter |
-  send-chapter | message | notes | cancel | repair | stamp   (see the plan's CLI table)
+  send-chapter | message | notes | cancel | repair | stamp | adopt | sketch-check   (see the plan's CLI table)
 stamp writes the missing slide and chapter ids and prints {"changed":true|false}; run it first on a deck without ids.
+adopt <key> stamps missing ids and prints chapter proposals; adopt <key> --apply <plan.json> ({"chapters":[{"id","title"}],"style"}) opens those chapters and sets Style:, refusing any other change.
 exit codes beyond the table: 9 = already-spliced (get on a message that already put this slide: do not apply it again); 10 = locked, try again (also message); 1 = uncoded error (message on stderr); 2 = bad or missing args, or an unknown message.
 Agents and scripts run 'node --import tsx src/scripts/deck.ts' directly: 'pnpm deck' adds its own lines to stdout.`;
 
@@ -38,7 +40,7 @@ async function main(): Promise<void> {
     options: {
       msg: { type: "string" }, imports: { type: "string" }, status: { type: "string" }, reason: { type: "string" },
       reply: { type: "string" }, chapter: { type: "string" }, slide: { type: "string" }, deck: { type: "boolean" },
-      history: { type: "boolean" }, clear: { type: "boolean" }, interval: { type: "string" },
+      history: { type: "boolean" }, clear: { type: "boolean" }, interval: { type: "string" }, apply: { type: "string" },
     },
     });
   } catch (e) { throw new CliError(2, (e as Error).message); }
@@ -141,6 +143,19 @@ async function main(): Promise<void> {
     case "stamp":
       print({ changed: await stampDeck(ref) });
       return;
+    case "adopt": {
+      if (values.apply) {
+        let plan: AdoptPlan;
+        try { plan = JSON.parse(readFileSync(values.apply, "utf8")) as AdoptPlan; }
+        catch (e) { throw new CliError(2, `--apply: ${(e as Error).message}`); }
+        if (!Array.isArray(plan?.chapters)) throw new CliError(2, "--apply: the file needs a 'chapters' array");
+        print(await adoptDeck(ref, plan));
+        return;
+      }
+      await stampDeck(ref);
+      print(proposeChapters(readDeck(ref)));
+      return;
+    }
     default:
       throw new CliError(2, USAGE);
   }
