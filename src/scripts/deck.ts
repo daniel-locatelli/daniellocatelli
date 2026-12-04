@@ -146,7 +146,8 @@ async function main(): Promise<void> {
       print({ changed: await stampDeck(ref) });
       return;
     case "adopt": {
-      if (values.apply) {
+      if (values.apply !== undefined) {
+        if (!values.apply) throw new CliError(2, "--apply: needs a plan file path");
         let plan: AdoptPlan;
         try { plan = JSON.parse(readFileSync(values.apply, "utf8")) as AdoptPlan; }
         catch (e) { throw new CliError(2, `--apply: ${(e as Error).message}`); }

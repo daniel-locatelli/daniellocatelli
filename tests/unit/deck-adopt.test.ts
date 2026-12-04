@@ -1,6 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { tempDeck } from "./deck-helpers";
 import { adoptDeck, adoptedDeck, proposeChapters, stripAdoption } from "../../src/lib/deck/adopt";
 import * as B from "../../src/lib/deck/blocks";
@@ -82,5 +83,15 @@ describe("adoptDeck", () => {
     const after = B.parseDeck(readFileSync(ref.file, "utf8"));
     assert.equal(stripAdoption(after), stripAdoption(before));
     assert.equal(B.chaptersOf(after)[1].title, "Method");
+  });
+});
+
+describe("deck adopt CLI", () => {
+  test("an empty --apply is bad input (exit 2), not a plain adopt", () => {
+    const ref = tempDeck(DECK);
+    const r = spawnSync(process.execPath, ["--import", "tsx", "src/scripts/deck.ts", "adopt", ref.key, "--apply", ""], { encoding: "utf8", env: { ...process.env, DECK_ROOT: ref.root } });
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /--apply/);
+    assert.equal(readFileSync(ref.file, "utf8"), DECK);
   });
 });
