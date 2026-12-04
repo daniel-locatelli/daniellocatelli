@@ -459,7 +459,7 @@ export default function HeroChat({ modelName, labels }: HeroChatProps) {
                 onMouseEnter={preload}
                 onFocus={preload}
                 disabled={isLoading}
-                className="rounded-full border border-zinc-700 px-4 py-2 text-sm leading-tight text-balance text-zinc-100 transition-colors hover:border-green-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-400 disabled:cursor-not-allowed disabled:opacity-50"
+                className="cursor-pointer rounded-full border border-zinc-700 px-4 py-2 text-sm leading-tight text-balance text-zinc-100 transition-colors hover:border-green-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-400 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {question}
               </button>
