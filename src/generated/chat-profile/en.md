@@ -51,8 +51,9 @@ Creating Grasshopper scripts to automatically extract manufacturing data from co
 ### PhD Candidate
 Gramazio Kohler Research, ETH Zurich | Zurich, Switzerland | July 2026 – current | https://gramaziokohler.arch.ethz.ch/
 - Computational design-to-fabrication for timber plate building systems.
-- Part of the CEDD project, funded by the Swiss National Science Foundation (SNSF).
-- Exploring how AI (large language models and agents) can support the design process, from early design exploration to fabrication-ready data.
+- My research focuses more and more on how AI (large language models and agents) can support architects and engineers, from early design exploration to fabrication-ready data.
+- Part of CEDD ("Connecting physical engineering and digital design"), a Swiss National Science Foundation (SNSF) project running from 2026 to 2029. It is a partnership between Gramazio Kohler Research and the Chair of Timber Structures at ETH Zurich. The project develops simplified edge-to-edge connections for cross-laminated timber (CLT) folded plates and panelized shells.
+- The project combines physical testing and numerical simulation of the joints with digital tooling. My part extends the open-source compas_timber framework to automate the design and detailing of these structures and to output fabrication-ready files for CNC and robotic machining.
 
 ### Research Associate
 Munich University of Applied Sciences | Munich, Germany | February 2025 – June 2026 | https://hm.edu/forschungsprojekte_de/forschungsprojekt_detail_9856.de.html
