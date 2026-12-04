@@ -11,6 +11,7 @@ import { adoptDeck, proposeChapters, type AdoptPlan } from "../lib/deck/adopt";
 import { appendLog, project, readLog, type NewEntry } from "../lib/deck/log";
 import { CHAPTER_ID, MSG_ID, repoRoot, resolveDeck, SLIDE_ID } from "../lib/deck/paths";
 import { EXIT, getSlide, insertAfter, putSlide, readDeck, removeSlide, SpliceError } from "../lib/deck/splice";
+import { sketchProblems } from "../lib/deck/sketch";
 import { watchDeck } from "../lib/deck/watch";
 
 type LogReply = Extract<NewEntry, { type: "reply" }>;
@@ -22,6 +23,7 @@ const USAGE = `usage: deck <command> <deck key> ...
   send-chapter | message | notes | cancel | repair | stamp | adopt | sketch-check   (see the plan's CLI table)
 stamp writes the missing slide and chapter ids and prints {"changed":true|false}; run it first on a deck without ids.
 adopt <key> stamps missing ids and prints chapter proposals; adopt <key> --apply <plan.json> ({"chapters":[{"id","title"}],"style"}) opens those chapters and sets Style:, refusing any other change.
+sketch-check <key> prints {"problems":[...]}; exit 11 when the sketch is incomplete.
 exit codes beyond the table: 9 = already-spliced (get on a message that already put this slide: do not apply it again); 10 = locked, try again (also message); 1 = uncoded error (message on stderr); 2 = bad or missing args, or an unknown message.
 Agents and scripts run 'node --import tsx src/scripts/deck.ts' directly: 'pnpm deck' adds its own lines to stdout.`;
 
@@ -154,6 +156,12 @@ async function main(): Promise<void> {
       }
       await stampDeck(ref);
       print(proposeChapters(readDeck(ref)));
+      return;
+    }
+    case "sketch-check": {
+      const problems = sketchProblems(readDeck(ref));
+      print({ problems });
+      if (problems.length) process.exitCode = 11;
       return;
     }
     default:
