@@ -4,7 +4,9 @@ import { env as cfEnv } from "cloudflare:workers";
 import {
   DevModelAPIAlias,
   ProdModelAPIAlias,
+  CHAT_EFFORT,
   getSystemPrompt,
+  supportsEffort,
 } from "@/config/ai";
 import { formatUrlsAsMarkdown } from "@/lib/chat-markdown";
 import { profileFor } from "@/lib/chat-profiles";
@@ -98,17 +100,22 @@ export const POST: APIRoute = async ({ request }) => {
       ? [DevModelAPIAlias]
       : (kvOverride ?? [...ProdModelAPIAlias]);
 
-    const params = {
-      max_tokens: 1536,
+    // max_tokens covers the model's thinking as well as the answer.
+    const params = (model: string) => ({
+      model,
+      max_tokens: 4096,
       system: getSystemPrompt(profile),
       messages: [{ role: "user" as const, content: question }],
-    };
+      ...(supportsEffort(model)
+        ? { output_config: { effort: CHAT_EFFORT } }
+        : {}),
+    });
 
     if (wantsStream) {
       // Commit to a model only once its stream has produced its first event,
       // so a failing model still falls through to the next one.
       for (const model of modelsToTry) {
-        const stream = anthropic.messages.stream({ ...params, model });
+        const stream = anthropic.messages.stream(params(model));
         const events = stream[Symbol.asyncIterator]();
         try {
           await events.next();
@@ -161,7 +168,7 @@ export const POST: APIRoute = async ({ request }) => {
 
     for (const model of modelsToTry) {
       try {
-        msg = await anthropic.messages.create({ ...params, model });
+        msg = await anthropic.messages.create(params(model));
         if (import.meta.env.DEV) {
           const u = msg.usage;
           console.log(
@@ -185,10 +192,11 @@ export const POST: APIRoute = async ({ request }) => {
       );
     }
 
-    let answer =
-      msg.content[0].type === "text"
-        ? msg.content[0].text
-        : "I'm sorry, I couldn't process that.";
+    // Thinking blocks come before the answer, so find the text block.
+    const textBlock = msg.content.find((b) => b.type === "text");
+    let answer = textBlock
+      ? textBlock.text
+      : "I'm sorry, I couldn't process that.";
 
     // Post-process to ensure all URLs are in markdown format
     answer = formatUrlsAsMarkdown(answer);

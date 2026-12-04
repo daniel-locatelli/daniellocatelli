@@ -1,13 +1,27 @@
-export const DevModelName = "Claude Haiku 4.5";
-export const ProdModelName = "Claude Haiku 4.5";
+export const DevModelName = "Claude Opus 5.5";
+export const ProdModelName = "Claude Opus 5.5";
 
-export const DevModelAPIAlias = "claude-haiku-4-5-20251001";
+export const DevModelAPIAlias = "claude-opus-5-5";
 
+/** Tried in order; a model that errors falls through to the next. */
 export const ProdModelAPIAlias = [
-  "claude-haiku-4-5-20251001",
+  "claude-opus-5-5",
   "claude-sonnet-5",
-  "claude-opus-5",
+  "claude-haiku-4-5-20251001",
 ];
+
+/**
+ * Opus 5.5 always thinks; effort is the only dial (its default is medium).
+ * A portfolio Q&A answers from the profile in the prompt, so low keeps the
+ * wait before the first word short.
+ */
+export const CHAT_EFFORT = "low" as const;
+
+/** Models that accept `output_config.effort`; others (Haiku 4.5) 400 on it. */
+export const supportsEffort = (model: string): boolean =>
+  /^claude-(opus|sonnet|haiku|fable|mythos)-5|^claude-opus-4-[5-8]|^claude-sonnet-4-6/.test(
+    model,
+  );
 
 export const MODEL_FAMILY_PRIORITY = ["haiku", "sonnet", "opus"] as const;
 
