@@ -56,7 +56,7 @@ src/
 - **German text:** follow `docs/i18n/de.md` (Sie, ß, its glossary) and record review decisions in its Corrections table.
 - **Path aliases:** Use `@/components/*`, `@/assets/*`, `@/config/*`, `@/layouts/*`, `@/utils`, `@/types`, `@/site-config` (defined in tsconfig.json).
 - **Components:** Astro components (`.astro`) for static content, React components (`.tsx`) for interactivity (e.g., `HeroChat.tsx`).
-- **Slide authoring:** Decks live at `src/content/teaching/<locale>/<slug>/deck.mdx`. See `docs/slides/AUTHORING.md` for the full schema. **Default to YAML fences for simple slides; drop to JSX (`<Slide>`/`<SlideImage>`/`<SlideVideo>`/`<SlideImageRow>`) only for overlays, multiple positioned children, or custom layouts.** Background image (full-bleed) is the top-level `image:` field; foreground positioned content currently requires JSX. The YAML plugin lives at `src/lib/vite-presentation-slides.ts`.
+- **Slide authoring:** Decks live at `src/content/teaching/<locale>/<slug>/deck.mdx`. See `docs/slides/AUTHORING.md` for the full schema. **Default to YAML fences for simple slides; drop to JSX (`<Slide>`/`<SlideImage>`/`<SlideVideo>`/`<SlideImageRow>`) only for overlays, multiple positioned children, or custom layouts.** Background image (full-bleed) is the top-level `image:` field; foreground positioned content currently requires JSX. The YAML plugin lives at `src/lib/vite-presentation-slides.ts`. To make, sketch or change a deck with Claude, or to act on prompts from the dev deck editor, use the `creating-presentations` skill; it does not edit `deck.mdx` by hand while the editor is in use.
 
 ## Agent Skills
 
