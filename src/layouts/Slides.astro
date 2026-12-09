@@ -8,6 +8,8 @@ import { getLocale } from "src/lib/routes-helpers";
 interface Props {
   meta: SiteMeta;
   exitHref?: string;
+  /** Deck folder name without a leading underscore; selects src/components/decks/<key>/scene.ts. */
+  deckKey?: string;
 }
 
 const locale = getLocale(Astro.params, Astro.url);
@@ -24,6 +26,7 @@ const {
     alternateLocales,
   },
   exitHref,
+  deckKey,
 } = Astro.props;
 ---
 
@@ -47,7 +50,7 @@ const {
     class="m-0 h-svh max-h-svh w-screen max-w-none overflow-hidden bg-black p-0 text-zinc-100"
     style="font-family: 'Montserrat', sans-serif; padding: 0; max-width: none; margin: 0;"
   >
-    <main id="deck" class="relative h-svh w-screen">
+    <main id="deck" class="relative h-svh w-screen" data-deck-key={deckKey}>
       <slot />
     </main>
 
@@ -329,10 +332,64 @@ const {
   #deck-presenter-btn[aria-pressed="true"] {
     color: rgb(74 222 128);
   }
+  /* 3D scene behind scene slides (src/lib/deck-scene). The container is
+     created by initDeckScene only on decks with scene slides. */
+  #deck-scene {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    transition: opacity 0.5s ease;
+  }
+  #deck-scene.is-hidden {
+    opacity: 0;
+  }
+  #deck-scene canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .deck-scene-labels {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+  .deck-scene-label {
+    position: absolute;
+    left: 0;
+    top: 0;
+    white-space: nowrap;
+    font-size: clamp(11px, 0.9vw, 16px);
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    color: #4ade80;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+  }
+  .deck-scene-label.is-link {
+    color: #bbf7d0;
+    font-size: clamp(10px, 0.75vw, 14px);
+  }
+  .deck-scene-label.is-lit {
+    opacity: 1;
+  }
+  body.has-scene .slide[data-scene-clear] {
+    background-color: transparent;
+  }
+  body.deck-overview #deck-scene {
+    display: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #deck-scene,
+    .deck-scene-label {
+      transition: none;
+    }
+  }
 </style>
 
 <script>
   import { setupTooltips } from "@/lib/tooltips-client";
+  import { initDeckScene } from "@/lib/deck-scene/client";
   setupTooltips();
 
   async function prefetchAll() {
@@ -638,6 +695,9 @@ const {
           else v.pause();
         });
       });
+      document.dispatchEvent(
+        new CustomEvent("deck:slidechange", { detail: { slide: slides[index] } }),
+      );
       if (currentEl) currentEl.textContent = String(index + 1);
       if (notesPanel) {
         const notes = slides[index].querySelector("[data-slide-notes]");
@@ -848,6 +908,7 @@ const {
     render(index, false);
     // Flash the HUD once on load so first-time visitors discover the controls.
     showHud();
+    initDeckScene();
   }
 
   function toggleFullscreen() {

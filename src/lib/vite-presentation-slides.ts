@@ -80,6 +80,7 @@ const KNOWN_FIELDS: ReadonlySet<string> = new Set([
   "chapter",
   "chapterId",
   "prompt",
+  "scene",
 ]);
 
 const ENUM_VALUES: Record<string, readonly string[]> = {
@@ -428,6 +429,34 @@ function validateImagesArray(
   });
 }
 
+const SCENE_KEYS = ["view", "lit", "links"] as const;
+
+// `scene:` names a state of the deck's 3D scene (src/components/decks/<deck>/scene.ts).
+// Ids are checked against that file by tests/unit/deck-scene-decks.test.ts and
+// the dev console, since the plugin does not load it.
+function validateSceneBlock(block: unknown, push: (message: string) => void): void {
+  if (!block || typeof block !== "object" || Array.isArray(block)) {
+    push(`scene: must be an object with a 'view' field, e.g. scene: { view: overview }.`);
+    return;
+  }
+  const obj = block as Record<string, unknown>;
+  for (const key of Object.keys(obj)) {
+    if (!(SCENE_KEYS as readonly string[]).includes(key)) {
+      push(`scene: unknown field '${key}'. Allowed: ${SCENE_KEYS.join(", ")}.`);
+    }
+  }
+  if (typeof obj.view !== "string" || obj.view === "") {
+    push(`scene: 'view' is required and must be a view name from the deck's scene.ts.`);
+  }
+  for (const key of ["lit", "links"] as const) {
+    const v = obj[key];
+    if (v === undefined || v === "all") continue;
+    if (!Array.isArray(v) || v.some((x) => typeof x !== "string")) {
+      push(`scene.${key} must be a list of ids or "all".`);
+    }
+  }
+}
+
 export function validateSlide(
   config: Record<string, unknown>,
   ctx: { file: string; line: number },
@@ -486,6 +515,10 @@ export function validateSlide(
   // slideVideo: nested block validation
   if (config.slideVideo !== undefined) {
     validateSlideVideoBlock(config.slideVideo, push);
+  }
+
+  if (config.scene !== undefined) {
+    validateSceneBlock(config.scene, push);
   }
 
   // images: optional array validation

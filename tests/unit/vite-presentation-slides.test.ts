@@ -161,3 +161,38 @@ describe("YAML→JSX transform — component imports", () => {
     assert.doesNotMatch(out.code, /import SlideMarkdown|import SlideImage|import SlideVideo/);
   });
 });
+
+describe("validateSlide — scene", () => {
+  test("accepts view, lit, links", () => {
+    const errors = validateSlide(
+      { scene: { view: "desk", lit: ["macmini"], links: "all" } },
+      ctx,
+    );
+    assert.deepEqual(errors, []);
+  });
+  test("view is required", () => {
+    const errors = validateSlide({ scene: { lit: ["a"] } }, ctx);
+    assert.ok(errors.some((e) => e.message.includes("scene: 'view'")));
+  });
+  test("lit must be a list or 'all'", () => {
+    const errors = validateSlide({ scene: { view: "v", lit: "macmini" } }, ctx);
+    assert.ok(errors.some((e) => e.message.includes("scene.lit")));
+  });
+  test("unknown key inside scene", () => {
+    const errors = validateSlide({ scene: { view: "v", camera: 1 } }, ctx);
+    assert.ok(errors.some((e) => e.message.includes("unknown field 'camera'")));
+  });
+  test("scene must be an object", () => {
+    const errors = validateSlide({ scene: "desk" }, ctx);
+    assert.ok(errors.some((e) => e.message.includes("scene: must be an object")));
+  });
+  test("scene is emitted as an object prop", () => {
+    const run = presentationSlides().transform as unknown as (c: string, id: string) => { code: string } | null;
+    const out = run(
+      "---\nName: T\n---\n\n---\nscene:\n  view: desk\n  lit: [macmini]\n---\n",
+      "/x/deck.mdx",
+    );
+    assert.ok(out);
+    assert.ok(out.code.includes('scene={{"view":"desk","lit":["macmini"]}}'), out.code);
+  });
+});

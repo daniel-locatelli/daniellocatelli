@@ -52,6 +52,7 @@
     "sharp": "^0.34.5",
     "streamdown": "2.7.1",
     "tailwindcss": "^4.2.4",
+    "three": "^0.187.0",
     "typescript": "^5.9.3",
     "yaml": "^2.8.4"
   },
@@ -65,6 +66,7 @@
     "@types/katex": "^0.16.8",
     "@types/mdast": "^4.0.4",
     "@types/node": "^24.12.2",
+    "@types/three": "^0.187.0",
     "acorn": "^8.17.0",
     "astro-icon": "^1.1.5",
     "baseline-browser-mapping": "^2.9.19",
