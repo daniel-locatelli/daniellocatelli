@@ -90,6 +90,7 @@ The full field set:
 | `chapter` | string | no | | Set on the slide that opens a chapter; the chapter's display title. |
 | `chapterId` | string | with `chapter` | | Stable chapter handle `c-xxxx`; never changes when the chapter is renamed. |
 | `prompt` | string | no | | Draft request for Claude ("what goes here"). Removed when its chapter is sent. Never rendered. |
+| `scene` | object | no | | 3D scene state: `view`, `lit`, `links`. Needs the deck's `scene.ts`. See [scene slides](#scene-slides-3d). |
 
 `notes:` renders as a `position: fixed` overlay and does not compete with the slide's centered content.
 
@@ -380,6 +381,31 @@ text: |
 ```
 
 The markdown blockquote (`>`) renders as a centered italic Poppins pull quote inside `.slide-md`; a following `## Author Name` line gives the attribution.
+
+## Scene slides (3D)
+
+A deck can show one 3D scene behind its slides. The scene is defined once in
+`src/components/decks/<deck>/scene.ts` (the deck folder name without a leading
+underscore): devices, links between them (with optional groups) and named camera
+views. A slide picks a state:
+
+```yaml
+---
+title: Research
+scene:
+  view: desk               # a view name from scene.ts (required)
+  lit: [macmini, zotero]   # device ids to light, or "all"
+  links: [zotero-sync]     # link ids or groups to light, or "all"
+---
+```
+
+Moving between scene slides tweens the camera and highlights; a slide without
+`scene:` fades the scene out. A scene slide without `image` gets a transparent
+background so the scene shows. `pnpm test:unit` fails when a slide names a view,
+device or link its `scene.ts` does not have, and the dev console warns about the
+same. With reduced motion the states switch without tweening. `three` loads
+only on decks that have scene slides. The runtime is in `src/lib/deck-scene/`;
+`_scene-demo` is the fixture deck.
 
 ## Credit lines
 

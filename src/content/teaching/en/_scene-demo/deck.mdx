@@ -1,0 +1,87 @@
+---
+Name: "Scene demo"
+Description: "Fixture deck for 3D scene slides"
+DateStart: "2026-12-09"
+Event: Fixture
+Language: English
+---
+
+import Slide from "@/components/slides/Slide.astro";
+import SlideMarkdown from "@/components/slides/SlideMarkdown.astro";
+import SlideNotes from "@/components/slides/SlideNotes.astro";
+
+---
+id: s-sd01
+title: Scene demo
+subtitle: Everything dark
+scene:
+  view: overview
+---
+
+---
+id: s-sd02
+title: The map
+subtitle: Everything lit
+scene:
+  view: overview
+  lit: all
+  links: all
+---
+
+---
+id: s-sd03
+title: Research
+subtitle: Mac mini and Zotero sync
+scene:
+  view: desk
+  lit: [thinkpad, macmini, zotero]
+  links: [zotero-sync]
+---
+
+---
+id: s-sd04
+title: Thoughts
+subtitle: Phone through Tailscale and Remote Control
+scene:
+  view: go
+  lit: [macmini, phone, thinkpad]
+  links: [tailscale, remote-control]
+---
+
+---
+id: s-sd05
+text: |
+  # A plain slide
+
+  No scene here: the canvas fades out.
+---
+
+---
+id: s-sd06
+title: Website
+subtitle: GitHub and the deploy
+scene:
+  view: clouds
+  lit: [thinkpad, github, web]
+  links: [git, deploy]
+---
+
+---
+id: s-sd07
+title: Home table
+subtitle: Backups
+scene:
+  view: home
+  lit: [snake, drive1, drive2]
+  links: [backup]
+---
+
+---
+id: s-sd08
+title: Finale
+subtitle: Work laptop and Claude
+scene:
+  view: desk
+  lit: [thinkpad, claude]
+  links: [agent]
+---
