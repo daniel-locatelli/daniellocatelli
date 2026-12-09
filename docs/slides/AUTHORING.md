@@ -34,12 +34,12 @@ import SlideMarkdown from "@/components/slides/SlideMarkdown.astro";
 import SlideNotes from "@/components/slides/SlideNotes.astro";
 import SlideImage from "@/components/slides/SlideImage.astro";
 import SlideVideo from "@/components/slides/SlideVideo.astro";
-// Required-imports rule: the YAML plugin emits JSX that references whichever
-// components your fences use. Any fence emits `<Slide>`; `text:` fields emit
-// `<SlideMarkdown>`; `notes:` fields emit `<SlideNotes>`; `slideImage:` blocks
-// emit `<SlideImage>`; `slideVideo:` blocks emit `<SlideVideo>`. Keep all
-// imports present; an unused import is cheap, but a missing one makes MDX
-// silently render an empty <main>.
+// Imports rule: the YAML plugin emits `<Slide>` for every fence, plus
+// `<SlideMarkdown>` (`text:`), `<SlideNotes>` (`notes:`), `<SlideImage>`
+// (`slideImage:`) and `<SlideVideo>` (`slideVideo:`), and injects any of these
+// imports the deck lacks. JSX you write by hand is not covered: a component it
+// uses without an import makes MDX silently render an empty <main>, so keep
+// the imports above for hand-written slides.
 
 import cover from "@/assets/content/teaching/<slug>/<image>.jpg";
 // ...more asset imports
@@ -642,7 +642,7 @@ Asset paths under `src/assets/content/teaching/<slug>/` are conventional but not
 
 - **Unquoted percentages parse as numbers.** Write `width: "50%"`, not `width: 50%` and definitely not `width: 50`.
 - **Colons in prose values trigger nested-mapping errors.** YAML reads `notes: A: B` as `notes` having a sub-key `A`. Quote any string that contains `: ` (colon followed by space): `notes: "A: B"`. The validator catches this at `npm run check:decks`.
-- **Missing component imports = silent empty deck.** If a deck uses `slideVideo:` but does not `import SlideVideo`, MDX fails to resolve the component and renders an empty `<main>` with no error. Keep all slide-component imports present; an unused import is cheap.
+- **Missing component imports in hand-written JSX = silent empty deck.** A JSX `<SlideVideo>` without `import SlideVideo` makes MDX render an empty `<main>` with no error. YAML fences are safe: the plugin injects the slide-component imports their emitted JSX needs.
 - **GIFs through `<Image>` lose animation.** Use `gif.src` (string URL) instead of passing the import binding directly.
 - **Template literals do not work in YAML.** Inline the full path string, or stay in JSX.
 - **Forgetting `imageAlt:` when `image:` is set** breaks accessibility. Always include alt text.

@@ -134,3 +134,30 @@ describe("agent fields", () => {
     assert.doesNotMatch(out.code, /secret draft/);
   });
 });
+
+describe("YAML→JSX transform — component imports", () => {
+  const run = presentationSlides().transform as unknown as (c: string, id: string) => { code: string } | null;
+
+  test("injects the slide components a YAML slide emits when the deck lacks them", () => {
+    const out = run(
+      '---\nName: T\n---\n\n---\ntitle: T\ntext: "Hi"\nnotes: "Say hi"\nslideImage:\n  src: "/a.png"\n  alt: "A"\nslideVideo:\n  src: "/a.mp4"\n---\n',
+      "/x/deck.mdx",
+    );
+    assert.ok(out);
+    for (const name of ["Slide", "SlideMarkdown", "SlideNotes", "SlideImage", "SlideVideo"]) {
+      assert.match(out.code, new RegExp(`^import ${name} from "@/components/slides/${name}\\.astro";$`, "m"));
+    }
+    assert.ok(out.code.startsWith("---\nName: T\n---\n"), "frontmatter stays first");
+  });
+
+  test("does not duplicate imports the deck already has, nor add unused ones", () => {
+    const out = run(
+      '---\nName: T\n---\n\nimport Slide from "@/components/slides/Slide.astro";\n\n---\ntitle: T\nnotes: "n"\n---\n',
+      "/x/deck.mdx",
+    );
+    assert.ok(out);
+    assert.equal(out.code.match(/import Slide from/g)?.length, 1);
+    assert.match(out.code, /^import SlideNotes from/m);
+    assert.doesNotMatch(out.code, /import SlideMarkdown|import SlideImage|import SlideVideo/);
+  });
+});

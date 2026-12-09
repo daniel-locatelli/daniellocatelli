@@ -855,6 +855,29 @@ function buildSlideJsx(config: Record<string, unknown>): string {
   return `<Slide${attrs}${extraAttrs} />`;
 }
 
+// Slide components the YAML emission can produce. A deck that uses a YAML
+// field without importing the matching component used to render an empty
+// <main id="deck"> with no error at all, so the plugin injects whatever the
+// emitted JSX needs and the deck does not already import.
+const SLIDE_COMPONENTS = [
+  "Slide",
+  "SlideImage",
+  "SlideVideo",
+  "SlideMarkdown",
+  "SlideNotes",
+] as const;
+
+function missingComponentImports(
+  jsx: string,
+  imports: ReadonlySet<string>,
+): string {
+  return SLIDE_COMPONENTS.filter(
+    (name) => !imports.has(name) && new RegExp(`<${name}[\\s/>]`).test(jsx),
+  )
+    .map((name) => `import ${name} from "@/components/slides/${name}.astro";\n`)
+    .join("");
+}
+
 // --- Plugin ----------------------------------------------------------------
 
 export function presentationSlides(): Plugin {
@@ -914,7 +937,9 @@ export function presentationSlides(): Plugin {
 
       if (!didTransform) return null;
 
-      return { code: frontmatter + transformed, map: null };
+      const injected = missingComponentImports(transformed, imports);
+      const head = injected ? `\n${injected}\n` : "";
+      return { code: frontmatter + head + transformed, map: null };
     },
   };
 }
