@@ -61,6 +61,24 @@ describe("structure edits", () => {
     await E.renameChapter(ref, "c-rrrr", "Results: 2026");
     assert.equal(chaptersOf(readDeck(ref)).find((c) => c.chapterId === "c-rrrr")!.title, "Results: 2026");
   });
+  test("deleting a chapter removes its slides; undo brings back the bytes", async () => {
+    const ref = tempDeck(DECK);
+    await E.deleteChapter(ref, "c-mmmm");
+    assert.equal(shape(ref), "c-front:1 c-rrrr:4");
+    await E.deleteChapter(ref, "c-rrrr");
+    assert.equal(shape(ref), "c-front:1");
+    await E.undoLast(ref);
+    await E.undoLast(ref);
+    assert.equal(text(ref), DECK);
+  });
+  test("a chapter delete is refused for Front, an unknown chapter, and the deck's last slides", async () => {
+    const ref = tempDeck(DECK);
+    assert.equal(await code(E.deleteChapter(ref, "c-front")), "bad-input");
+    assert.equal(await code(E.deleteChapter(ref, "c-zzzz")), "not-found");
+    const only = tempDeck(["---", "Name: T", "---", "", "---", "id: s-0002", "chapter: M", "chapterId: c-mmmm", "title: B", "---", ""].join("\n"));
+    assert.equal(await code(E.deleteChapter(only, "c-mmmm")), "bad-input");
+    assert.equal(text(ref), DECK);
+  });
   test("a deck file without a final newline can be reordered", async () => {
     const ref = tempDeck(DECK.trimEnd());
     await E.moveSlide(ref, { id: "s-0004", chapterId: "c-front", beforeId: "s-0001" });

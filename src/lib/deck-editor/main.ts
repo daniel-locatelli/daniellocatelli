@@ -114,7 +114,7 @@ function start(key: string, deck: HTMLElement): void {
   new MutationObserver(() => { if (isOverview() !== was) { was = !was; apply(); } }).observe(document.body, { attributeFilter: ["class"] });
   // A rebuilt list or field drops the focus to <body>, outside the dialog's own guard. Esc still closes the dialog.
   document.addEventListener("keydown", (e) => {
-    if (dialog.root.open && !dialog.root.contains(e.target as Node)) e.stopImmediatePropagation();
+    if (dialog.root.open && !dialog.root.contains(e.target as Node) && !(e.target as Element).closest?.(".de-confirm")) e.stopImmediatePropagation();
   }, true);
   document.addEventListener("keydown", (e) => {
     if (e.repeat || typing(e.target) || e.altKey) return; // text fields keep their own Ctrl+Z

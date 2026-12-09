@@ -252,6 +252,10 @@ describe("the other routes", () => {
       assert.match(j.chapterId, /^c-/);
       assert.match(t, new RegExp(`id: ${j.id}\\nchapter: Fresh\\nchapterId: ${j.chapterId}`));
     }],
+    ["delete-chapter", "slides", { op: "delete-chapter", chapterId: "c-nnnn" }, (_r, t, j) => {
+      assert.doesNotMatch(t, /c-nnnn/);
+      assert.deepEqual(j.state.chapters.map((c: { chapterId: string }) => c.chapterId), ["c-mmmm"]);
+    }],
     ["rename-chapter", "slides", { op: "rename-chapter", chapterId: "c-mmmm", title: "Renamed" }, (_r, t) => assert.match(t, /chapter: Renamed/)],
     ["notes", "slides", { op: "notes", id: "s-0001", text: "new notes" }, (_r, t, j) => {
       assert.match(t, /new notes/);

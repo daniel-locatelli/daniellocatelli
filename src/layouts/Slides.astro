@@ -232,7 +232,9 @@ const {
     align-content: start;
     gap: 1rem;
     padding: 1rem;
-    background: #000;
+    /* Slides default to black: a grey page and a faint ring keep each
+       thumbnail distinct from the page and from its neighbours. */
+    background: #3f3f46;
   }
 
   body.deck-overview .slide {
@@ -254,7 +256,7 @@ const {
     inset: 0;
     z-index: 50;
     pointer-events: none;
-    box-shadow: inset 0 0 0 calc(2px / var(--ov-scale)) transparent;
+    box-shadow: inset 0 0 0 calc(1px / var(--ov-scale)) rgb(255 255 255 / 0.2);
     transition: box-shadow 0.15s;
   }
 

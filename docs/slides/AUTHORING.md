@@ -659,9 +659,9 @@ Runs the YAML schema validator over every `deck.mdx` in the content tree. Errors
 
 ## Deck editor (dev only)
 
-Under `pnpm dev` every deck page shows a round ✎ button. It opens the slide editor for the slide on screen: a draft prompt (what Claude should build; once the slide's chapter has been sent, a message box to Claude about that slide instead, sent with Ctrl+Enter) and the speaker notes. The prompt and the notes are saved when you leave the field. When some text could not be saved (the deck changed underneath, or the server refused it), the ✎ button shows a mark and its tooltip says so; open the editor and the unsaved text is shown there, so it can be copied or saved again.
+Under `pnpm dev` every deck page shows a round ✎ button. It opens the slide editor for the slide on screen: a draft prompt (what Claude should build; once the slide's chapter has been sent, a message box to Claude about that slide instead, sent with Ctrl+Enter) and the speaker notes. The prompt and the notes are saved when you leave the field. Its arrows step through the slides and the deck behind follows; a height dragged on a field is kept for the next slide. Below the fields, **Delete slide** (the editor goes on with the next slide), **New chapter** (opens its blank slide) and **Delete chapter** (not on the front slides). When some text could not be saved (the deck changed underneath, or the server refused it), the ✎ button shows a mark and its tooltip says so; open the editor and the unsaved text is shown there, so it can be copied or saved again.
 
-In the overview, each chapter has a header (rename it, send it, a message box) and each slide has controls: ✎ to edit, 🗑 to delete, a grip to drag it to another place or chapter, and a **+** between slides to add one. The bar on top has **New chapter**, **Undo** (also Ctrl+Z in the overview when no text field has focus and the slide editor is closed), **Approve style** for a deck that asks Claude for its own style, and a message box for the whole deck. Each click does one action. **E** turns the editor on and off; with it off the deck looks as it does in production.
+In the overview, each chapter has a header (rename it, send it, delete it, a message box) and each slide has controls: ✎ to edit, 🗑 to delete, a grip to drag it to another place or chapter, and a **+** between slides to add one. The bar on top has **New chapter**, **Undo** (also Ctrl+Z in the overview when no text field has focus and the slide editor is closed), **Approve style** for a deck that asks Claude for its own style, and a message box for the whole deck. Each click does one action. Deleting a chapter deletes every slide in it, so it first asks, naming how many slides go; Undo brings them back. **E** turns the editor on and off; with it off the deck looks as it does in production.
 
 A deck without slide ids shows **Set up for editing** instead of the controls: it writes the ids (the same as `node --import tsx src/scripts/deck.ts stamp <deck key>`). Edits land in `deck.mdx` at once; see "Known issue" below if the editor goes missing after two quick writes.
 
@@ -687,6 +687,7 @@ A folder whose name starts with `_` is a draft deck: `src/content/teaching/en/_<
 | | `{op:"move",id,chapterId,beforeId?}` | |
 | | `{op:"new-chapter",title}` | `id`, `chapterId` |
 | | `{op:"rename-chapter",chapterId,title}` | |
+| | `{op:"delete-chapter",chapterId}` (the chapter and all its slides; not Front, not the deck's last slides) | |
 | | `{op:"stamp"}` (writes the missing slide and chapter ids; not undoable) | |
 | | `{op:"notes",id,text}`, `{op:"prompt",id,text}` (empty text clears) | |
 | `POST /<key>/send-chapter` | `{chapterId}` | |

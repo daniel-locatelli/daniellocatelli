@@ -1,6 +1,6 @@
 import type { DeckState } from "../deck/actions";
 import { setUp } from "./dialog";
-import { add, el, fill, guard, messageRow, once, sendBox, type Ctx } from "./dom";
+import { add, deleteChapter, el, fill, guard, messageRow, once, sendBox, type Ctx } from "./dom";
 import * as V from "./view";
 
 interface Head { root: HTMLElement; title: HTMLInputElement; count: HTMLElement; send: HTMLButtonElement; talk: HTMLElement; log: HTMLElement }
@@ -114,7 +114,9 @@ export class Overview {
       const send = el("button", { type: "button", onclick: (e) => void once(`send-chapter:${id}`, e, () => ctx.api.post("send-chapter", { chapterId: id })) });
       const talk = sendBox(ctx, `chapter:${id}`, "Message about this chapter", () => V.chapterThread(ctx.api.state!, id), (text) => ctx.api.post("message", { kind: "chapter", chapterId: id, text }));
       const log = el("ul", { class: "de-thread" });
-      const root = guard(el("div", { class: "deck-editor-ui de-head", "data-chapter": id }, title, count, send, talk, log), "shortcuts");
+      const del = el("button", { type: "button", class: "de-del", text: "Delete chapter", title: "Deletes the chapter and all its slides", hidden: id === V.FRONT,
+        onclick: (e) => void once(`delete-chapter:${id}`, e, () => deleteChapter(ctx, id)) });
+      const root = guard(el("div", { class: "deck-editor-ui de-head", "data-chapter": id }, title, count, send, del, talk, log), "shortcuts");
       this.droppable(root, () => V.dropOnHead(ctx.api.state!, id));
       add(this.deck, root);
       h = { root, title, count, send, talk, log };

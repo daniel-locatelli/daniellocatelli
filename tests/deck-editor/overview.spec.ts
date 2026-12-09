@@ -448,3 +448,20 @@ test("Ctrl+Z does nothing while the slide dialog is open over the overview", asy
   expect(undos).toBe(0);
   expect(deckText()).not.toContain("s-0004");
 });
+
+test("deleting a chapter warns how many slides go with it; Cancel keeps it, Delete removes them all", async ({ page }) => {
+  await head(page, "c-mmmm").getByRole("button", { name: "Delete chapter" }).click();
+  const warning = page.getByRole("alertdialog");
+  await expect(warning).toContainText('Delete the chapter "Method" and its 2 slides?');
+  await expect(warning.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(warning).toBeHidden();
+  await expect(page.locator("body")).toHaveClass(/deck-overview/); // Esc closed only the warning
+  expect(deckText()).toContain("s-0003");
+  await head(page, "c-mmmm").getByRole("button", { name: "Delete chapter" }).click();
+  await reloads(page, () => warning.getByRole("button", { name: "Delete chapter and 2 slides" }).click(), ".de-head");
+  expect(deckText()).not.toMatch(/s-0002|s-0003|c-mmmm/);
+  await expect(head(page, "c-front").getByRole("button", { name: "Delete chapter" })).toBeHidden();
+  await reloads(page, () => page.getByRole("button", { name: "Undo: delete chapter" }).click(), ".de-head");
+  expect(deckText()).toContain("s-0003");
+});

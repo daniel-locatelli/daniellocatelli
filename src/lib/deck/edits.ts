@@ -191,6 +191,18 @@ export async function newChapter(ref: DeckRef, title: string): Promise<{ chapter
   return out;
 }
 
+/** Deletes the chapter and every slide in it. The deck keeps at least one slide; Undo brings the chapter back. */
+export async function deleteChapter(ref: DeckRef, chapterId: string): Promise<void> {
+  if (chapterId === B.FRONT.chapterId) throw new DeckError("bad-input", "the front slides are not a chapter");
+  await edit(ref, "delete chapter", (deck) => {
+    const chapters = model(deck);
+    const c = chapter(chapters, chapterId);
+    if (chapters.every((x) => x === c || !x.ids.length)) throw new DeckError("bad-input", "a deck needs at least one slide; this chapter has all of them");
+    // Last first, so the opener goes last and hands its chapter fields to no slide of its own.
+    return [...c.ids].reverse().reduce((d, id) => B.deleteSlideAt(d, slideAt(d, id)), deck);
+  });
+}
+
 export async function renameChapter(ref: DeckRef, chapterId: string, title: string): Promise<void> {
   if (chapterId === B.FRONT.chapterId) throw new DeckError("bad-input", "the front slides have no chapter to rename");
   const t = cleanTitle(title);

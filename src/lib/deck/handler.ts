@@ -66,6 +66,7 @@ async function slides(ref: DeckRef, b: Fields): Promise<object> {
       await E.moveSlide(ref, { id: idOf(b, "id", SLIDE_ID), chapterId: idOf(b, "chapterId", CHAPTER_ID), beforeId: optId(b, "beforeId", SLIDE_ID) });
       return {};
     case "new-chapter": return E.newChapter(ref, str(b, "title"));
+    case "delete-chapter": await E.deleteChapter(ref, idOf(b, "chapterId", CHAPTER_ID)); return {};
     case "rename-chapter": await E.renameChapter(ref, idOf(b, "chapterId", CHAPTER_ID), str(b, "title")); return {};
     case "stamp": await stampDeck(ref); return {};
     case "notes": await E.saveNotesEdit(ref, idOf(b, "id", SLIDE_ID), str(b, "text")); return {};

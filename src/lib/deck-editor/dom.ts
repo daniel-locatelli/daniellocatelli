@@ -79,6 +79,34 @@ export function sendBox(ctx: Ctx, field: string, placeholder: string, thread: ()
   return box;
 }
 
+/**
+ * Asks before a delete that takes more than it shows. An in-page dialog: a native confirm() would block the deck page.
+ * Cancel has the focus, so Enter does not delete; Esc cancels too.
+ */
+export function confirmBox(message: string, ok: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const d = guard(el("dialog", { class: "deck-editor-ui de-dialog de-confirm", role: "alertdialog", "aria-label": "Confirm delete" },
+      el("p", { text: message }),
+      el("div", { class: "de-actions" },
+        el("button", { type: "button", text: "Cancel", onclick: () => d.close("") }),
+        el("button", { type: "button", class: "de-danger", text: ok, onclick: () => d.close("ok") }))));
+    d.addEventListener("close", () => { resolve(d.returnValue === "ok"); d.remove(); });
+    add(document.body, d);
+    d.showModal();
+    d.querySelector("button")!.focus();
+  });
+}
+
+/** Deletes a chapter with every slide in it, once Daniel has seen how many. True when the deck has done it. */
+export async function deleteChapter(ctx: Ctx, chapterId: string): Promise<boolean> {
+  const c = ctx.api.state?.chapters.find((x) => x.chapterId === chapterId);
+  if (!c) return false;
+  const n = `${c.slides.length} slide${c.slides.length === 1 ? "" : "s"}`;
+  const title = c.title || "(untitled chapter)";
+  if (!(await confirmBox(`Delete the chapter "${title}" and its ${n}? Every slide in it goes with it. Undo in the overview brings them back.`, `Delete chapter and ${n}`))) return false;
+  return !!(await ctx.api.post("slides", { op: "delete-chapter", chapterId }));
+}
+
 /** What `fill` put into each list. */
 const filled = new WeakMap<HTMLElement, string>();
 /** Builds the rows again only when `content` is not what `list` shows already; else a focused button would lose the focus. */

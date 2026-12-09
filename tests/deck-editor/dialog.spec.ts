@@ -338,3 +338,72 @@ test("holding E down switches the editor once", async ({ page }) => {
   await page.keyboard.up("e");
   await expect(page.locator("body")).not.toHaveClass(/de-on/);
 });
+
+test("stepping through slides in the dialog shows each one behind it", async ({ page }) => {
+  await page.locator("#de-open").click();
+  await expect(page.locator(".de-dialog .de-pos")).toHaveText("Slide 1 of 4");
+  await page.getByRole("button", { name: "Next slide" }).click();
+  await expect(page.locator(".de-dialog .de-pos")).toHaveText("Slide 2 of 4");
+  await expect(page).toHaveURL(/#2$/);
+  await expect(page.locator('[data-slide-id="s-0002"]')).toHaveClass(/is-active/);
+  await page.getByRole("button", { name: "Next slide" }).click();
+  await page.getByRole("button", { name: "Previous slide" }).click();
+  await page.getByRole("button", { name: "Previous slide" }).click();
+  await expect(page).toHaveURL(/#1$/);
+  await expect(page.locator('[data-slide-id="s-0001"]')).toHaveClass(/is-active/);
+  await page.locator(".de-dialog .de-close").click();
+  await page.keyboard.press("ArrowRight"); // the deck carries on from the slide the dialog showed
+  await expect(page).toHaveURL(/#2$/);
+});
+
+test("a field's dragged height stays on the next slide and after a reload", async ({ page }) => {
+  await page.locator("#de-open").click();
+  const notes = page.locator(field("notes"));
+  await notes.evaluate((a: HTMLTextAreaElement) => { a.style.height = "300px"; }); // what dragging the grip does
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("deck-editor:heights"))).toContain("300px");
+  await page.getByRole("button", { name: "Next slide" }).click();
+  await expect(page.locator(".de-dialog .de-pos")).toHaveText("Slide 2 of 4");
+  await expect(notes).toHaveCSS("height", "300px");
+  await page.reload();
+  await expect(notes).toHaveCSS("height", "300px");
+  await page.evaluate(() => localStorage.removeItem("deck-editor:heights"));
+});
+
+test("the dialog deletes a slide and goes on with the next one", async ({ page }) => {
+  await page.keyboard.press("ArrowRight");
+  await page.locator("#de-open").click();
+  await expect(page.locator(".de-dialog .de-pos")).toHaveText("Slide 2 of 4");
+  await reloads(page, () => page.locator(".de-dialog").getByRole("button", { name: "Delete slide" }).click(), "dialog.de-dialog[open] .de-pos");
+  expect(deckText()).not.toContain("s-0002");
+  await expect(page.locator(".de-dialog .de-pos")).toHaveText("Slide 2 of 3");
+  await expect(page.locator('[data-slide-id="s-0003"]')).toHaveClass(/is-active/);
+});
+
+test("the dialog adds a chapter and opens its slide", async ({ page }) => {
+  await page.locator("#de-open").click();
+  await reloads(page, () => page.locator(".de-dialog").getByRole("button", { name: "New chapter" }).click(), "dialog.de-dialog[open] .de-pos");
+  expect(deckText()).toContain("chapter: New chapter");
+  await expect(page.locator(".de-dialog .de-pos")).toHaveText("Slide 5 of 5");
+});
+
+test("the dialog deletes the slide's chapter only after the warning", async ({ page }) => {
+  await page.keyboard.press("ArrowRight");
+  await page.locator("#de-open").click();
+  await expect(page.locator(".de-dialog").getByRole("button", { name: "Delete chapter" })).toBeVisible();
+  await page.locator(".de-dialog").getByRole("button", { name: "Delete chapter" }).click();
+  const warning = page.getByRole("alertdialog");
+  await warning.getByRole("button", { name: "Cancel" }).click();
+  await expect(warning).toBeHidden();
+  await expect(page.locator("dialog.de-dialog:not(.de-confirm)")).toBeVisible();
+  expect(deckText()).toContain("s-0002");
+  await page.locator(".de-dialog").getByRole("button", { name: "Delete chapter" }).click();
+  await reloads(page, () => warning.getByRole("button", { name: "Delete chapter and 2 slides" }).click(), "dialog.de-dialog[open] .de-pos");
+  expect(deckText()).not.toMatch(/s-0002|s-0003/);
+  await expect(page.locator(".de-dialog .de-pos")).toHaveText("Slide 2 of 2"); // Results, the chapter behind it
+});
+
+test("the front slides have no Delete chapter in the dialog", async ({ page }) => {
+  await page.locator("#de-open").click();
+  await expect(page.locator(".de-dialog .de-pos")).toHaveText("Slide 1 of 4");
+  await expect(page.locator(".de-dialog").getByRole("button", { name: "Delete chapter" })).toBeHidden();
+});
