@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { sketchProblems } from "../../src/lib/deck/sketch";
 import * as B from "../../src/lib/deck/blocks";
 
-const slide = (id: string, extra = "") => `---\nid: ${id}\n${extra}title: T\nprompt: Build it\nnotes: Say it\n---\n`;
+const slide = (id: string, extra = "") => `---\nid: ${id}\n${extra}title: T\nprompt: Build it\n---\n`;
 const GOOD = `---\nName: T\nStyle: new\n---\n\n${slide("s-0001")}\n${slide("s-0002", "chapter: One\nchapterId: c-aaaa\n")}\n${slide("s-0003")}`;
 
 describe("sketchProblems", () => {
@@ -17,7 +17,6 @@ describe("sketchProblems", () => {
       "no Style: in the frontmatter (a past deck's slug, or new)",
       "slide 1 has no id",
       "slide 1 has no prompt",
-      "slide 1 has no notes",
       "slide 2 opens chapter 'One' without a chapterId",
       "slide 2 has no prompt",
     ]);
@@ -26,6 +25,11 @@ describe("sketchProblems", () => {
   test("a deck with no chapter besides Front is incomplete", () => {
     const d = `---\nName: T\nStyle: new\n---\n\n${slide("s-0001")}`;
     assert.deepEqual(sketchProblems(B.parseDeck(d)), ["no chapters: open at least one with chapter: and chapterId:"]);
+  });
+
+  test("missing notes are not a problem: notes are Daniel's", () => {
+    assert.deepEqual(sketchProblems(B.parseDeck(GOOD)), []);
+    assert.ok(!GOOD.includes("notes:"));
   });
 
   test("an em dash in a prompt or notes is a problem", () => {
