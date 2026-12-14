@@ -359,7 +359,7 @@ const {
     left: 0;
     top: 0;
     white-space: nowrap;
-    font-size: clamp(11px, 0.9vw, 16px);
+    font-size: max(11px, 0.9vw); /* no cap: grows with big screens like the slides */
     font-weight: 500;
     letter-spacing: 0.04em;
     color: #4ade80;
@@ -368,7 +368,7 @@ const {
   }
   .deck-scene-label.is-link {
     color: #bbf7d0;
-    font-size: clamp(10px, 0.75vw, 14px);
+    font-size: max(10px, 0.75vw);
   }
   .deck-scene-label.is-lit {
     opacity: 1;
@@ -391,6 +391,9 @@ const {
   import { setupTooltips } from "@/lib/tooltips-client";
   import { initDeckScene } from "@/lib/deck-scene/client";
   setupTooltips();
+  // The dev deck editor (src/integrations/deck-editor.ts has its API). Loaded from the deck layout, not with
+  // injectScript("page"): after some dev reloads Astro stopped emitting that page-script tag and the editor vanished.
+  if (import.meta.env.DEV) void import("@/lib/deck-editor/main");
 
   async function prefetchAll() {
     const preloadEl = document.getElementById("deck-preload");

@@ -1,12 +1,13 @@
 export type Vec3 = [number, number, number];
 
 /** Stand-in shape, used until (or instead of) the device's model loads. */
-export type DeviceKind = "laptop" | "mini" | "drive" | "phone" | "cloud";
+/** `point` draws nothing: an open end for a link (its label, e.g. "…", marks where it goes). */
+export type DeviceKind = "laptop" | "mini" | "drive" | "phone" | "cloud" | "point";
 
 export interface SceneDevice {
   id: string;
-  /** Generic on-screen name; never a hostname. */
-  label: string;
+  /** Generic on-screen name; never a hostname. Leave out for a device another one's label covers (the second drive). */
+  label?: string;
   kind: DeviceKind;
   position: Vec3;
   /** Rotation about the vertical axis, radians. */
@@ -18,6 +19,10 @@ export interface SceneDevice {
   /** Extra rotation applied to the model before fitting, radians (fixes exports
    *  that lie on their back or face away). */
   modelRotation?: Vec3;
+  /** Put the label midway between this device and another one (a label shared by two drives). */
+  labelBetween?: string;
+  /** A logo drawn flat on the device's top, in its edge colour. */
+  logo?: "apple";
 }
 
 export interface SceneLink {
@@ -27,6 +32,11 @@ export interface SceneLink {
   /** Slides may light a whole group by naming it in `links`. */
   group?: string;
   label?: string;
+  /**
+   * One packet bouncing between the two devices, out and back (a request and
+   * its answer), in place of the stream of packets flowing from `from` to `to`.
+   */
+  pingPong?: boolean;
 }
 
 /**

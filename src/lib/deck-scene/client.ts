@@ -33,6 +33,7 @@ export function initDeckScene(): void {
     const state = parseSceneAttr((slide as HTMLElement | null)?.dataset.scene);
     container.classList.toggle("is-hidden", !state);
     if (state && handle) handle.setState(state, { instant });
+    else if (handle) handle.pause(); // hidden: an invisible scene would still cost every frame
   };
   document.addEventListener("deck:slidechange", (e) => {
     show((e as CustomEvent<{ slide: HTMLElement }>).detail.slide, false);

@@ -339,6 +339,9 @@ export function buildStandIn(kind: DeviceKind, m: THREE.Material): THREE.Object3
       g.add(s);
       break;
     }
+    case "point":
+      // Nothing to draw: a link's open end.
+      break;
   }
   return g;
 }
@@ -511,7 +514,7 @@ export function linkCurve(a: THREE.Vector3, b: THREE.Vector3): THREE.CubicBezier
  * and, once drawn, packets that travel along it. Values above the bloom
  * threshold glow.
  */
-export function makeLinkMaterial(color: THREE.Color): THREE.ShaderMaterial {
+export function makeLinkMaterial(color: THREE.Color, pingPong = false): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -520,7 +523,9 @@ export function makeLinkMaterial(color: THREE.Color): THREE.ShaderMaterial {
       uColor: { value: color },
       uDraw: { value: 0 },
       uTime: { value: 0 },
+      uStart: { value: 0 },
       uFaint: { value: 0.035 },
+      uPingPong: { value: pingPong ? 1 : 0 },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -533,16 +538,28 @@ export function makeLinkMaterial(color: THREE.Color): THREE.ShaderMaterial {
       uniform vec3 uColor;
       uniform float uDraw;
       uniform float uTime;
+      uniform float uStart;
       uniform float uFaint;
+      uniform float uPingPong;
       varying vec2 vUv;
       void main() {
         float s = vUv.x;
         float drawn = step(s, uDraw);
         // Bright head at the drawing front while the link is being drawn.
         float head = (1.0 - smoothstep(0.0, 0.08, abs(s - uDraw))) * step(uDraw, 0.999) * smoothstep(0.0, 0.05, uDraw);
-        // Packets once drawn: a short bright segment travelling from A to B.
-        float p = fract(s * 1.2 - uTime * 0.2);
-        float packet = smoothstep(0.9, 1.0, p) * smoothstep(1.0, 0.98, p) * step(0.999, uDraw);
+        // Packets once drawn: short bright segments travelling from A to B. The
+        // clock starts when this link finishes drawing (uStart), so the first
+        // packet leaves the source right behind the head, and packets that have
+        // not entered the link yet stay hidden.
+        float tau = max(uTime - uStart, 0.0) * 0.2;
+        float p = fract(s * 1.2 - tau + 0.99);
+        float entered = step(s * 1.2, tau + 0.02);
+        float packet = smoothstep(0.9, 1.0, p) * smoothstep(1.0, 0.98, p) * step(0.999, uDraw) * entered;
+        // Ping-pong: one packet out to B and back to A, eased at each end.
+        float leg = fract(max(uTime - uStart, 0.0) * 0.18);
+        float pos = smoothstep(0.0, 1.0, 1.0 - abs(leg * 2.0 - 1.0));
+        float ball = (1.0 - smoothstep(0.0, 0.035, abs(s - pos))) * step(0.999, uDraw);
+        packet = mix(packet, ball, uPingPong);
         // Body fades towards the start (a trail behind the travel direction).
         float body = mix(0.13, 0.24, s);
         // Fade both ends so links meeting at a device do not pile up.
@@ -554,4 +571,43 @@ export function makeLinkMaterial(color: THREE.Color): THREE.ShaderMaterial {
       }
     `,
   });
+}
+
+/**
+ * A logo traced as glowing line art, lying flat (in the XZ plane, its top
+ * towards -z so it reads upright from the cameras), `size` units tall.
+ * "apple": a simplified apple with a bite and a leaf, hand-drawn from curves.
+ */
+export function buildLogo(kind: "apple", m: LineMaterial, size: number): LineSegments2 {
+  const body = new THREE.Shape();
+  body.moveTo(0, 0.6);
+  body.bezierCurveTo(0.15, 0.7, 0.4, 0.7, 0.47, 0.5);
+  body.quadraticCurveTo(0.3, 0.33, 0.5, 0.12); // the bite
+  body.bezierCurveTo(0.45, -0.05, 0.33, -0.3, 0.2, -0.32);
+  body.bezierCurveTo(0.12, -0.34, 0.06, -0.26, 0, -0.27);
+  body.bezierCurveTo(-0.06, -0.26, -0.12, -0.34, -0.2, -0.32);
+  body.bezierCurveTo(-0.4, -0.28, -0.55, 0.1, -0.5, 0.35);
+  body.bezierCurveTo(-0.45, 0.65, -0.15, 0.72, 0, 0.6);
+  const leaf = new THREE.Shape();
+  leaf.moveTo(0.02, 0.7);
+  leaf.bezierCurveTo(0.03, 0.85, 0.15, 0.95, 0.22, 0.97);
+  leaf.bezierCurveTo(0.22, 0.85, 0.12, 0.72, 0.02, 0.7);
+  void kind;
+  // The outline spans y -0.34 .. 0.97: centre it and scale to `size`.
+  const k = size / 1.31;
+  const cy = (0.97 - 0.34) / 2;
+  const pos: number[] = [];
+  for (const shape of [body, leaf]) {
+    const pts = shape.getPoints(24);
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      pos.push(a.x * k, 0, -(a.y - cy) * k, b.x * k, 0, -(b.y - cy) * k);
+    }
+  }
+  const geo = new LineSegmentsGeometry();
+  geo.setPositions(pos);
+  const lines = new LineSegments2(geo, m);
+  lines.renderOrder = 1;
+  return lines;
 }
