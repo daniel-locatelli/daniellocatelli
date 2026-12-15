@@ -166,6 +166,20 @@ export async function mountGltfScene(
       const m = new THREE.MeshBasicMaterial({ color: WARM.clone().multiplyScalar(SLIT_GAIN), toneMapped: false, transparent: true });
       (o as THREE.Mesh).material = m;
       part.materials.push({ m, opacity: 1, color: WARM.clone().multiplyScalar(SLIT_GAIN), glow: true });
+      // A real slit is millimetres wide: from a distance the fill vanishes, so its
+      // outline is drawn in screen pixels and keeps the glued edge visible.
+      const mesh = o as THREE.Mesh;
+      const geo = mesh.geometry;
+      const lgeo = new LineSegmentsGeometry();
+      const edge = new LineMaterial({ color: WARM.clone().multiplyScalar(SLIT_GAIN), linewidth: 2.5, transparent: true, alphaToCoverage: true, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 });
+      lineMaterials.push(edge);
+      const lines = new LineSegments2(lgeo, edge);
+      lines.renderOrder = 2; // over the plates' amber edges, which run along the same joint
+      mesh.add(lines);
+      part.objects.push(lines);
+      part.materials.push({ m: edge as unknown as Part["materials"][number]["m"], opacity: 1, color: WARM.clone().multiplyScalar(SLIT_GAIN), glow: true, line: true });
+      part.outline = { mesh, pairs: outlineEdges(shapes(geo), geo.index ? geo.index.array : null, 20), geo: lgeo, morphs: !!geo.morphAttributes.position?.length, last: "" };
+      updateOutline(part.outline, true);
     } else {
       const dome = hint === "dome";
       const mesh = o as THREE.Mesh;
