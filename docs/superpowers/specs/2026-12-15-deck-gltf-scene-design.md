@@ -93,12 +93,13 @@ The device scene (GKR) is unchanged.
   "opacity": [...], "intensity": [...]}}}`. `opacity` and `intensity` are
   each optional per node; `t` is strictly increasing. A fade applies to the
   node and everything under it, multiplied down the tree.
-- Node `extras.material` is one of `plate`, `slit`, `layer`, `dome`; it
+- Node `extras.material` is one of `plate`, `slit`, `layer`, `layer-fill`, `dome`; it
   applies to the node's own mesh and is inherited by children without one.
   - `plate`: triangles; dark fill plus amber outline.
   - `dome`: triangles; faint fill plus amber outline.
   - `slit`: triangles; warm-white emissive, bloom, intensity-scaled.
   - `layer`: `LINES` primitive; muted lines.
+  - `layer-fill`: triangles; a dim warm band for a CLT cross layer (2 and 4), no outline.
 - Outlines are not in the file. The player draws, per primitive, every edge
   used by one triangle only, plus every edge whose two faces differ by more
   than 20° (vertices welded by position, as `THREE.EdgesGeometry` does). So
