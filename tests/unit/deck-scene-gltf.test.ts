@@ -7,6 +7,8 @@ import {
   parseClipExtras,
   readGlbJson,
   outlineEdges,
+  slitAxis,
+  edgeKeys,
 } from "../../src/lib/deck-scene/gltf-markers.ts";
 
 const order = orderMarkers({ b: 3, a: 0, c: 6, "d-start": 6.5, d: 9 }, 10);
@@ -160,5 +162,44 @@ describe("createTimeline, instant", () => {
     tl.request("a", 0);
     tl.request("b", 0, true);
     assert.deepEqual(tl.tick(0), { time: 3, playing: false });
+  });
+});
+
+// A slit: a 1 x 0.1 x 0.004 box (length along x, depth along z, gap along y), as its 12 outline edges.
+function slitBox() {
+  const c: number[][] = [];
+  for (const z of [0, 0.1]) for (const y of [0, 0.004]) for (const x of [0, 1]) c.push([x, y, z]);
+  const pos = c.flat();
+  const pairs: number[] = [];
+  for (let i = 0; i < 8; i++) for (let j = i + 1; j < 8; j++) {
+    const d = c[i].map((v, k) => (v !== c[j][k] ? 1 : 0)).reduce((a, b) => a + b, 0);
+    if (d === 1) pairs.push(i, j);
+  }
+  return { pos, pairs };
+}
+
+describe("slitAxis", () => {
+  test("draws each long run once, down the middle of the gap", () => {
+    const { pos, pairs } = slitBox();
+    const q = slitAxis(pos, pairs);
+    assert.equal(q.length / 4, 2); // top and bottom runs
+    for (let k = 0; k < q.length; k += 4) {
+      const mid = (a: number, b: number) => [0, 1, 2].map((i) => (pos[3 * a + i] + pos[3 * b + i]) / 2);
+      const p = mid(q[k], q[k + 1]), r = mid(q[k + 2], q[k + 3]);
+      assert.ok(Math.abs(p[1] - 0.002) < 1e-9 && Math.abs(r[1] - 0.002) < 1e-9);
+      assert.ok(Math.abs(Math.abs(p[0] - r[0]) - 1) < 1e-9);
+    }
+  });
+  test("gives up on an outline with no short gap edges", () => {
+    const pos = [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0];
+    assert.deepEqual(slitAxis(pos, [0, 1, 1, 2, 2, 3, 3, 0]), []);
+  });
+});
+
+describe("edgeKeys", () => {
+  test("matches the same edge in either direction, through the transform", () => {
+    const keys = edgeKeys([0, 0, 0, 1, 0, 0, 0, 1, 0], null, (p, i) => [p[3 * i] + 5, p[3 * i + 1], p[3 * i + 2]]);
+    assert.equal(keys.size, 3);
+    assert.ok(keys.has("50000,0,0|60000,0,0"));
   });
 });

@@ -208,3 +208,69 @@ export function outlineEdges(shapes: Float32Array[], index: ArrayLike<number> | 
   }
   return [...keep.values()].flat();
 }
+
+const posKey = (p: ArrayLike<number>, i: number) =>
+  `${Math.round(p[3 * i] * 1e4)},${Math.round(p[3 * i + 1] * 1e4)},${Math.round(p[3 * i + 2] * 1e4)}`;
+
+/**
+ * A slit's axis, from its outline: the short edges that cross the gap end each run,
+ * and each run's long side is drawn once, down the middle. Returns quadruples
+ * [a, b, c, d]: one segment from mid(a, b) to mid(c, d). Empty when the outline
+ * has no clear gap edges (then the caller keeps the full outline).
+ */
+export function slitAxis(pos: ArrayLike<number>, pairs: number[]): number[] {
+  const m = pairs.length / 2;
+  if (m < 4) return [];
+  const len = (k: number) => {
+    const a = pairs[2 * k], b = pairs[2 * k + 1];
+    return Math.hypot(pos[3 * a] - pos[3 * b], pos[3 * a + 1] - pos[3 * b + 1], pos[3 * a + 2] - pos[3 * b + 2]);
+  };
+  const lens = Array.from({ length: m }, (_, k) => len(k));
+  const min = Math.min(...lens);
+  const max = Math.max(...lens);
+  if (!(min > 0) || max < 5 * min) return [];
+  const gapOf = new Map<string, number>(); // endpoint -> the gap edge it ends
+  for (let k = 0; k < m; k++) {
+    if (lens[k] > 2 * min) continue;
+    gapOf.set(posKey(pos, pairs[2 * k]), k);
+    gapOf.set(posKey(pos, pairs[2 * k + 1]), k);
+  }
+  const out: number[] = [];
+  const done = new Set<string>();
+  for (const [p, g] of gapOf) {
+    // the longest outline edge from this corner to another gap edge runs along the joint
+    let best = -1;
+    let to = -1;
+    for (let k = 0; k < m; k++) {
+      if (k === g || lens[k] <= 2 * min) continue;
+      const ka = posKey(pos, pairs[2 * k]), kb = posKey(pos, pairs[2 * k + 1]);
+      const other = ka === p ? kb : kb === p ? ka : null;
+      if (other === null) continue;
+      const h = gapOf.get(other);
+      if (h === undefined || h === g || lens[k] <= best) continue;
+      best = lens[k];
+      to = h;
+    }
+    if (to < 0) continue;
+    const key = g < to ? `${g}_${to}` : `${to}_${g}`;
+    if (done.has(key)) continue;
+    done.add(key);
+    out.push(pairs[2 * g], pairs[2 * g + 1], pairs[2 * to], pairs[2 * to + 1]);
+  }
+  return out;
+}
+
+/** Keys of a mesh's triangle edges, endpoint positions mapped through `xf` (0.1 mm grid). */
+export function edgeKeys(pos: ArrayLike<number>, index: ArrayLike<number> | null, xf: (p: ArrayLike<number>, i: number) => number[]): Set<string> {
+  const n = pos.length / 3;
+  const tri = index ?? Array.from({ length: n }, (_, i) => i);
+  const key = (i: number) => xf(pos, i).map((v) => Math.round(v * 1e4)).join(",");
+  const out = new Set<string>();
+  for (let f = 0; f + 2 < tri.length; f += 3) {
+    for (let k = 0; k < 3; k++) {
+      const a = key(tri[f + k]), b = key(tri[f + ((k + 1) % 3)]);
+      out.add(a < b ? `${a}|${b}` : `${b}|${a}`);
+    }
+  }
+  return out;
+}

@@ -15,7 +15,9 @@ import {
   createTimeline,
   glbClips,
   orderMarkers,
+  edgeKeys,
   outlineEdges,
+  slitAxis,
   sampleCurve,
   type ClipExtras,
   type FadeCurve,
@@ -48,7 +50,14 @@ interface Part {
   /** Base opacity of each material, scaled by the fades. */
   materials: { m: THREE.Material & { opacity: number; color?: THREE.Color }; opacity: number; color?: THREE.Color; glow: boolean; line?: boolean; noDepth?: boolean; solid?: boolean }[];
   objects: THREE.Object3D[];
-  outline?: { mesh: THREE.Mesh; pairs: number[]; geo: LineSegmentsGeometry; morphs: boolean; last: string };
+  /**
+   * A slit seen along its length draws one thin line down its axis, and its fill fades
+   * once the gap is thinner on screen than that line; seen end on (a section) it keeps
+   * its fill and the full outline.
+   */
+  gap?: { width: number; dir: THREE.Vector3; fill: Part["materials"][number]; edge: LineMaterial; axis: number[]; full: number[]; along: boolean | null };
+  /** pairs: vertex pairs, or with mid, quadruples [a, b, c, d] drawn from mid(a, b) to mid(c, d). */
+  outline?: { mesh: THREE.Mesh; pairs: number[]; geo: LineSegmentsGeometry; morphs: boolean; last: string; mid?: boolean };
 }
 
 function hintOf(o: THREE.Object3D | null): Hint | null {
@@ -147,6 +156,22 @@ export async function mountGltfScene(
   gltf.scene.traverse((o) => {
     if ((o as THREE.Mesh).isMesh || (o as THREE.LineSegments).isLineSegments) drawables.push(o);
   });
+  // The triangle edges of each slit, in its parent's frame: a plate edge that runs
+  // along a glued joint is the glue's to draw, so the plate leaves it out.
+  const unitXf = (o: THREE.Object3D) => {
+    const m = new THREE.Matrix4().compose(o.position, o.quaternion, new THREE.Vector3(1, 1, 1));
+    const v = new THREE.Vector3();
+    return (p: ArrayLike<number>, i: number) => v.set(p[3 * i], p[3 * i + 1], p[3 * i + 2]).applyMatrix4(m).toArray();
+  };
+  const slitEdges = new Map<THREE.Object3D | null, Set<string>>();
+  for (const o of drawables) {
+    if (hintOf(o) !== "slit" || !(o as THREE.Mesh).isMesh) continue;
+    const g = (o as THREE.Mesh).geometry;
+    const keys = edgeKeys(g.attributes.position.array, g.index ? g.index.array : null, unitXf(o));
+    const set = slitEdges.get(o.parent) ?? new Set<string>();
+    for (const k of keys) set.add(k);
+    slitEdges.set(o.parent, set);
+  }
   for (const o of drawables) {
     const hint = hintOf(o);
     const fades: FadeCurve[] = [];
@@ -199,7 +224,18 @@ export async function mountGltfScene(
       mesh.add(lines);
       part.objects.push(lines);
       part.materials.push({ m: edge as unknown as Part["materials"][number]["m"], opacity: 1, color: WARM.clone().multiplyScalar(SLIT_GAIN), glow: true, line: true });
-      part.outline = { mesh, pairs: outlineEdges(shapes(geo), geo.index ? geo.index.array : null, 20), geo: lgeo, morphs: !!geo.morphAttributes.position?.length, last: "" };
+      // One line down the middle of the slit, as thin as the plates' edges.
+      const full = outlineEdges(shapes(geo), geo.index ? geo.index.array : null, 20);
+      const axis = slitAxis(geo.attributes.position.array, full);
+      part.outline = { mesh, pairs: full, geo: lgeo, morphs: !!geo.morphAttributes.position?.length, last: "" };
+      if (axis.length) {
+        const p = geo.attributes.position;
+        const at = (i: number) => new THREE.Vector3().fromBufferAttribute(p, i);
+        const w = at(axis[0]).distanceTo(at(axis[1]));
+        const dir = at(axis[2]).add(at(axis[3])).sub(at(axis[0])).sub(at(axis[1])).normalize();
+        geo.computeBoundingSphere();
+        part.gap = { width: w, dir, fill: part.materials[0], edge, axis, full, along: null };
+      }
       updateOutline(part.outline, true);
     } else {
       const dome = hint === "dome";
@@ -218,7 +254,19 @@ export async function mountGltfScene(
       part.materials.push({ m: fill, opacity: 1, glow: false, solid: true });
       if (!hint && import.meta.env.DEV) console.warn(`[deck-scene] ${def.src}: mesh '${o.name}' has no material hint; drawn as a plate`);
       const geo = mesh.geometry;
-      const pairs = outlineEdges(shapes(geo), geo.index ? geo.index.array : null, 20);
+      let pairs = outlineEdges(shapes(geo), geo.index ? geo.index.array : null, 20);
+      const glued = slitEdges.get(mesh.parent);
+      if (glued) {
+        const xf = unitXf(mesh);
+        const pos = geo.attributes.position.array;
+        const key = (i: number) => xf(pos, i).map((v) => Math.round(v * 1e4)).join(",");
+        const kept: number[] = [];
+        for (let k = 0; k < pairs.length; k += 2) {
+          const a = key(pairs[k]), b = key(pairs[k + 1]);
+          if (!glued.has(a < b ? `${a}|${b}` : `${b}|${a}`)) kept.push(pairs[k], pairs[k + 1]);
+        }
+        pairs = kept;
+      }
       const lgeo = new LineSegmentsGeometry();
       const edge = new LineMaterial({
         color: AMBER.clone().multiplyScalar(dome ? 0.8 : 1),
@@ -245,10 +293,20 @@ export async function mountGltfScene(
     const sig = w ? w.map((x) => x.toFixed(4)).join(",") : "";
     if (!force && (!ol.morphs || sig === ol.last)) return;
     ol.last = sig;
-    const pos = new Float32Array(ol.pairs.length * 3);
     const v = new THREE.Vector3();
-    for (let k = 0; k < ol.pairs.length; k++) {
-      morphed(ol.mesh, ol.pairs[k], v).toArray(pos, 3 * k);
+    let pos: Float32Array;
+    if (ol.mid) {
+      // each quadruple is one segment, between the midpoints of its two pairs
+      pos = new Float32Array((ol.pairs.length / 2) * 3);
+      const w2 = new THREE.Vector3();
+      for (let k = 0; k < ol.pairs.length / 2; k++) {
+        morphed(ol.mesh, ol.pairs[2 * k], v);
+        morphed(ol.mesh, ol.pairs[2 * k + 1], w2);
+        v.add(w2).multiplyScalar(0.5).toArray(pos, 3 * k);
+      }
+    } else {
+      pos = new Float32Array(ol.pairs.length * 3);
+      for (let k = 0; k < ol.pairs.length; k++) morphed(ol.mesh, ol.pairs[k], v).toArray(pos, 3 * k);
     }
     ol.geo.setPositions(pos);
   }
@@ -265,6 +323,8 @@ export async function mountGltfScene(
   const order = orderMarkers(extras?.markers ?? {}, clip?.duration ?? 0);
   const timeline = createTimeline(order, { reducedMotion: opts.reducedMotion });
 
+  const _cam = new THREE.Vector3();
+  const _dir = new THREE.Vector3();
   const apply = (t: number) => {
     if (action) {
       action.time = t;
@@ -292,6 +352,32 @@ export async function mountGltfScene(
           m.m.depthWrite = !m.noDepth && (m.solid || op > 0.98);
         }
         if (m.glow && m.color && m.m.color) m.m.color.copy(m.color).multiplyScalar(inten);
+      }
+      if (p.gap && shown) {
+        const c = p.objects[0] as THREE.Mesh;
+        const centre = c.geometry.boundingSphere!.center.clone().applyMatrix4(c.matrixWorld);
+        const view = centre.clone().sub(camera.getWorldPosition(_cam));
+        const d = Math.max(1e-6, view.length());
+        // seen along its length: the joint's axis is more than ~12 degrees off the line of sight
+        const along = _dir.copy(p.gap.dir).transformDirection(c.matrixWorld).cross(view.divideScalar(d)).length() > 0.2;
+        if (along !== p.gap.along && p.outline) {
+          p.gap.along = along;
+          p.outline.pairs = along ? p.gap.axis : p.gap.full;
+          p.outline.mid = along;
+          p.gap.edge.linewidth = along ? 1.4 : 2.5;
+          updateOutline(p.outline, true);
+        }
+        const m = p.gap.fill.m;
+        m.visible = true;
+        if (along) {
+          // the gap's width in screen pixels at the slit's distance
+          const px = (p.gap.width * renderer.domElement.clientHeight) / (2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+          const f = THREE.MathUtils.smoothstep(px, 2.5, 6);
+          m.opacity *= f;
+          m.visible = f > 0.002;
+          m.transparent = m.opacity < 0.999;
+          m.depthWrite = !m.transparent;
+        }
       }
       if (p.outline) updateOutline(p.outline);
     }
