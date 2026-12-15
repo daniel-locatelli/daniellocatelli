@@ -268,6 +268,7 @@ export async function mountGltfScene(
       action.time = t;
       mixer.update(0);
     }
+    gltf.scene.updateMatrixWorld(true);
     for (const p of parts) {
       let op = 1;
       let inten = 1;
@@ -275,7 +276,13 @@ export async function mountGltfScene(
         if (f.opacity) op *= sampleCurve(f.t, f.opacity, t);
         if (f.intensity) inten *= sampleCurve(f.t, f.intensity, t);
       }
-      for (const o of p.objects) o.visible = op > 0.002;
+      // A part scaled to nothing (not yet shown) is hidden: its outline is drawn in
+      // screen pixels and would otherwise collapse to a visible dot.
+      // (getWorldScale reports 1 for a degenerate matrix, so read the axes directly.)
+      const e = p.objects[0].matrixWorld.elements;
+      const scaled = Math.min(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6]), Math.hypot(e[8], e[9], e[10]));
+      const shown = op > 0.002 && scaled > 1e-4;
+      for (const o of p.objects) o.visible = shown;
       for (const m of p.materials) {
         m.m.opacity = m.opacity * op;
         if (!m.line) {
