@@ -46,7 +46,7 @@ interface Part {
   /** The fade curves on this object and its ancestors, multiplied. */
   fades: FadeCurve[];
   /** Base opacity of each material, scaled by the fades. */
-  materials: { m: THREE.Material & { opacity: number; color?: THREE.Color }; opacity: number; color?: THREE.Color; glow: boolean; line?: boolean; noDepth?: boolean }[];
+  materials: { m: THREE.Material & { opacity: number; color?: THREE.Color }; opacity: number; color?: THREE.Color; glow: boolean; line?: boolean; noDepth?: boolean; solid?: boolean }[];
   objects: THREE.Object3D[];
   outline?: { mesh: THREE.Mesh; pairs: number[]; geo: LineSegmentsGeometry; morphs: boolean; last: string };
 }
@@ -213,7 +213,9 @@ export async function mountGltfScene(
         polygonOffsetUnits: 1,
       });
       mesh.material = fill;
-      part.materials.push({ m: fill, opacity: 1, glow: false });
+      // Black on black: fading the fill shows nothing, but a see-through fill would
+      // show the glue and the layer bands behind it. So it stays solid while shown.
+      part.materials.push({ m: fill, opacity: 1, glow: false, solid: true });
       if (!hint && import.meta.env.DEV) console.warn(`[deck-scene] ${def.src}: mesh '${o.name}' has no material hint; drawn as a plate`);
       const geo = mesh.geometry;
       const pairs = outlineEdges(shapes(geo), geo.index ? geo.index.array : null, 20);
@@ -284,10 +286,10 @@ export async function mountGltfScene(
       const shown = op > 0.002 && scaled > 1e-4;
       for (const o of p.objects) o.visible = shown;
       for (const m of p.materials) {
-        m.m.opacity = m.opacity * op;
+        m.m.opacity = m.solid ? m.opacity : m.opacity * op;
         if (!m.line) {
           m.m.transparent = m.m.opacity < 0.999;
-          m.m.depthWrite = !m.noDepth && op > 0.98;
+          m.m.depthWrite = !m.noDepth && (m.solid || op > 0.98);
         }
         if (m.glow && m.color && m.m.color) m.m.color.copy(m.color).multiplyScalar(inten);
       }
