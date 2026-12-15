@@ -83,6 +83,31 @@ Out of scope:
 
 The device scene (GKR) is unchanged.
 
+### File contract (both tracks build against this)
+
+- glTF 2.0 binary, Y up, metres. One scene; one animation named `main`.
+- One camera node named `camera` (perspective, `yfov` in radians, aspect
+  16:9 as authored; the player overrides the aspect), animated in `main`.
+- `animations[0].extras`:
+  `{"markers": {"<name>": <seconds>, …}, "fades": {"<node name>": {"t": [...],
+  "opacity": [...], "intensity": [...]}}}`. `opacity` and `intensity` are
+  each optional per node; `t` is strictly increasing. A fade applies to the
+  node and everything under it, multiplied down the tree.
+- Node `extras.material` is one of `plate`, `slit`, `layer`, `dome`; it
+  applies to the node's own mesh and is inherited by children without one.
+  - `plate`: triangles; dark fill plus amber outline.
+  - `dome`: triangles; faint fill plus amber outline.
+  - `slit`: triangles; warm-white emissive, bloom, intensity-scaled.
+  - `layer`: `LINES` primitive; muted lines.
+- Outlines are not in the file. The player draws, per primitive, every edge
+  used by one triangle only, plus every edge whose two faces differ by more
+  than 20° (vertices welded by position, as `THREE.EdgesGeometry` does). So:
+  each plate is its own primitive (or has unshared vertices), and a solid
+  plate is a closed box. Outlines follow morph targets (recomputed on the
+  CPU while weights change).
+- Node names are unique and stable; markers use the names in the timeline
+  below, plus `grow-start`.
+
 ## Look
 
 - Palette of `phd-progress-2026-11`: amber `#e0a458`, warm white `#f2efe9`,
