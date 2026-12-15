@@ -194,5 +194,21 @@ describe("validateSlide — scene", () => {
     );
     assert.ok(out);
     assert.ok(out.code.includes('scene={{"view":"desk","lit":["macmini"]}}'), out.code);
+  });  test("accepts a glTF marker", () => {
+    assert.deepEqual(validateSlide({ scene: { clip: "main", to: "folded" } }, ctx), []);
+  });
+  test("a glTF marker needs both clip and to", () => {
+    const errors = validateSlide({ scene: { clip: "main" } }, ctx);
+    assert.ok(errors.some((e) => e.message.includes("'to' is required")));
+  });
+  test("device and glTF fields never mix", () => {
+    const errors = validateSlide({ scene: { view: "v", to: "folded" } }, ctx);
+    assert.ok(errors.some((e) => e.message.includes("mixes")));
+  });
+  test("a glTF marker is emitted as an object prop", () => {
+    const run = presentationSlides().transform as unknown as (c: string, id: string) => { code: string } | null;
+    const out = run("---\nName: T\n---\n\n---\nscene: { clip: main, to: folded }\n---\n", "/x/deck.mdx");
+    assert.ok(out);
+    assert.ok(out.code.includes('scene={{"clip":"main","to":"folded"}}'), out.code);
   });
 });

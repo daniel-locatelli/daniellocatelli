@@ -77,3 +77,28 @@ export interface SceneState {
   lit?: string[] | "all";
   links?: string[] | "all";
 }
+
+/**
+ * A deck whose scene is one baked .glb: slides name a marker on a clip
+ * (`scene: { clip: main, to: folded }`). See
+ * docs/superpowers/specs/2026-12-15-deck-gltf-scene-design.md.
+ */
+export interface GltfSceneDef {
+  kind: "gltf";
+  /** URL under /public, e.g. /presentations/<deck>/scene.glb. */
+  src: string;
+}
+
+export interface GltfSceneState {
+  clip: string;
+  to: string;
+}
+
+/** What a deck's scene.ts exports. */
+export type DeckSceneDef = SceneDef | GltfSceneDef;
+/** What a slide's `scene:` holds, for either kind of deck. */
+export type AnySceneState = SceneState | GltfSceneState;
+
+export const isGltfDef = (d: DeckSceneDef): d is GltfSceneDef => (d as GltfSceneDef).kind === "gltf";
+export const isGltfState = (s: AnySceneState): s is GltfSceneState =>
+  typeof (s as GltfSceneState).clip === "string";

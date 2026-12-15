@@ -1,0 +1,315 @@
+import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
+import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
+import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
+import type { AnySceneState, GltfSceneDef } from "./types";
+import { isGltfState } from "./types";
+import type { SceneHandle } from "./runtime";
+import { renderRatio } from "./runtime";
+import {
+  createTimeline,
+  glbClips,
+  orderMarkers,
+  outlineEdges,
+  sampleCurve,
+  type ClipExtras,
+  type FadeCurve,
+} from "./gltf-markers";
+
+/**
+ * The generic glTF scene: one .glb, one clip driven marker to marker, slide by
+ * slide. It knows four material hints and nothing about what the file shows.
+ * Contract: docs/superpowers/specs/2026-12-15-deck-gltf-scene-design.md.
+ */
+
+// Palette of the phd-progress deck.
+const AMBER = new THREE.Color(0xe0a458);
+const WARM = new THREE.Color(0xf2efe9);
+const MUTED = new THREE.Color(0xa49e92);
+const PLATE_FILL = new THREE.Color(0x0d0b09);
+const DOME_FILL = new THREE.Color(0x17120b);
+/** Above the bloom threshold at intensity 1: the slit is the one thing that glows. */
+const SLIT_GAIN = 2.2;
+const BG = 0x000000;
+
+type Hint = "plate" | "dome" | "slit" | "layer";
+const HINTS: Hint[] = ["plate", "dome", "slit", "layer"];
+
+export interface GltfSceneHandle extends SceneHandle {
+  /** The clips read from the file, for the dev check of slide markers. */
+  clips: Record<string, ClipExtras>;
+}
+
+interface Part {
+  /** The fade curves on this object and its ancestors, multiplied. */
+  fades: FadeCurve[];
+  /** Base opacity of each material, scaled by the fades. */
+  materials: { m: THREE.Material & { opacity: number; color?: THREE.Color }; opacity: number; color?: THREE.Color; glow: boolean; line?: boolean }[];
+  objects: THREE.Object3D[];
+  outline?: { mesh: THREE.Mesh; pairs: number[]; geo: LineSegmentsGeometry; morphs: boolean; last: string };
+}
+
+function hintOf(o: THREE.Object3D | null): Hint | null {
+  for (let p = o; p; p = p.parent) {
+    const h = p.userData?.material;
+    if (HINTS.includes(h)) return h as Hint;
+  }
+  return null;
+}
+
+/** Base positions followed by each morph target's absolute positions. */
+function shapes(geo: THREE.BufferGeometry): Float32Array[] {
+  const base = geo.attributes.position.array as Float32Array;
+  const out = [base];
+  const rel = geo.morphTargetsRelative;
+  for (const t of geo.morphAttributes.position ?? []) {
+    const a = t.array as Float32Array;
+    out.push(rel ? base.map((v, i) => v + a[i]) : a);
+  }
+  return out;
+}
+
+/** The mesh's current (morphed) position of vertex i. */
+function morphed(mesh: THREE.Mesh, i: number, out: THREE.Vector3): THREE.Vector3 {
+  out.fromBufferAttribute(mesh.geometry.attributes.position as THREE.BufferAttribute, i);
+  const targets = mesh.geometry.morphAttributes.position;
+  const w = mesh.morphTargetInfluences;
+  if (!targets || !w) return out;
+  const base = out.clone();
+  const t = new THREE.Vector3();
+  for (let k = 0; k < targets.length; k++) {
+    if (!w[k]) continue;
+    t.fromBufferAttribute(targets[k] as THREE.BufferAttribute, i);
+    if (mesh.geometry.morphTargetsRelative) out.addScaledVector(t, w[k]);
+    else out.addScaledVector(t.sub(base), w[k]);
+  }
+  return out;
+}
+
+export async function mountGltfScene(
+  container: HTMLElement,
+  def: GltfSceneDef,
+  opts: { reducedMotion: boolean },
+): Promise<GltfSceneHandle> {
+  const canvas = container.querySelector("canvas")!;
+  const gltf = await new GLTFLoader().loadAsync(def.src);
+  const json = gltf.parser.json as { animations?: { name?: string }[]; nodes?: { name?: string }[] };
+  const clips = glbClips(json);
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setClearColor(BG, 1);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+  const scene = new THREE.Scene();
+  scene.add(gltf.scene);
+  scene.add(new THREE.HemisphereLight(0xfff4e6, 0x050403, 0.9));
+  const key = new THREE.DirectionalLight(0xffffff, 0.8);
+  key.position.set(-6, 10, 8);
+  scene.add(key);
+
+  const camera = (gltf.cameras[0] as THREE.PerspectiveCamera | undefined) ?? new THREE.PerspectiveCamera(30, 16 / 9, 0.05, 500);
+  if (!gltf.cameras[0]) {
+    camera.position.set(0, 4, 12);
+    camera.lookAt(0, 0, 0);
+    console.warn(`[deck-scene] ${def.src} has no camera; using a fixed one`);
+  }
+
+  const composer = new EffectComposer(
+    renderer,
+    new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }),
+  );
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.5, 0.3, 0.85);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+
+  // Fade curves by object: glTF node names map to objects through the parser.
+  const nodeObject = new Map<number, THREE.Object3D>();
+  for (const [obj, a] of gltf.parser.associations) {
+    if (obj instanceof THREE.Object3D && a?.nodes !== undefined) nodeObject.set(a.nodes, obj);
+  }
+  const clipName = gltf.animations.find((c) => c.name === "main") ? "main" : gltf.animations[0]?.name;
+  const extras = clipName ? clips[clipName] : undefined;
+  const fadeOf = new Map<THREE.Object3D, FadeCurve>();
+  for (const [name, curve] of Object.entries(extras?.fades ?? {})) {
+    const i = (json.nodes ?? []).findIndex((n) => n.name === name);
+    const obj = nodeObject.get(i);
+    if (obj) fadeOf.set(obj, curve);
+    else if (import.meta.env.DEV) console.warn(`[deck-scene] ${def.src}: fade for unknown node '${name}'`);
+  }
+
+  // Materials by hint, one clone per part so each can fade on its own.
+  const parts: Part[] = [];
+  const lineMaterials: LineMaterial[] = [];
+  const drawables: THREE.Object3D[] = [];
+  gltf.scene.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh || (o as THREE.LineSegments).isLineSegments) drawables.push(o);
+  });
+  for (const o of drawables) {
+    const hint = hintOf(o);
+    const fades: FadeCurve[] = [];
+    for (let p: THREE.Object3D | null = o; p; p = p.parent) {
+      const f = fadeOf.get(p);
+      if (f) fades.push(f);
+    }
+    const part: Part = { fades, materials: [], objects: [o] };
+    if ((o as THREE.LineSegments).isLineSegments || hint === "layer") {
+      const m = new THREE.LineBasicMaterial({ color: MUTED.clone().multiplyScalar(0.55), transparent: true });
+      (o as THREE.Line).material = m;
+      part.materials.push({ m, opacity: 1, glow: false, line: true });
+    } else if (hint === "slit") {
+      const m = new THREE.MeshBasicMaterial({ color: WARM.clone().multiplyScalar(SLIT_GAIN), toneMapped: false, transparent: true });
+      (o as THREE.Mesh).material = m;
+      part.materials.push({ m, opacity: 1, color: WARM.clone().multiplyScalar(SLIT_GAIN), glow: true });
+    } else {
+      const dome = hint === "dome";
+      const mesh = o as THREE.Mesh;
+      const fill = new THREE.MeshStandardMaterial({
+        color: dome ? DOME_FILL : PLATE_FILL,
+        roughness: 1,
+        metalness: 0,
+        transparent: true,
+        opacity: dome ? 0.55 : 1,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: 1,
+        polygonOffsetUnits: 1,
+      });
+      mesh.material = fill;
+      part.materials.push({ m: fill, opacity: fill.opacity, glow: false });
+      if (!hint && import.meta.env.DEV) console.warn(`[deck-scene] ${def.src}: mesh '${o.name}' has no material hint; drawn as a plate`);
+      const geo = mesh.geometry;
+      const pairs = outlineEdges(shapes(geo), geo.index ? geo.index.array : null, 20);
+      const lgeo = new LineSegmentsGeometry();
+      const edge = new LineMaterial({
+        color: AMBER.clone().multiplyScalar(dome ? 0.8 : 1),
+        linewidth: dome ? 1 : 1.4,
+        transparent: true,
+        alphaToCoverage: true,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -4,
+      });
+      lineMaterials.push(edge);
+      const lines = new LineSegments2(lgeo, edge);
+      mesh.add(lines);
+      part.objects.push(lines);
+      part.materials.push({ m: edge as unknown as Part["materials"][number]["m"], opacity: 1, glow: false, line: true });
+      part.outline = { mesh, pairs, geo: lgeo, morphs: !!geo.morphAttributes.position?.length, last: "" };
+      updateOutline(part.outline, true);
+    }
+    parts.push(part);
+  }
+
+  function updateOutline(ol: NonNullable<Part["outline"]>, force = false) {
+    const w = ol.mesh.morphTargetInfluences;
+    const sig = w ? w.map((x) => x.toFixed(4)).join(",") : "";
+    if (!force && (!ol.morphs || sig === ol.last)) return;
+    ol.last = sig;
+    const pos = new Float32Array(ol.pairs.length * 3);
+    const v = new THREE.Vector3();
+    for (let k = 0; k < ol.pairs.length; k++) {
+      morphed(ol.mesh, ol.pairs[k], v).toArray(pos, 3 * k);
+    }
+    ol.geo.setPositions(pos);
+  }
+
+  // The clip, driven by setting its time.
+  const clip = gltf.animations.find((c) => c.name === clipName);
+  const mixer = new THREE.AnimationMixer(gltf.scene);
+  const action = clip ? mixer.clipAction(clip) : null;
+  if (action) {
+    action.setLoop(THREE.LoopOnce, 1);
+    action.clampWhenFinished = true;
+    action.play();
+  }
+  const order = orderMarkers(extras?.markers ?? {}, clip?.duration ?? 0);
+  const timeline = createTimeline(order, { reducedMotion: opts.reducedMotion });
+
+  const apply = (t: number) => {
+    if (action) {
+      action.time = t;
+      mixer.update(0);
+    }
+    for (const p of parts) {
+      let op = 1;
+      let inten = 1;
+      for (const f of p.fades) {
+        if (f.opacity) op *= sampleCurve(f.t, f.opacity, t);
+        if (f.intensity) inten *= sampleCurve(f.t, f.intensity, t);
+      }
+      for (const o of p.objects) o.visible = op > 0.002;
+      for (const m of p.materials) {
+        m.m.opacity = m.opacity * op;
+        if (!m.line) {
+          m.m.transparent = m.m.opacity < 0.999;
+          m.m.depthWrite = op > 0.98;
+        }
+        if (m.glow && m.color && m.m.color) m.m.color.copy(m.color).multiplyScalar(inten);
+      }
+      if (p.outline) updateOutline(p.outline);
+    }
+  };
+
+  let raf = 0;
+  let paused = false;
+  const frame = (now: number) => {
+    raf = 0;
+    const { time, playing } = timeline.tick(now);
+    apply(time);
+    composer.render();
+    if (playing && !paused) raf = requestAnimationFrame(frame);
+  };
+  const kick = () => {
+    if (!raf && !paused) raf = requestAnimationFrame(frame);
+  };
+
+  const resize = () => {
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    const ratio = renderRatio(w, h);
+    renderer.setPixelRatio(ratio);
+    composer.setPixelRatio(ratio);
+    renderer.setSize(w, h, false);
+    composer.setSize(w, h);
+    bloom.resolution.set(w, h);
+    for (const m of lineMaterials) m.resolution.set(w, h);
+    camera.aspect = w / Math.max(1, h);
+    camera.updateProjectionMatrix();
+    kick(); // one frame after every resize, even when idle
+  };
+  const ro = new ResizeObserver(resize);
+  ro.observe(container);
+
+  return {
+    clips,
+    setState(state: AnySceneState, o?: { instant?: boolean }) {
+      if (!isGltfState(state)) return; // a device state on a glTF deck: checkSceneRefs reports it
+      if (clipName && state.clip !== clipName) return;
+      paused = false;
+      if (!timeline.request(state.to, performance.now(), o?.instant)) {
+        if (import.meta.env.DEV) console.warn(`[deck-scene] unknown marker '${state.to}'`);
+      }
+      cancelAnimationFrame(raf);
+      raf = 0;
+      kick(); // at least one frame for every request
+    },
+    pause() {
+      paused = true;
+      cancelAnimationFrame(raf);
+      raf = 0;
+    },
+    destroy() {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      mixer.stopAllAction();
+      composer.dispose();
+      renderer.dispose();
+    },
+  };
+}

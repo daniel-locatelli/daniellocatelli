@@ -81,3 +81,39 @@ describe("checkSceneRefs", () => {
     assert.ok(issues.some((i) => i.includes("cable 'a-nowhere'") && i.includes("'nowhere'")));
   });
 });
+
+describe("glTF scenes", () => {
+  const gltf = { kind: "gltf" as const, src: "/x/scene.glb" };
+  const clips = { main: { markers: { flat: 0, folded: 3 }, fades: {}, errors: [] } };
+  test("parseSceneAttr reads a marker", () => {
+    assert.deepEqual(parseSceneAttr('{"clip":"main","to":"flat"}'), { clip: "main", to: "flat" });
+    assert.equal(parseSceneAttr('{"clip":"main"}'), null);
+  });
+  test("known clip and marker: no issues", () => {
+    assert.deepEqual(checkSceneRefs(gltf, [{ slide: "s-1", scene: { clip: "main", to: "folded" } }], clips), []);
+  });
+  test("unknown clip and marker", () => {
+    const issues = checkSceneRefs(
+      gltf,
+      [
+        { slide: "s-1", scene: { clip: "other", to: "flat" } },
+        { slide: "s-2", scene: { clip: "main", to: "nope" } },
+      ],
+      clips,
+    );
+    assert.ok(issues.some((i) => i.includes("s-1") && i.includes("clip 'other'")));
+    assert.ok(issues.some((i) => i.includes("s-2") && i.includes("marker 'nope'")));
+  });
+  test("a device state on a glTF deck", () => {
+    const issues = checkSceneRefs(gltf, [{ slide: "s-1", scene: { view: "all" } }], clips);
+    assert.ok(issues.some((i) => i.includes("device (view, lit, links) scene on a glTF deck")));
+  });
+  test("a glTF state on a device deck", () => {
+    const issues = checkSceneRefs(def, [{ slide: "s-1", scene: { clip: "main", to: "flat" } }]);
+    assert.ok(issues.some((i) => i.includes("glTF (clip, to) scene on a device deck")));
+  });
+  test("clip errors are reported", () => {
+    const bad = { main: { markers: { a: 0 }, fades: {}, errors: ["marker 'z' at 99 lies outside the clip"] } };
+    assert.ok(checkSceneRefs(gltf, [], bad).some((i) => i.includes("'z'")));
+  });
+});

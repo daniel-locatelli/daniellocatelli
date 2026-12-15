@@ -5,7 +5,8 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
-import type { SceneDef, SceneState } from "./types";
+import type { AnySceneState, SceneDef } from "./types";
+import { isGltfState } from "./types";
 import { resolveState } from "./refs";
 import {
   addEdges,
@@ -21,7 +22,7 @@ import {
 } from "./builders";
 
 export interface SceneHandle {
-  setState(state: SceneState, opts?: { instant?: boolean }): void;
+  setState(state: AnySceneState, opts?: { instant?: boolean }): void;
   /** Stop rendering while no slide shows the scene; the next setState resumes. */
   pause(): void;
   destroy(): void;
@@ -323,6 +324,7 @@ export async function mountScene(
   let first = true;
   return {
     setState(state, o) {
+      if (isGltfState(state)) return; // a glTF state on a device deck: checkSceneRefs reports it
       const r = resolveState(def, state);
       if (!r.view) return;
       paused = false;

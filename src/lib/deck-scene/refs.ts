@@ -1,11 +1,15 @@
-import type { SceneDef, SceneState, SceneView } from "./types";
+import type { AnySceneState, DeckSceneDef, SceneDef, SceneState, SceneView } from "./types";
+import { isGltfDef, isGltfState } from "./types";
+import type { ClipExtras } from "./gltf-markers";
 
-export function parseSceneAttr(raw: string | null | undefined): SceneState | null {
+export function parseSceneAttr(raw: string | null | undefined): AnySceneState | null {
   if (!raw) return null;
   try {
-    const v = JSON.parse(raw) as unknown;
-    if (!v || typeof v !== "object" || typeof (v as SceneState).view !== "string") return null;
-    return v as SceneState;
+    const v = JSON.parse(raw) as Record<string, unknown> | null;
+    if (!v || typeof v !== "object") return null;
+    if (typeof v.view === "string") return v as unknown as SceneState;
+    if (typeof v.clip === "string" && typeof v.to === "string") return v as unknown as AnySceneState;
+    return null;
   } catch {
     return null;
   }
@@ -33,7 +37,40 @@ export function resolveState(
   return { view: def.views[state.view], lit, links };
 }
 
+/**
+ * Problems with a deck's scene and the slides that name its states. For a
+ * glTF deck, pass the clips read from its .glb (`glbClips`); without them only
+ * the pairing of slide shape and deck kind is checked.
+ */
 export function checkSceneRefs(
+  def: DeckSceneDef,
+  states: { slide: string; scene: AnySceneState }[],
+  clips?: Record<string, ClipExtras>,
+): string[] {
+  const kind = isGltfDef(def) ? "glTF" : "device";
+  const issues: string[] = [];
+  for (const { slide, scene } of states) {
+    if (isGltfState(scene) !== isGltfDef(def)) {
+      issues.push(
+        `${slide}: a ${isGltfState(scene) ? "glTF (clip, to)" : "device (view, lit, links)"} scene on a ${kind} deck`,
+      );
+    }
+  }
+  if (isGltfDef(def)) {
+    if (!clips) return issues;
+    for (const [name, c] of Object.entries(clips)) for (const e of c.errors) issues.push(`${def.src}: clip '${name}': ${e}`);
+    for (const { slide, scene } of states) {
+      if (!isGltfState(scene)) continue;
+      const clip = clips[scene.clip];
+      if (!clip) issues.push(`${slide}: unknown clip '${scene.clip}'`);
+      else if (!(scene.to in clip.markers)) issues.push(`${slide}: unknown marker '${scene.to}' on clip '${scene.clip}'`);
+    }
+    return issues;
+  }
+  return issues.concat(checkDeviceRefs(def, states.filter((s) => !isGltfState(s.scene)) as { slide: string; scene: SceneState }[]));
+}
+
+function checkDeviceRefs(
   def: SceneDef,
   states: { slide: string; scene: SceneState }[],
 ): string[] {
