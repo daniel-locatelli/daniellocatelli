@@ -35,8 +35,8 @@ const MUTED = new THREE.Color(0xa49e92);
 const SLIT_GAIN = 0.8;
 const BG = 0x000000;
 
-type Hint = "plate" | "dome" | "slit" | "layer";
-const HINTS: Hint[] = ["plate", "dome", "slit", "layer"];
+type Hint = "plate" | "dome" | "slit" | "layer" | "layer-fill";
+const HINTS: Hint[] = ["plate", "dome", "slit", "layer", "layer-fill"];
 
 export interface GltfSceneHandle extends SceneHandle {
   /** The clips read from the file, for the dev check of slide markers. */
@@ -160,6 +160,17 @@ export async function mountGltfScene(
       const m = new THREE.LineBasicMaterial({ color: MUTED.clone().multiplyScalar(0.55), transparent: true });
       (o as THREE.Line).material = m;
       part.materials.push({ m, opacity: 1, glow: false, line: true });
+    } else if (hint === "layer-fill") {
+      // A CLT cross layer on a cut or side face: a dim warm band, no outline.
+      const m = new THREE.MeshBasicMaterial({
+        color: MUTED.clone().multiplyScalar(0.28),
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -2,
+      });
+      (o as THREE.Mesh).material = m;
+      part.materials.push({ m, opacity: 1, glow: false });
     } else if (hint === "slit") {
       const m = new THREE.MeshBasicMaterial({ color: WARM.clone().multiplyScalar(SLIT_GAIN), toneMapped: false, transparent: true });
       (o as THREE.Mesh).material = m;
