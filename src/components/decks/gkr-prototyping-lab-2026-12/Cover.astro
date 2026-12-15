@@ -1,0 +1,92 @@
+---
+// Cover for the Prototyping Lab deck: the phd-progress-2026-11 cover with the
+// amber accent swapped for the website green (#4ade80, green-400).
+interface Props {
+  /** Small line above the title; without it the title moves up. */
+  kicker?: string;
+  title: string;
+  sub?: string;
+  /** Center the text on the screen instead of the top-left. */
+  center?: boolean;
+  /** Narrow column, left-aligned and centered vertically, so the title wraps over several lines. */
+  narrow?: boolean;
+}
+
+const { kicker, title, sub, center = false, narrow = false } = Astro.props;
+---
+
+<div class="gk-cover">
+  <div class:list={["gk-cover-in", { "gk-cover--bare": !kicker, "gk-cover--center": center, "gk-cover--narrow": narrow }]}>
+    {kicker && <h3>{kicker}</h3>}
+    <h1>{title}</h1>
+    {sub && <h2>{sub}</h2>}
+  </div>
+</div>
+
+<style is:global>
+  /* Sized in container units of the slide (the cover fills it), never capped,
+     so the text keeps the same share of the frame on any screen. */
+  #deck .gk-cover {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    container-type: size;
+  }
+  #deck .gk-cover-in {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    padding: 13cqh 8cqw 0 12cqw;
+    /* A hard 1px shadow keeps the text from merging into the drawing */
+    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.9);
+  }
+  #deck .gk-cover--bare {
+    padding-top: 7cqh;
+  }
+  #deck .gk-cover--center {
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 0 8cqw;
+  }
+  #deck .gk-cover--center h1 {
+    margin: 0;
+  }
+  #deck .gk-cover--narrow {
+    justify-content: center;
+    padding-top: 0;
+  }
+  #deck .gk-cover--narrow h1 {
+    max-width: 7.5em;
+    margin: 0;
+  }
+  #deck .gk-cover h3 {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.28em;
+    font-size: min(1cqw, 1.78cqh);
+    color: #4ade80;
+    margin: 0 0 2.35em 0;
+  }
+  #deck .gk-cover h1 {
+    font-family: "Poppins", sans-serif;
+    font-weight: 200;
+    font-size: min(5.6cqw, 9.95cqh);
+    line-height: 1.18;
+    color: #f2efe9;
+    margin: 0 0 0.3em 0;
+    text-wrap: balance;
+  }
+  #deck .gk-cover h2 {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.22em;
+    font-size: min(1.3cqw, 2.3cqh);
+    color: #f2efe9;
+    margin: 0;
+  }
+</style>

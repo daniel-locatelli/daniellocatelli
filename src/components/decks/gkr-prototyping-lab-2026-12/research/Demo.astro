@@ -1,0 +1,98 @@
+---
+// Demo slide body: the prepared prompt as a short quote and the skills it
+// uses. With `video` (a /public URL) a recording inset sits on the right;
+// without it the quote takes the slide on its own.
+interface Props {
+  quote: string;
+  skills: string[];
+  /** A quiet line after the skill pills, e.g. a library the run reads. */
+  extra?: string;
+  video?: string;
+  poster?: string;
+  /** What the recording shows. */
+  caption?: string;
+}
+
+const { quote, skills, extra, video, poster, caption } = Astro.props;
+---
+
+<div class="rs-frame"><div class:list={["rs-demo", { "rs-demo--solo": !video }]}>
+  <div class="rs-demo-main">
+    <blockquote>{quote}</blockquote>
+    <ul>{skills.map((s) => <li>{s}</li>)}</ul>
+    {extra && <p class="rs-demo-extra">{extra}</p>}
+  </div>
+  {
+    video && (
+      <figure class="rs-demo-inset">
+        <video src={video} poster={poster} autoplay muted loop playsinline preload="auto" />
+        {caption && <figcaption>{caption}</figcaption>}
+      </figure>
+    )
+  }
+</div></div>
+
+<style is:global>
+  #deck .rs-demo {
+    position: absolute;
+    /* Inside .rs-frame (Head.astro): container units of the slide */
+    inset: 29cqh 8cqw 10cqh 12cqw;
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 4.5cqw;
+    align-items: center;
+    font-family: "Poppins", sans-serif;
+  }
+  /* Without a recording: one column, the quote larger */
+  #deck .rs-demo--solo {
+    grid-template-columns: minmax(0, 62cqw);
+  }
+  #deck .rs-demo--solo blockquote {
+    font-size: min(2.2cqw, 3.9cqh);
+  }
+  #deck .rs-demo blockquote {
+    margin: 0;
+    padding: 0.2em 0 0.2em 1.4cqw;
+    border-left: max(2px, 0.13cqw) solid #4ade80;
+    font-weight: 300;
+    font-style: italic;
+    font-size: min(1.6cqw, 2.84cqh);
+    line-height: 1.55;
+    color: #f2efe9;
+  }
+  #deck .rs-demo ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.9cqh 0.5cqw;
+    margin: 3.2cqh 0 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  #deck .rs-demo li {
+    padding: 0.26em 0.79em;
+    border: 1px solid rgba(74, 222, 128, 0.5);
+    border-radius: 999px;
+    font-family: ui-monospace, "JetBrains Mono", Consolas, monospace;
+    font-size: min(1.05cqw, 1.87cqh);
+    color: #4ade80;
+  }
+  #deck .rs-demo-extra {
+    margin: 1.6cqh 0 0 0;
+    font-weight: 300;
+    font-size: min(1.1cqw, 1.96cqh);
+    color: #a49e92;
+  }
+  #deck .rs-demo-inset {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1.4cqh;
+  }
+  #deck .rs-demo-inset video,
+  #deck .rs-demo-inset figcaption {
+    font-weight: 300;
+    font-size: min(1.1cqw, 1.96cqh);
+    line-height: 1.45;
+    color: #a49e92;
+  }
+</style>

@@ -1,0 +1,118 @@
+---
+// Chapter opener for "The website, run by Claude Code": the phd-progress-2026-11
+// slide header (kicker + statement) in the website green, set over the 3D scene,
+// plus the two roles Claude Code plays for the site, in the empty middle of the
+// "clouds" view.
+interface Role {
+  name: string;
+  text: string;
+}
+
+interface Props {
+  kicker?: string;
+  title: string;
+  sub?: string;
+  roles?: Role[];
+}
+
+const { kicker, title, sub, roles = [] } = Astro.props;
+---
+
+<div class="gk-wb">
+  <div class="gk-wb-head">
+    {kicker && <h3>{kicker}</h3>}
+    <h2>{title}</h2>
+    {sub && <p>{sub}</p>}
+  </div>
+  {
+    roles.length > 0 && (
+      <div class="gk-wb-roles">
+        {roles.map((r) => (
+          <div>
+            <b>{r.name}</b>
+            <p>{r.text}</p>
+          </div>
+        ))}
+      </div>
+    )
+  }
+</div>
+
+<style is:global>
+  /* Sized in container units of the slide (the wrapper fills it), never capped,
+     so text and lines keep the same share of the frame on any screen.
+     --u is 16px on a 1600x900 slide. */
+  #deck .gk-wb {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    container-type: size;
+  }
+  #deck .gk-wb-head,
+  #deck .gk-wb-roles {
+    --u: min(1cqw, 1.778cqh);
+  }
+  #deck .gk-wb-head {
+    position: absolute;
+    top: 5cqh;
+    left: 12cqw;
+    right: 8cqw;
+    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.9);
+  }
+  #deck .gk-wb-head h3 {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.28em;
+    font-size: var(--u);
+    color: #4ade80;
+    margin: 0 0 0.6em 0;
+  }
+  #deck .gk-wb-head h2 {
+    font-family: "Poppins", sans-serif;
+    font-weight: 200;
+    font-size: calc(3.27 * var(--u));
+    line-height: 1.14;
+    color: #f2efe9;
+    margin: 0 0 0.18em 0;
+  }
+  #deck .gk-wb-head p {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    font-size: calc(0.95 * var(--u));
+    color: #f2efe9;
+    margin: 0;
+    white-space: nowrap;
+  }
+  #deck .gk-wb-roles {
+    position: absolute;
+    top: 40%;
+    left: 45%;
+    width: 31%;
+    display: flex;
+    flex-direction: column;
+    gap: 3cqh;
+    font-family: "Poppins", sans-serif;
+    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.9);
+  }
+  #deck .gk-wb-roles > div {
+    border-top: max(1px, calc(0.0625 * var(--u))) solid rgba(74, 222, 128, 0.55);
+    padding-top: calc(0.7 * var(--u));
+  }
+  #deck .gk-wb-roles b {
+    display: block;
+    font-weight: 600;
+    font-size: calc(1.6 * var(--u));
+    color: #f2efe9;
+    margin-bottom: calc(0.35 * var(--u));
+  }
+  #deck .gk-wb-roles p {
+    margin: 0;
+    font-weight: 300;
+    font-size: calc(1.2 * var(--u));
+    line-height: 1.5;
+    color: #a49e92;
+  }
+</style>

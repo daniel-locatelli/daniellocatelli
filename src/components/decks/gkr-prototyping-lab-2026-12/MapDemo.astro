@@ -1,0 +1,138 @@
+---
+// Plain demo slide: the word "Demo" as the cover's centred hero line, and the
+// question to ask the agent under it in sentence case (the cover's uppercase
+// subtitle reads badly for a whole question). Sized in container units of the
+// slide, like Cover.astro. With `image` (and `imageAlt`), the text moves to
+// the left and the image sits on the right; without it, nothing changes.
+// For a demo in several parts, pass `asks` instead of `ask`: one numbered line
+// each, under the same green rule.
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+
+interface Props {
+  ask?: string;
+  /** Several prompts, shown as numbered lines; used instead of `ask`. */
+  asks?: string[];
+  image?: ImageMetadata;
+  imageAlt?: string;
+}
+
+const { ask, asks, image, imageAlt } = Astro.props;
+---
+
+<div class="gk-map-frame">
+  <div class:list={["gk-map-demo", { "gk-map-demo--image": image }]}>
+    <div class="gk-map-demo-text">
+      <h1>Demo</h1>
+      {ask && <p>{ask}</p>}
+      {
+        asks && asks.length > 0 && (
+          <ol class="gk-map-demo-asks">
+            {asks.map((a, i) => (
+              <li>
+                <span>{i + 1}</span>
+                {a}
+              </li>
+            ))}
+          </ol>
+        )
+      }
+    </div>
+    {image && <Image src={image} alt={imageAlt ?? ""} widths={[640, 1280]} sizes="35vw" />}
+  </div>
+</div>
+
+<style is:global>
+  #deck .gk-map-frame {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    container-type: size;
+  }
+  #deck .gk-map-demo {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 0 8cqw;
+    font-size: min(1cqw, 1.778cqh);
+  }
+  #deck .gk-map-demo-text {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  #deck .gk-map-demo h1 {
+    font-family: "Poppins", sans-serif;
+    font-weight: 200;
+    font-size: 5.6em;
+    line-height: 1.18;
+    color: #f2efe9;
+    margin: 0 0 0.3em 0;
+  }
+  #deck .gk-map-demo p {
+    margin: 0;
+    padding-top: 0.8em;
+    border-top: 1px solid rgba(74, 222, 128, 0.55);
+    font-family: "Poppins", sans-serif;
+    font-weight: 300;
+    font-size: 1.7em;
+    color: #4ade80;
+    max-width: 40em;
+  }
+  /* Several prompts: numbered lines under the same green rule */
+  #deck .gk-map-demo-asks {
+    list-style: none;
+    margin: 0;
+    padding: 0.8em 0 0 0;
+    border-top: 1px solid rgba(74, 222, 128, 0.55);
+    display: flex;
+    flex-direction: column;
+    gap: 0.5em;
+    text-align: left;
+    font-family: "Poppins", sans-serif;
+    font-weight: 300;
+    font-size: 1.7em;
+    color: #4ade80;
+    max-width: 40em;
+  }
+  #deck .gk-map-demo-asks li {
+    display: flex;
+    align-items: baseline;
+    gap: 0.8em;
+  }
+  #deck .gk-map-demo-asks span {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    font-size: 0.7em;
+    letter-spacing: 0.1em;
+    color: #a49e92;
+    flex: none;
+    width: 1em;
+  }
+  /* With an image: text column on the left, image on the right */
+  #deck .gk-map-demo--image {
+    flex-direction: row;
+    justify-content: center;
+    gap: 5em;
+    padding: 0 10cqw;
+  }
+  #deck .gk-map-demo--image .gk-map-demo-text {
+    flex: 1 1 0;
+    max-width: 46em;
+  }
+  #deck .gk-map-demo--image p {
+    max-width: none;
+  }
+  #deck .gk-map-demo--image img {
+    flex: none;
+    height: 62cqh;
+    width: auto;
+    max-width: 38cqw;
+    object-fit: contain;
+    border-radius: 0.4em;
+  }
+</style>

@@ -1,0 +1,156 @@
+---
+Name: "A System, Not a Prompt: How I Work with Claude Code"
+Description: "Unlisted deck for the Prototyping Lab input session on 2026-12-10: agentic workflows pay off when you give the agent a system to work in, not just a prompt."
+DateStart: "2026-12-10"
+Event: Prototyping Lab
+Language: English
+Style: phd-progress-2026-11
+---
+
+import Slide from "@/components/slides/Slide.astro";
+import SlideNotes from "@/components/slides/SlideNotes.astro";
+import SlideMarkdown from "@/components/slides/SlideMarkdown.astro";
+import SlideImage from "@/components/slides/SlideImage.astro";
+import SlideVideo from "@/components/slides/SlideVideo.astro";
+import GkCover from "@/components/decks/gkr-prototyping-lab-2026-12/Cover.astro";
+import WebCms from "@/components/decks/gkr-prototyping-lab-2026-12/WebCms.astro";
+import ThoughtsLifecycle from "@/components/decks/gkr-prototyping-lab-2026-12/ThoughtsLifecycle.astro";
+import MapHead from "@/components/decks/gkr-prototyping-lab-2026-12/MapHead.astro";
+import RsHead from "@/components/decks/gkr-prototyping-lab-2026-12/research/Head.astro";
+import MapIndex from "@/components/decks/gkr-prototyping-lab-2026-12/MapIndex.astro";
+import WebRules from "@/components/decks/gkr-prototyping-lab-2026-12/WebRules.astro";
+import MapFolders from "@/components/decks/gkr-prototyping-lab-2026-12/MapFolders.astro";
+import RsLookup from "@/components/decks/gkr-prototyping-lab-2026-12/research/Lookup.astro";
+import MapDemo from "@/components/decks/gkr-prototyping-lab-2026-12/MapDemo.astro";
+import RsSkills from "@/components/decks/gkr-prototyping-lab-2026-12/research/Skills.astro";
+import acousticPanels from "@/assets/content/teaching/phd-progress-2026-09/acoustic-panels-interior.jpg";
+import WebFlow from "@/components/decks/gkr-prototyping-lab-2026-12/WebFlow.astro";
+import LvPackage from "@/components/decks/gkr-prototyping-lab-2026-12/live/Package.astro";
+import ResearchLoop from "@/components/decks/gkr-prototyping-lab-2026-12/next/ResearchLoop.astro";
+
+<Slide id="s-cv01" scene={{ view: "cover" }}>
+  <GkCover title="A Personal Agentic System" narrow />
+  <SlideNotes>{"I use Claude Code for almost everything, to a point that I developed my on Personal Agentic System."}</SlideNotes>
+</Slide>
+
+<Slide id="s-mp01" chapter="01 The map" chapterId="c-map1" scene={{ view: "overview", lit: "all", links: "all" }}>
+  <MapHead title="The map" />
+  <SlideNotes>{"This is my setup. The work laptop and the Mac mini stay always on, with a Claude Code session running. Everything else reaches them. The question is how an agent knows any of this."}</SlideNotes>
+</Slide>
+
+<Slide id="s-mp02">
+  <MapHead title="The <em>/system</em> skill" />
+  <MapIndex />
+</Slide>
+
+<Slide id="s-mp03">
+  <MapHead title="<em>CLAUDE.md</em> as folder metadata" />
+  <MapFolders />
+  <SlideNotes>{"CLAUDE.md was originally created to sit at a project folder. But I started to use it everywhere that I need to define metadata remember how a folder is organized.\n\nRules live in the folder as plain CLAUDE.md files\nIt is like a desktop.ini file that stores folder metadata"}</SlideNotes>
+</Slide>
+
+<Slide id="s-mp04" scene={{ view: "overview", lit: ["thinkpad", "macmini", "snake", "github", "gitlab"], links: ["git"] }}>
+  <MapHead title="Skills stay in sync <em>on every machine</em>" />
+  <SlideNotes>{"Skills are git projects. The public ones are in GitHub, the private ones in GitLab."}</SlideNotes>
+</Slide>
+
+<Slide id="s-mpdm">
+  <MapDemo ask="Where and how do I store the documents for my tax return?" />
+  <SlideNotes>{"Where and how do I store the documents for my tax return?"}</SlideNotes>
+</Slide>
+
+<Slide id="s-rs01" chapter="02 Research" chapterId="c-rsch" scene={{ view: "desk", lit: ["macmini", "zotero", "thinkpad", "snake", "phone", "internet"], links: ["zotero-sync", "librarian", "literature"] }}>
+  <RsHead overScene title="Research" />
+  <SlideNotes>{"Zotero synced on every machine\nMy digital library on the always-on server"}</SlideNotes>
+</Slide>
+
+<Slide id="s-rs03">
+  <RsHead title="The research skills" />
+  <RsSkills />
+</Slide>
+
+<Slide id="s-rs02">
+  <RsHead>The <em>/citing-sources</em> skill</RsHead>
+  <RsLookup />
+  <SlideNotes>{"Every citation is looked up and carries a link\n/using-zotero searches and add content to Zotero\n/searching-librarian runs a CLI that talk to the macmini"}</SlideNotes>
+</Slide>
+
+<Slide id="s-rsdm" copyright={{ name: "Form at Wood, HEXAGO CM-A", href: "https://www.salonemilano.it/en/prodotti/form-wood-sp-z-oo/hexago-cm" }}>
+  <MapDemo asks={["Research how geometry improves the acoustics of a timber plate shell.", "File the papers you find in a new Zotero folder.", "Check whether compas_acoustics can test new geometries.", "Draft the section in my thesis."]} image={acousticPanels} imageAlt="A hexagonal wooden acoustic panel: three rhombic faces fold into a star, perforated along the folds, an example of acoustics carried by the shape of the plate" />
+  <SlideNotes>{"Research how geometry can improve the acoustics of timber plate shells, for a new thesis subchapter under Plate strategies. Domes and other concave shells focus sound into hot spots, and flat timber plates reflect almost everything.\n\nDo an exhaustive search on papers that cover sound focusing in domes and concave shells and how it is avoided. How holes, perforations, slits and cuts in a flat panel add absorption. How milled relief, faceting, folding and other surface variation scatter or diffuse sound.\n\nCreate a subfolder in Zotero and add the new papers there.\n\nLook at compas_acoustics (pypi.org/project/compas-acoustics, github.com/gramaziokohler/compas_acoustics), and its docs. What it simulates, and whether it can compare a plate shell with and without surface variation. But don't run anything yet.\n\nAdd the findings to thoughts under Infrastructure.\n\nThen turn its open question on acoustics into a short draft section above infrastructure. Add the focusing problem, the geometric operations that address it, and a first study design with compas_acoustics."}</SlideNotes>
+</Slide>
+
+<Slide id="s-th01" chapter="03 The thoughts store" chapterId="c-thts" scene={{ view: "go", lit: ["macmini", "phone", "snake", "thinkpad", "gitlab"], links: ["thoughts-in", "thoughts-push"] }}>
+  <MapHead title="The thoughts store" />
+  <SlideNotes>{"Plain markdown in git\nConnected through Tailscale to all my devices"}</SlideNotes>
+</Slide>
+
+<Slide id="s-th02">
+  <ThoughtsLifecycle>The <em>/thoughts</em> skill</ThoughtsLifecycle>
+</Slide>
+
+<Slide id="s-thdm">
+  <MapDemo asks={["List my ongoing workstreams.", "Capture from the phone, and see it land."]} />
+  <SlideNotes>{"List my ongoing workstreams."}</SlideNotes>
+</Slide>
+
+<Slide id="s-wb01" chapter="04 The website, run by Claude Code" chapterId="c-wb01" scene={{ view: "overview", lit: ["thinkpad", "snake", "github", "web"], links: ["site", "deploy"] }}>
+  <MapHead title="The website" />
+</Slide>
+
+<Slide id="s-wb02">
+  <WebRules
+    kicker="04 · The website"
+    title="The rules live in the repo"
+    left={{
+      title: "Written down",
+      tag: "CLAUDE.md",
+      caption: "What the agent must follow",
+      items: [
+        { name: "Three languages kept in sync", note: "English, Portuguese, German" },
+        { name: "House style", note: "no em dashes, headings start at h2" },
+        { name: "Renaming a page", note: "moves its images and adds redirects" },
+        { name: "Image credits", note: "shared sources, written without ©" },
+      ],
+    }}
+    right={{
+      title: "Checked",
+      caption: "What it cannot argue with",
+      items: [
+        { name: "check:decks", note: "every slide valid, no em dashes" },
+        { name: "check:credits", note: "no © written into a credit" },
+        { name: "check:links", note: "every internal link resolves" },
+        { name: "astro check", note: "the type check" },
+        { name: "astro build", note: "the build" },
+      ],
+    }}
+  />
+</Slide>
+
+<Slide id="s-07vh">
+  <RsHead title="How this website works" />
+  <WebFlow />
+</Slide>
+
+<Slide id="s-wbdm">
+  <GkCover title="Demo" sub="This deck is a page of the site" center />
+  <SlideNotes>{"I can make it go live by removing the underline in front of the markdown file and push it. So you could access it through my site too."}</SlideNotes>
+</Slide>
+
+<Slide id="s-fn01" chapter="05 Live: an agent designing" chapterId="c-live" scene={{ view: "desk", lit: ["thinkpad", "claude"], links: ["agent"] }}>
+  <MapHead title="Live: an agent designing" />
+</Slide>
+
+<Slide id="s-7a2t">
+  <RsHead title="What the agent gets" />
+  <LvPackage />
+</Slide>
+
+<Slide id="s-fndm">
+  <GkCover title="Live" center />
+</Slide>
+
+<Slide id="s-rl01">
+  <RsHead title="The agentic research loop" />
+  <ResearchLoop />
+</Slide>

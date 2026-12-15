@@ -1,0 +1,120 @@
+---
+// The citation lookup chain as green line art: reference manager, then the
+// digital library, then public indexes, ending in a citation with a link; a
+// dashed branch ends in "unverified, not found". One SVG, so the lines stay
+// aligned with the nodes at any screen size.
+const R = 62;
+const Y = 170;
+const nodes = [
+  { x: 170, n: "01", title: "Reference manager", sub: ["Zotero, on every machine"], skill: "/using-zotero", icon: "book" },
+  { x: 520, n: "02", title: "My digital library", sub: ["PDFs on the always-on server"], skill: "/searching-librarian", icon: "shelf" },
+  { x: 870, n: "03", title: "Public indexes", sub: ["Crossref · arXiv · OpenAlex"], skill: undefined, icon: "globe" },
+  { x: 1230, n: "04", title: "A citation with a link", sub: ["authors, title, venue, year,", "copied from the record"], skill: undefined, icon: "link", end: true },
+];
+const pillW = (s: string) => s.length * 12.2 + 30;
+---
+
+<div class="rs-frame"><div class="rs-lookup">
+  <svg viewBox="0 90 1400 430" role="img" aria-labelledby="rs-lookup-t">
+    <title id="rs-lookup-t">Every reference is looked up in order: the reference manager Zotero (/using-zotero), then my digital library on the always-on server (/searching-librarian), then the public indexes Crossref, arXiv and OpenAlex. A hit ends in a citation with authors, title, venue, year and a link, copied from the record. If nothing is found, it writes "unverified, not found".</title>
+    <defs>
+      <marker id="rs-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#4ade80" />
+      </marker>
+    </defs>
+
+    {/* Main chain */}
+    {nodes.slice(0, -1).map((nd, i) => (
+      <line class="rs-l-line" x1={nd.x + R + 8} y1={Y} x2={nodes[i + 1].x - R - 12} y2={Y} marker-end="url(#rs-arrow)" />
+    ))}
+
+    {/* Nothing found: dashed branch from the last connector */}
+    {/* One path; the dash offset puts a dash centred on the corner (vertical leg 288 = 20.5 periods of 14), so the dashes meet there */}
+    <path class="rs-l-dash" d={`M1060,${Y} V458 H1100`} />
+    <circle cx="1060" cy={Y} r="4" fill="#4ade80" />
+    <text class="rs-l-note" x="1044" y="452" text-anchor="end">nothing found</text>
+    <rect class="rs-l-fail" x="1100" y="432" width="270" height="52" rx="26" />
+    <text class="rs-l-failtext" x="1235" y="465" text-anchor="middle">unverified, not found</text>
+
+    {nodes.map((nd) => (
+      <g>
+        <circle class:list={["rs-l-node", { "rs-l-node--end": nd.end }]} cx={nd.x} cy={Y} r={R} />
+        <g class:list={["rs-l-icon", { "rs-l-icon--end": nd.end }]} transform={`translate(${nd.x} ${Y})`}>
+          {nd.icon === "book" && (
+            <>
+              <path d="M0,-18 C-8,-24 -18,-25 -28,-22 V22 C-18,19 -8,20 0,26 C8,20 18,19 28,22 V-22 C18,-25 8,-24 0,-18 Z" />
+              <path d="M0,-18 V26" />
+              <path d="M-21,-10 C-15,-11 -9,-10 -5,-8 M-21,-1 C-15,-2 -9,-1 -5,1 M-21,8 C-15,7 -9,8 -5,10" />
+              <path d="M14,-23 V-6 L18,-10 L22,-6 V-22" />
+            </>
+          )}
+          {nd.icon === "shelf" && (
+            <>
+              <path d="M-32,22 H32" />
+              <rect x="-27" y="-20" width="10" height="42" rx="1" />
+              <rect x="-15" y="-26" width="10" height="48" rx="1" />
+              <rect x="-3" y="-16" width="10" height="38" rx="1" />
+              <path d="M11,22 L20,-19 L29,-17 L20,22" />
+              <path d="M-22,-12 V-6 M-10,-18 V-12 M2,-8 V-2" />
+            </>
+          )}
+          {nd.icon === "globe" && (
+            <>
+              <circle cx="0" cy="0" r="26" />
+              <ellipse cx="0" cy="0" rx="11" ry="26" />
+              <path d="M-26,0 H26 M-22,-13 C-8,-9 8,-9 22,-13 M-22,13 C-8,9 8,9 22,13" />
+            </>
+          )}
+          {nd.icon === "link" && (
+            <g transform="rotate(-40)">
+              <rect x="-29" y="-9" width="30" height="18" rx="9" />
+              <rect x="-1" y="-9" width="30" height="18" rx="9" />
+            </g>
+          )}
+        </g>
+        <text class="rs-l-n" x={nd.x} y="276" text-anchor="middle">{nd.n}</text>
+        <text class:list={["rs-l-title", { "rs-l-title--end": nd.end }]} x={nd.x} y="312" text-anchor="middle">{nd.title}</text>
+        {nd.sub.map((s, k) => (
+          <text class="rs-l-sub" x={nd.x} y={346 + k * 28} text-anchor="middle">{s}</text>
+        ))}
+        {nd.skill && (
+          <>
+            <rect class="rs-l-pill" x={nd.x - pillW(nd.skill) / 2} y="372" width={pillW(nd.skill)} height="38" rx="19" />
+            <text class="rs-l-skill" x={nd.x} y="397" text-anchor="middle">{nd.skill}</text>
+          </>
+        )}
+      </g>
+    ))}
+  </svg>
+</div></div>
+
+<style is:global>
+  #deck .rs-lookup {
+    position: absolute;
+    /* Inside .rs-frame (Head.astro): the SVG scales with the slide */
+    inset: 29cqh 7cqw 7cqh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #deck .rs-lookup svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  #deck .rs-l-line { stroke: #4ade80; stroke-width: 2; }
+  #deck .rs-l-dash { fill: none; stroke: rgba(164, 158, 146, 0.75); stroke-width: 1.6; stroke-dasharray: 7 7; stroke-dashoffset: 9.5; stroke-linejoin: miter; stroke-linecap: butt; }
+  #deck .rs-l-node { fill: #000; stroke: rgba(74, 222, 128, 0.6); stroke-width: 1.6; }
+  #deck .rs-l-node--end { fill: rgba(74, 222, 128, 0.12); stroke: #4ade80; stroke-width: 2.6; }
+  #deck .rs-l-icon { fill: none; stroke: rgba(242, 239, 233, 0.8); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #deck .rs-l-icon--end { stroke: #4ade80; stroke-width: 2.4; }
+  #deck .rs-l-n { font-family: "Montserrat", sans-serif; font-size: 15px; letter-spacing: 0.22em; fill: #4ade80; }
+  #deck .rs-l-title { font-family: "Poppins", sans-serif; font-weight: 600; font-size: 27px; fill: #f2efe9; }
+  #deck .rs-l-title--end { fill: #4ade80; }
+  #deck .rs-l-sub { font-family: "Poppins", sans-serif; font-weight: 300; font-size: 20px; fill: #a49e92; }
+  #deck .rs-l-pill { fill: none; stroke: rgba(74, 222, 128, 0.5); stroke-width: 1.2; }
+  #deck .rs-l-skill { font-family: ui-monospace, "JetBrains Mono", Consolas, monospace; font-size: 19px; fill: #4ade80; }
+  #deck .rs-l-note { font-family: "Poppins", sans-serif; font-weight: 300; font-style: italic; font-size: 18px; fill: #a49e92; }
+  #deck .rs-l-fail { fill: none; stroke: rgba(164, 158, 146, 0.75); stroke-width: 1.4; stroke-dasharray: 6 6; }
+  #deck .rs-l-failtext { font-family: "Poppins", sans-serif; font-weight: 400; font-style: italic; font-size: 20px; fill: #f2efe9; }
+</style>

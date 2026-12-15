@@ -1,0 +1,110 @@
+---
+// Kicker + statement at the top-left, as .pp-head in phd-progress-2026-11,
+// with the website green (#4ade80) as the accent. Wrap words of the
+// statement in <em> (slot) to colour them green.
+interface Props {
+  /** Small line above the title; leave out for a title only. */
+  kicker?: string;
+  /** Plain statement; or pass it as the slot to use <em>. */
+  title?: string;
+  /** One quiet line under the statement; over the scene, a caption at the bottom centre. */
+  sub?: string;
+  /** Over the 3D scene: higher, with a hard shadow to keep the text legible. No backdrop either way: slides stay the deck's black. */
+  overScene?: boolean;
+}
+
+const { kicker, title, sub, overScene = false } = Astro.props;
+---
+
+<div class="rs-frame">
+  <div class:list={["rs-head", { "rs-head--scene": overScene }]}>
+    {kicker && <h3>{kicker}</h3>}
+    <h2>{title}<slot /></h2>
+    {sub && !overScene && <p>{sub}</p>}
+  </div>
+  {sub && overScene && <p class="rs-scene-cap">{sub.split(" · ").map((line) => <span>{line}</span>)}</p>}
+</div>
+
+<style is:global>
+  /* Every research component fills the slide in an .rs-frame and sizes in
+     container units of it, never capped, as Cover.astro does: the same share
+     of the frame on any screen. Calibrated so 1cqw = 16px at 1600x900. */
+  #deck .rs-frame {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    container-type: size;
+  }
+  /* Where chapter 01's titles sit (MapHead), so every title lines up */
+  #deck .rs-head {
+    position: absolute;
+    top: 7cqh;
+    left: 12cqw;
+    right: 8cqw;
+    z-index: 1;
+  }
+  /* Over the scene: higher, where s-mp01's MapHead sits, so chapter openers line up */
+  #deck .rs-head--scene {
+    top: 7cqh;
+    left: 12cqw;
+    right: auto;
+    max-width: 70cqw;
+    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.9), 0 0 0.45em rgba(0, 0, 0, 0.85);
+  }
+  #deck .rs-head h3 {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.28em;
+    font-size: min(1cqw, 1.78cqh);
+    color: #4ade80;
+    margin: 0 0 1.18em 0;
+  }
+  #deck .rs-head--scene h3 {
+    margin-bottom: 0.94em;
+  }
+  #deck .rs-head h2 {
+    font-family: "Poppins", sans-serif;
+    font-weight: 700;
+    font-size: min(2.6cqw, 4.4cqh);
+    line-height: 1.14;
+    letter-spacing: -0.01em;
+    color: #f2efe9;
+    margin: 0;
+    text-wrap: balance;
+  }
+  #deck .rs-head h2 em {
+    font-style: normal;
+    color: #4ade80;
+  }
+  #deck .rs-head p {
+    margin: 1.1em 0 0 0;
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.22em;
+    font-size: min(1.05cqw, 1.87cqh);
+    color: #a49e92;
+  }
+  /* Over the scene the sub line sits in the dark gap between the two tables, one line per " · " part */
+  #deck .rs-scene-cap {
+    position: absolute;
+    left: 50%;
+    top: 47%;
+    transform: translate(-50%, -50%);
+    z-index: 1;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    white-space: nowrap;
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    line-height: 2.1;
+    font-size: min(0.85cqw, 1.51cqh);
+    color: #a49e92;
+    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.9);
+  }
+</style>

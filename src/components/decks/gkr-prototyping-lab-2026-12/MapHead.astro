@@ -1,0 +1,109 @@
+---
+// Slide header for the "01 The map" chapter: the phd-progress-2026-11 kicker
+// and statement pair, in the website green (#4ade80). Works over the 3D scene
+// (hard text shadow) and on the plain dark slides. An optional caption sits at
+// the bottom centre, in a frosted pill so it reads over the scene's line art.
+// Sized like Cover.astro: in container units of the slide, never capped, so it
+// keeps the same share of the frame on any screen.
+interface Props {
+  kicker?: string;
+  title: string;
+  caption?: string;
+  /** Small line under the caption, for the mechanism behind it. */
+  captionSub?: string;
+}
+
+const { kicker, title, caption, captionSub } = Astro.props;
+---
+
+<div class="gk-map-frame">
+  <div class="gk-map-head">
+    {kicker && <h3>{kicker}</h3>}
+    <h2 set:html={title} />
+  </div>
+  {
+    caption && (
+      <div class="gk-map-caption">
+        <p>{caption}</p>
+        {captionSub && <span set:html={captionSub} />}
+      </div>
+    )
+  }
+</div>
+
+<style is:global>
+  /* Shared by the chapter's components: a frame that fills the slide and is
+     the size container; children size in "u" = min(1cqw, 1.778cqh), i.e. 1 %
+     of the width of the 16:9 frame. */
+  #deck .gk-map-frame {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    container-type: size;
+  }
+  #deck .gk-map-head {
+    position: absolute;
+    top: 7cqh;
+    left: 12cqw;
+    right: 8cqw;
+    font-size: min(1cqw, 1.778cqh);
+    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.9);
+  }
+  #deck .gk-map-head h3 {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.28em;
+    font-size: 1em;
+    color: #4ade80;
+    margin: 0 0 1.2em 0;
+  }
+  #deck .gk-map-head h2 {
+    font-family: "Poppins", sans-serif;
+    font-weight: 700;
+    font-size: 2.6em;
+    line-height: 1.14;
+    letter-spacing: -0.01em;
+    color: #f2efe9;
+    margin: 0;
+    max-width: 30em;
+    text-wrap: balance;
+  }
+  #deck .gk-map-head h2 em {
+    font-style: normal;
+    color: #4ade80;
+  }
+  #deck .gk-map-caption {
+    position: absolute;
+    left: 50%;
+    bottom: 5cqh;
+    transform: translateX(-50%);
+    font-size: min(1cqw, 1.778cqh);
+    max-width: 60em;
+    padding: 0.8em 1.6em;
+    border: 1px solid rgba(74, 222, 128, 0.35);
+    border-radius: 0.5em;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(4px);
+    text-align: center;
+    font-family: "Poppins", sans-serif;
+  }
+  #deck .gk-map-caption p {
+    margin: 0;
+    font-weight: 300;
+    font-size: 1.5em;
+    color: #f2efe9;
+  }
+  #deck .gk-map-caption span {
+    display: block;
+    margin-top: 0.4em;
+    font-weight: 300;
+    font-size: 1em;
+    color: #a49e92;
+  }
+  #deck .gk-map-caption code {
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-size: 0.95em;
+    color: #4ade80;
+  }
+</style>

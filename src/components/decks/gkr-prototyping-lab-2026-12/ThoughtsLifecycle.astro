@@ -1,0 +1,206 @@
+---
+// "The thoughts store" chapter, s-th02: the slide title (top-left and bold,
+// as on chapter 02's slides) and how thoughts arrive, in chapter 02's visual
+// language (thin green circles with line icons, number / heading / subtext,
+// skills in pills). Two streams, one per lane: on the phone I capture and pick
+// the folder myself; in a chat the agent (/thoughts) finds the right folder
+// or suggests a new one. Both merge into the store, notes link by [[wikilinks]], and every
+// note moves along one status strip. Made with the diagram-design skill
+// (two-lane data flow merging into a store, plus a state strip), skinned with
+// the deck's own tokens. Generic names only.
+interface Props {
+  /** Plain title; or pass it as the slot to colour words green with <em>. */
+  title?: string;
+}
+
+const { title } = Astro.props;
+
+const R = 56;
+const Y1 = 120; // phone lane
+const Y2 = 370; // chat lane
+const YM = 245; // store and links, between the lanes
+type Node = { x: number; y: number; n: string; title: string; sub?: string; skill?: string; icon: string; focal?: boolean };
+const nodes: Node[] = [
+  { x: 170, y: Y1, n: "01", title: "On the phone", sub: "a quick note", icon: "phone" },
+  { x: 520, y: Y1, n: "02", title: "I pick the folder", icon: "pick" },
+  { x: 170, y: Y2, n: "01", title: "In a chat", sub: "with the agent", icon: "chat" },
+  { x: 520, y: Y2, n: "02", title: "The agent finds the right folder", sub: "or suggests a new one", skill: "/thoughts", icon: "find", focal: true },
+  { x: 880, y: YM, n: "03", title: "In the store", sub: "markdown in git", icon: "store" },
+  { x: 1230, y: YM, n: "04", title: "Linked", sub: "by [[wikilinks]]", icon: "links" },
+];
+const statuses = ["todo", "next", "ongoing", "completed", "archived"];
+const SW = 196; // status pill width
+const SG = 48; // gap between status pills
+const SX0 = 700 - (statuses.length * SW + (statuses.length - 1) * SG) / 2;
+const SY = 700; // status pill top
+const pillW = (s: string) => s.length * 12.2 + 32;
+// Left edge of the store circle at the two attach points (y = YM -/+ 14), minus the arrowhead gap
+const attachX = 880 - Math.sqrt(R * R - 14 * 14) - 12;
+---
+
+<div class="gk-th">
+  <div class="gk-th-head">
+    <h2>{title}<slot /></h2>
+  </div>
+
+  <div class="gk-th-art">
+    <svg viewBox="0 60 1400 696" role="img" aria-labelledby="gk-th-flow-title gk-th-flow-desc">
+      <title id="gk-th-flow-title">Two streams into the thoughts store</title>
+      <desc id="gk-th-flow-desc">Thoughts arrive in two streams. On the phone I capture a quick note and pick its folder myself. In a chat, the agent finds the right folder or suggests a new one, with the /thoughts skill. Both streams land in the store, plain markdown in git, where notes are linked by wikilinks, and every note moves through the statuses todo, next, ongoing, completed and archived.</desc>
+      <defs>
+        <marker id="gk-th-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#4ade80" />
+        </marker>
+      </defs>
+
+      {/* Connectors first, so nodes paint over them */}
+      <line class="gk-th-line" x1={170 + R + 8} y1={Y1} x2={520 - R - 12} y2={Y1} marker-end="url(#gk-th-arrow)" />
+      <line class="gk-th-line" x1={170 + R + 8} y1={Y2} x2={520 - R - 12} y2={Y2} marker-end="url(#gk-th-arrow)" />
+      {/* The two streams merge into the store: rounded right-angle elbows, separate attach points */}
+      <path class="gk-th-line gk-th-path" d={`M${520 + R + 8} ${Y1} H692 A8 8 0 0 1 700 ${Y1 + 8} V${YM - 22} A8 8 0 0 0 708 ${YM - 14} H${attachX}`} marker-end="url(#gk-th-arrow)" />
+      <path class="gk-th-line gk-th-path" d={`M${520 + R + 8} ${Y2} H704 A8 8 0 0 0 712 ${Y2 - 8} V${YM + 22} A8 8 0 0 1 720 ${YM + 14} H${attachX}`} marker-end="url(#gk-th-arrow)" />
+      <line class="gk-th-line" x1={880 + R + 8} y1={YM} x2={1230 - R - 12} y2={YM} marker-end="url(#gk-th-arrow)" />
+      {statuses.slice(0, -1).map((_, i) => {
+        const x = SX0 + i * (SW + SG) + SW;
+        return <line class="gk-th-line gk-th-line--thin" x1={x + 6} y1={SY + 26} x2={x + SG - 8} y2={SY + 26} marker-end="url(#gk-th-arrow)" />;
+      })}
+
+      {nodes.map((s) => (
+        <g>
+          <circle class:list={["gk-th-node", { "gk-th-node--focal": s.focal }]} cx={s.x} cy={s.y} r={R} />
+          <g class:list={["gk-th-icon", { "gk-th-icon--focal": s.focal }]} transform={`translate(${s.x} ${s.y})`}>
+            {s.icon === "phone" && (
+              <>
+                <rect x="-14" y="-26" width="28" height="52" rx="6" />
+                <path d="M-5,-19 H5" />
+              </>
+            )}
+            {s.icon === "chat" && (
+              <>
+                <rect x="-28" y="-22" width="56" height="36" rx="8" />
+                <path d="M-12,14 L-16,26 L-2,14" />
+                <path d="M-16,-8 H16 M-16,2 H8" />
+              </>
+            )}
+            {s.icon === "pick" && (
+              <>
+                <path d="M-28,-18 H-10 L-5,-12 H28 V20 H-28 Z" />
+                <path d="M-10,2 L-3,9 L11,-5" />
+              </>
+            )}
+            {s.icon === "find" && (
+              <>
+                <path d="M-28,-18 H-10 L-5,-12 H28 V20 H-28 Z" />
+                <circle cx="2" cy="1" r="9" />
+                <path d="M8.5,7.5 L16,15" />
+              </>
+            )}
+            {s.icon === "store" && (
+              <>
+                <rect x="-32" y="-24" width="64" height="12" rx="2" />
+                <path d="M-28,-12 V22 H28 V-12" />
+                <path d="M-8,0 H8" />
+              </>
+            )}
+            {s.icon === "links" && (
+              <>
+                <rect x="-32" y="-28" width="22" height="26" rx="3" />
+                <rect x="10" y="-28" width="22" height="26" rx="3" />
+                <rect x="-11" y="6" width="22" height="26" rx="3" />
+                <path d="M-10,-15 H10" />
+                <path d="M-21,-2 V19 H-11" />
+                <path d="M21,-2 V19 H11" />
+              </>
+            )}
+          </g>
+          <text class="gk-th-n" x={s.x} y={s.y + R + 36} text-anchor="middle">{s.n}</text>
+          <text class:list={["gk-th-title", { "gk-th-title--focal": s.focal }]} x={s.x} y={s.y + R + 72} text-anchor="middle">{s.title}</text>
+          {s.sub && <text class="gk-th-sub" x={s.x} y={s.y + R + 102} text-anchor="middle">{s.sub}</text>}
+          {s.skill && (
+            <>
+              <rect class="gk-th-pill" x={s.x - pillW(s.skill) / 2} y={s.y + R + 120} width={pillW(s.skill)} height="40" rx="20" />
+              <text class="gk-th-skill" x={s.x} y={s.y + R + 147} text-anchor="middle">{s.skill}</text>
+            </>
+          )}
+        </g>
+      ))}
+
+      {/* the status strip every note moves along (unnumbered) */}
+      <text class="gk-th-title" x="700" y={SY - 24} text-anchor="middle">Each note moves through a status</text>
+      {statuses.map((st, i) => {
+        const x = SX0 + i * (SW + SG);
+        return (
+          <g>
+            <rect class="gk-th-state" x={x} y={SY} width={SW} height="52" rx="26" />
+            <text class="gk-th-statetext" x={x + SW / 2} y={SY + 33} text-anchor="middle">{st}</text>
+          </g>
+        );
+      })}
+    </svg>
+  </div>
+</div>
+
+<style is:global>
+  /* Sized in container units of the slide, never capped, so the title and
+     the drawing keep the same share of the frame on any screen. */
+  #deck .gk-th {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    container-type: size;
+  }
+  /* Where chapter 02's titles sit (research/Head.astro) */
+  #deck .gk-th-head {
+    position: absolute;
+    top: 7cqh;
+    left: 12cqw;
+    right: 8cqw;
+  }
+  #deck .gk-th-head h2 {
+    font-family: "Poppins", sans-serif;
+    font-weight: 700;
+    font-size: min(2.6cqw, 4.4cqh);
+    line-height: 1.14;
+    letter-spacing: -0.01em;
+    color: #f2efe9;
+    margin: 0;
+    text-wrap: balance;
+  }
+  #deck .gk-th-head h2 em {
+    font-style: normal;
+    color: #4ade80;
+  }
+  #deck .gk-th-art {
+    position: absolute;
+    inset: 18cqh 7cqw 5cqh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #deck .gk-th-art svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  #deck .gk-th-line { stroke: #4ade80; stroke-width: 2; }
+  #deck .gk-th-path { fill: none; }
+  #deck .gk-th-line--thin { stroke-width: 1.6; }
+  #deck .gk-th-node { fill: #000; stroke: rgba(74, 222, 128, 0.6); stroke-width: 1.6; }
+  #deck .gk-th-node--focal { fill: rgba(74, 222, 128, 0.12); stroke: #4ade80; stroke-width: 2.6; }
+  #deck .gk-th-icon { fill: none; stroke: rgba(242, 239, 233, 0.8); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #deck .gk-th-icon--focal { stroke: #4ade80; stroke-width: 2.4; }
+  #deck .gk-th-n { font-family: "Montserrat", sans-serif; font-size: 15px; letter-spacing: 0.22em; fill: #4ade80; }
+  #deck .gk-th-title { font-family: "Poppins", sans-serif; font-weight: 600; font-size: 27px; fill: #f2efe9; }
+  #deck .gk-th-title--focal { fill: #4ade80; }
+  #deck .gk-th-sub { font-family: "Poppins", sans-serif; font-weight: 300; font-size: 20px; fill: #a49e92; }
+  #deck .gk-th-pill { fill: none; stroke: rgba(74, 222, 128, 0.5); stroke-width: 1.2; }
+  #deck .gk-th-skill { font-family: ui-monospace, "JetBrains Mono", Consolas, monospace; font-size: 20px; fill: #4ade80; }
+  #deck .gk-th-state { fill: #000; stroke: rgba(74, 222, 128, 0.6); stroke-width: 1.4; }
+  #deck .gk-th-statetext {
+    font-family: "Montserrat", sans-serif;
+    font-size: 18px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    fill: #f2efe9;
+  }
+</style>

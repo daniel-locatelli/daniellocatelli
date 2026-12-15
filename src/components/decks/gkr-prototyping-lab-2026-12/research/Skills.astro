@@ -1,0 +1,120 @@
+---
+// Find, Write, Challenge: three columns in the visual language of Lookup.astro
+// (s-rs02): an icon in a thin green circle, then a centred number, heading,
+// one or two short lines and the skill pills. Same viewBox and container as
+// Lookup, so the row sits at the same height and scale on the two slides.
+// /citing-sources is drawn filled: the next slide zooms into it.
+const ZOOM = "/citing-sources";
+const R = 62;
+const Y = 170;
+const pillW = (s: string) => s.length * 12.2 + 30;
+const PILL_GAP = 12;
+
+const cols = [
+  { x: 260, n: "01", title: "Find", icon: "find", sub: ["Related work and snowballing,", "checked against Zotero and my library"], rows: [["/searching-literature"], ["/searching-librarian"]] },
+  { x: 700, n: "02", title: "Write", icon: "write", sub: ["Prose checked against my style sheet,", "every citation looked up"], rows: [["/writing-thesis", "/writing-shape"], ["/citing-sources"]] },
+  { x: 1140, n: "03", title: "Challenge", icon: "challenge", sub: ["A grilling on the thesis,", "second opinions from other models"], rows: [["/phd", "/codex-opinion"], ["/gemini-opinion", "/deep-research"]] },
+];
+
+// Pills of one row, centred on the column.
+const placeRow = (x: number, row: string[]) => {
+  const total = row.reduce((w, s) => w + pillW(s), 0) + PILL_GAP * (row.length - 1);
+  let left = x - total / 2;
+  return row.map((s) => {
+    const w = pillW(s);
+    const p = { s, x: left, w, cx: left + w / 2 };
+    left += w + PILL_GAP;
+    return p;
+  });
+};
+const pillTop = (k: number) => 400 + k * 50;
+---
+
+<div class="rs-frame"><div class="rs-skillrow">
+  <svg viewBox="0 90 1400 430" role="img" aria-labelledby="rs-skills-t">
+    <title id="rs-skills-t">Three groups of research skills. Find: related work and snowballing through citations, checked against Zotero and my digital library (/searching-literature, /searching-librarian). Write: thesis prose checked against my own style sheet, and every citation looked up (/writing-thesis, /writing-shape, /citing-sources). Challenge: a grilling on the thesis and second opinions from other models (/phd, /codex-opinion, /gemini-opinion, /deep-research).</title>
+
+    {cols.map((c) => (
+      <g>
+        <circle class="rs-l-node" cx={c.x} cy={Y} r={R} />
+        <g class="rs-l-icon" transform={`translate(${c.x} ${Y}) scale(0.78)`}>
+          {c.icon === "find" && (
+            <>
+              <path class="rs-s-dim" d="M-2,3 L-14,30 L-30,24 M2,-12 L24,-28 L32,-12" />
+              <circle cx="-4" cy="-4" r="17" />
+              <path d="M8,8 L26,26" />
+              <path d="M-10,-8 L2,-12 L-2,3 Z" />
+              <circle class="rs-s-dot" cx="-10" cy="-8" r="3" />
+              <circle class="rs-s-dot" cx="2" cy="-12" r="3" />
+              <circle class="rs-s-dot" cx="-2" cy="3" r="3" />
+              <circle class="rs-s-dot rs-s-dot--dim" cx="-14" cy="30" r="3" />
+              <circle class="rs-s-dot rs-s-dot--dim" cx="-30" cy="24" r="3" />
+              <circle class="rs-s-dot rs-s-dot--dim" cx="24" cy="-28" r="3" />
+              <circle class="rs-s-dot rs-s-dot--dim" cx="32" cy="-12" r="3" />
+            </>
+          )}
+          {c.icon === "write" && (
+            <>
+              <path d="M-28,-32 H6 L14,-24 V32 H-28 Z" />
+              <path class="rs-s-dim" d="M-20,-18 H4 M-20,-8 H6 M-20,2 H0 M-20,12 H-4 M-20,22 H-10" />
+              <path d="M4,26 L28,-10 L34,-6 L10,30 L2,33 Z" />
+              <path d="M24,-4 L30,0" />
+            </>
+          )}
+          {c.icon === "challenge" && (
+            <>
+              <path d="M-32,-28 H8 a4,4 0 0 1 4,4 V0 a4,4 0 0 1 -4,4 H-16 L-26,13 V4 H-32 a4,4 0 0 1 -4,-4 V-24 a4,4 0 0 1 4,-4 Z" />
+              <path d="M-4,10 V26 a4,4 0 0 0 4,4 H22 L32,38 V30 H34 a4,4 0 0 0 4,-4 V2 a4,4 0 0 0 -4,-4 H16" />
+              <path class="rs-s-dim" d="M-24,-18 H0 M-24,-9 H-6" />
+              <path d="M18,8 a5,5 0 1 1 6,5 V17 M24,23 V24" />
+            </>
+          )}
+        </g>
+        <text class="rs-l-n" x={c.x} y="276" text-anchor="middle">{c.n}</text>
+        <text class="rs-l-title" x={c.x} y="312" text-anchor="middle">{c.title}</text>
+        {c.sub.map((s, k) => (
+          <text class="rs-l-sub" x={c.x} y={346 + k * 28} text-anchor="middle">{s}</text>
+        ))}
+        {c.rows.map((row, k) =>
+          placeRow(c.x, row).map((p) => (
+            <>
+              <rect class:list={["rs-l-pill", { "rs-s-pill--zoom": p.s === ZOOM }]} x={p.x} y={pillTop(k)} width={p.w} height="38" rx="19" />
+              <text class:list={["rs-l-skill", { "rs-s-skill--zoom": p.s === ZOOM }]} x={p.cx} y={pillTop(k) + 25} text-anchor="middle">{p.s}</text>
+            </>
+          )),
+        )}
+      </g>
+    ))}
+  </svg>
+</div></div>
+
+<style is:global>
+  /* Same box as .rs-lookup (Lookup.astro), so the rows line up across slides */
+  #deck .rs-skillrow {
+    position: absolute;
+    inset: 29cqh 7cqw 7cqh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #deck .rs-skillrow svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  /* The rs-l-* rules repeat Lookup.astro's, so this slide does not depend on that one */
+  #deck .rs-l-node { fill: #000; stroke: rgba(74, 222, 128, 0.6); stroke-width: 1.6; }
+  #deck .rs-l-icon { fill: none; stroke: rgba(242, 239, 233, 0.8); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #deck .rs-l-n { font-family: "Montserrat", sans-serif; font-size: 15px; letter-spacing: 0.22em; fill: #4ade80; }
+  #deck .rs-l-title { font-family: "Poppins", sans-serif; font-weight: 600; font-size: 27px; fill: #f2efe9; }
+  #deck .rs-l-sub { font-family: "Poppins", sans-serif; font-weight: 300; font-size: 20px; fill: #a49e92; }
+  #deck .rs-l-pill { fill: none; stroke: rgba(74, 222, 128, 0.5); stroke-width: 1.2; }
+  #deck .rs-l-skill { font-family: ui-monospace, "JetBrains Mono", Consolas, monospace; font-size: 19px; fill: #4ade80; }
+  /* The icons are drawn at scale 0.78: thicker strokes keep them as heavy as Lookup's */
+  #deck .rs-skillrow .rs-l-icon { stroke-width: 2.3; }
+  #deck .rs-s-dim { stroke: rgba(242, 239, 233, 0.45); stroke-width: 1.9; }
+  #deck .rs-s-pill--zoom { fill: #4ade80; stroke: #4ade80; }
+  #deck .rs-s-skill--zoom { fill: #000; }
+  #deck .rs-s-dot { fill: rgba(242, 239, 233, 0.8); stroke: none; }
+  #deck .rs-s-dot--dim { fill: rgba(242, 239, 233, 0.4); }
+</style>

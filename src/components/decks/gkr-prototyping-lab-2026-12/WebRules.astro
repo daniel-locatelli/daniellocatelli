@@ -1,0 +1,227 @@
+---
+// Two columns in green line art with an arrow between them: the rules written
+// down for the agent (left) and the checks that enforce them (right). The
+// phd-progress-2026-11 slide header, with the website green as the accent.
+interface Item {
+  name: string;
+  note?: string;
+}
+
+interface Column {
+  title: string;
+  /** Small mono tag next to the title, e.g. the file the rules live in. */
+  tag?: string;
+  /** One line under the box: what this column means for the agent. */
+  caption?: string;
+  items: Item[];
+}
+
+interface Props {
+  kicker?: string;
+  title: string;
+  left: Column;
+  right: Column;
+  /** Render the right column's item names as code. */
+  rightCode?: boolean;
+}
+
+const { kicker, title, left, right, rightCode = true } = Astro.props;
+---
+
+<div class="gk-wrs">
+  <div class="gk-wr-head">
+    {kicker && <h3>{kicker}</h3>}
+    <h2>{title}</h2>
+  </div>
+
+  <div class="gk-wr">
+    <div class="gk-wr-col">
+      <div class="gk-wr-box">
+        <div class="gk-wr-title">
+          <svg viewBox="0 0 24 24" aria-hidden="true"
+            ><path d="M6 2.5h8.5L19 7v14.5H6z" /><path d="M14.5 2.5V7H19" /><path d="M9 11h7M9 14h7M9 17h4.5" /></svg
+          >
+          <b>{left.title}</b>
+          {left.tag && <code>{left.tag}</code>}
+        </div>
+        <ul>
+          {
+            left.items.map((it) => (
+              <li>
+                {it.name}
+                {it.note && <span>{it.note}</span>}
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+      {left.caption && <p class="gk-wr-cap">{left.caption}</p>}
+    </div>
+
+    <svg class="gk-wr-arrow" viewBox="0 0 80 24" aria-hidden="true"><path d="M2 12h72" /><path d="M64 4l10 8-10 8" /></svg>
+
+    <div class="gk-wr-col">
+      <div class="gk-wr-box">
+        <div class="gk-wr-title">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"></circle><path d="M7.5 12.3l3 3 6-6.3"></path></svg>
+          <b>{right.title}</b>
+          {right.tag && <code>{right.tag}</code>}
+        </div>
+        <ul class:list={{ "gk-wr-code": rightCode }}>
+          {
+            right.items.map((it) => (
+              <li>
+                {rightCode ? <code>{it.name}</code> : it.name}
+                {it.note && <span>{it.note}</span>}
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+      {right.caption && <p class="gk-wr-cap">{right.caption}</p>}
+    </div>
+  </div>
+</div>
+
+<style is:global>
+  /* Sized in container units of the slide (the wrapper fills it), never capped,
+     so text and line art keep the same share of the frame on any screen.
+     --u is 16px on a 1600x900 slide. */
+  #deck .gk-wrs {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    container-type: size;
+  }
+  #deck .gk-wr-head,
+  #deck .gk-wr {
+    --u: min(1cqw, 1.778cqh);
+    --line: max(1px, calc(0.0625 * var(--u)));
+  }
+  #deck .gk-wr-head {
+    position: absolute;
+    top: 11cqh;
+    left: 12cqw;
+    right: 8cqw;
+  }
+  #deck .gk-wr-head h3 {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.28em;
+    font-size: var(--u);
+    color: #4ade80;
+    margin: 0 0 1em 0;
+  }
+  #deck .gk-wr-head h2 {
+    font-family: "Poppins", sans-serif;
+    font-weight: 700;
+    font-size: calc(2.475 * var(--u));
+    line-height: 1.14;
+    letter-spacing: -0.01em;
+    color: #f2efe9;
+    margin: 0;
+  }
+
+  #deck .gk-wr {
+    position: absolute;
+    inset: 28cqh 12cqw 9cqh;
+    display: grid;
+    grid-template-columns: 1fr 6cqw 1fr;
+    gap: 1.6cqw;
+    align-content: center;
+    align-items: stretch;
+    font-family: "Poppins", sans-serif;
+  }
+  #deck .gk-wr-col {
+    display: flex;
+    flex-direction: column;
+    gap: calc(0.9 * var(--u));
+  }
+  #deck .gk-wr-col > .gk-wr-box {
+    flex: 1;
+  }
+  #deck .gk-wr-box {
+    border: var(--line) solid rgba(74, 222, 128, 0.6);
+    border-radius: calc(0.6 * var(--u));
+    padding: 2.2cqh 1.8cqw;
+  }
+  #deck .gk-wr-title {
+    display: flex;
+    align-items: center;
+    gap: calc(0.7 * var(--u));
+    margin-bottom: 1.6cqh;
+  }
+  #deck .gk-wr-title svg {
+    width: calc(1.9 * var(--u));
+    height: auto;
+    fill: none;
+    stroke: #4ade80;
+    stroke-width: 1.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex: none;
+  }
+  #deck .gk-wr-title b {
+    font-weight: 600;
+    font-size: calc(1.8 * var(--u));
+    color: #f2efe9;
+  }
+  #deck .gk-wr-title code {
+    margin-left: auto;
+    padding: calc(0.15 * var(--u)) calc(0.55 * var(--u));
+    border: var(--line) solid rgba(74, 222, 128, 0.45);
+    border-radius: 999px;
+    font-size: calc(0.85 * var(--u));
+    color: #4ade80;
+  }
+  #deck .gk-wr ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  #deck .gk-wr li {
+    position: relative;
+    padding: 1.2cqh 0 1.2cqh calc(1.1 * var(--u));
+    border-top: var(--line) solid rgba(242, 239, 233, 0.1);
+    font-weight: 300;
+    font-size: calc(1.2 * var(--u));
+    line-height: 1.4;
+    color: #f2efe9;
+  }
+  #deck .gk-wr li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: calc(1.2cqh + 0.6em);
+    width: calc(0.4 * var(--u));
+    height: var(--line);
+    background: #4ade80;
+  }
+  #deck .gk-wr li span {
+    display: block;
+    font-size: 0.82em;
+    color: #a49e92;
+  }
+  #deck .gk-wr-code code {
+    font-size: 0.92em;
+    color: #f2efe9;
+  }
+  #deck .gk-wr-arrow {
+    align-self: center;
+    width: 100%;
+    height: auto;
+    fill: none;
+    stroke: #4ade80;
+    stroke-width: 1.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  #deck .gk-wr-cap {
+    margin: 0;
+    font-weight: 300;
+    font-style: italic;
+    font-size: calc(1.05 * var(--u));
+    color: #a49e92;
+  }
+</style>

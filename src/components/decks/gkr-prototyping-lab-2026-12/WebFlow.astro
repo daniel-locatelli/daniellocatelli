@@ -1,0 +1,120 @@
+---
+// How the website works, as the chapter 02 lookup chain (research/Lookup.astro):
+// thin green circles with line icons, numbered, centred text columns and mono
+// skill pills, on black. Five stages from what I bring to the live site; the
+// two focal nodes are Claude Code (the CMS) and the live site. One SVG in a
+// container that fills the slide, so it keeps its share of the frame.
+const R = 62;
+const Y = 170;
+const nodes = [
+  { x: 160, n: "01", title: "Me", sub: ["images and words,", "in a sentence or two"], icon: "person" },
+  { x: 430, n: "02", title: "Claude Code", sub: ["writes the markdown,", "translates to pt and de"], skill: "/reviewing-translations", icon: "terminal", focal: true },
+  { x: 700, n: "03", title: "Markdown in git", sub: ["one file per page,", "next to the code"], icon: "doc" },
+  { x: 970, n: "04", title: "Astro builds it", sub: ["checks the content,", "makes pages, chat profile"], icon: "layers" },
+  { x: 1240, n: "05", title: "Live on Cloudflare", sub: ["pages, the chat,", "MCP for agents"], skill: "/auditing-website-quality", icon: "globe", focal: true },
+];
+const pillW = (s: string) => s.length * 12.2 + 30;
+---
+
+<div class="gk-wf-frame"><div class="gk-wf">
+  <svg viewBox="-20 90 1440 360" role="img" aria-labelledby="gk-wf-title gk-wf-desc">
+    <title id="gk-wf-title">How this website works</title>
+    <desc id="gk-wf-desc">I bring images and words; Claude Code writes the markdown and translates it into Portuguese and German (/reviewing-translations); the content lives as markdown in git next to the code; Astro builds the site, checking the content and making the pages and the chat profile; the site goes live on Cloudflare with its pages, the chat and an MCP server for agents (/auditing-website-quality).</desc>
+    <defs>
+      <marker id="gk-wf-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#4ade80" />
+      </marker>
+    </defs>
+
+    {nodes.slice(0, -1).map((nd, i) => (
+      <line class="gk-wf-line" x1={nd.x + R + 8} y1={Y} x2={nodes[i + 1].x - R - 12} y2={Y} marker-end="url(#gk-wf-arrow)" />
+    ))}
+
+    {nodes.map((nd) => (
+      <g>
+        <circle class:list={["gk-wf-node", { "gk-wf-node--focal": nd.focal }]} cx={nd.x} cy={Y} r={R} />
+        <g class:list={["gk-wf-icon", { "gk-wf-icon--focal": nd.focal }]} transform={`translate(${nd.x} ${Y})`}>
+          {nd.icon === "person" && (
+            <>
+              <circle cx="0" cy="-12" r="11" />
+              <path d="M-24,26 C-24,8 -12,2 0,2 C12,2 24,8 24,26" />
+            </>
+          )}
+          {nd.icon === "terminal" && (
+            <>
+              <rect x="-30" y="-22" width="60" height="44" rx="5" />
+              <path d="M-30,-12 H30" />
+              <path d="M-19,-1 L-10,6 L-19,13" />
+              <path d="M-4,13 H12" />
+            </>
+          )}
+          {nd.icon === "doc" && (
+            <>
+              <path d="M-20,-27 H8 L21,-14 V27 H-20 Z" />
+              <path d="M8,-27 V-14 H21" />
+              <path d="M-11,-4 V12 M-11,-4 L-5,4 L1,-4 V12" />
+              <path d="M11,-2 V12 M7,8 L11,12 L15,8" />
+            </>
+          )}
+          {nd.icon === "layers" && (
+            <>
+              <path d="M0,-24 L28,-11 L0,2 L-28,-11 Z" />
+              <path d="M-28,0 L0,13 L28,0" />
+              <path d="M-28,11 L0,24 L28,11" />
+            </>
+          )}
+          {nd.icon === "globe" && (
+            <>
+              <circle cx="0" cy="0" r="26" />
+              <ellipse cx="0" cy="0" rx="11" ry="26" />
+              <path d="M-26,0 H26 M-22,-13 C-8,-9 8,-9 22,-13 M-22,13 C-8,9 8,9 22,13" />
+            </>
+          )}
+        </g>
+        <text class="gk-wf-n" x={nd.x} y="276" text-anchor="middle">{nd.n}</text>
+        <text class:list={["gk-wf-title", { "gk-wf-title--focal": nd.focal }]} x={nd.x} y="312" text-anchor="middle">{nd.title}</text>
+        {nd.sub.map((s, k) => (
+          <text class="gk-wf-sub" x={nd.x} y={346 + k * 28} text-anchor="middle">{s}</text>
+        ))}
+        {nd.skill && (
+          <>
+            <rect class="gk-wf-pill" x={nd.x - pillW(nd.skill) / 2} y="400" width={pillW(nd.skill)} height="38" rx="19" />
+            <text class="gk-wf-skill" x={nd.x} y="425" text-anchor="middle">{nd.skill}</text>
+          </>
+        )}
+      </g>
+    ))}
+  </svg>
+</div></div>
+
+<style is:global>
+  #deck .gk-wf-frame {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    container-type: size;
+  }
+  #deck .gk-wf {
+    position: absolute;
+    inset: 29cqh 6cqw 9cqh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #deck .gk-wf svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  #deck .gk-wf-line { stroke: #4ade80; stroke-width: 2; }
+  #deck .gk-wf-node { fill: #000; stroke: rgba(74, 222, 128, 0.6); stroke-width: 1.6; }
+  #deck .gk-wf-node--focal { fill: rgba(74, 222, 128, 0.12); stroke: #4ade80; stroke-width: 2.6; }
+  #deck .gk-wf-icon { fill: none; stroke: rgba(242, 239, 233, 0.8); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #deck .gk-wf-icon--focal { stroke: #4ade80; stroke-width: 2.4; }
+  #deck .gk-wf-n { font-family: "Montserrat", sans-serif; font-size: 15px; letter-spacing: 0.22em; fill: #4ade80; }
+  #deck .gk-wf-title { font-family: "Poppins", sans-serif; font-weight: 600; font-size: 27px; fill: #f2efe9; }
+  #deck .gk-wf-title--focal { fill: #4ade80; }
+  #deck .gk-wf-sub { font-family: "Poppins", sans-serif; font-weight: 300; font-size: 20px; fill: #a49e92; }
+  #deck .gk-wf-pill { fill: none; stroke: rgba(74, 222, 128, 0.5); stroke-width: 1.2; }
+  #deck .gk-wf-skill { font-family: ui-monospace, "JetBrains Mono", Consolas, monospace; font-size: 19px; fill: #4ade80; }
+</style>

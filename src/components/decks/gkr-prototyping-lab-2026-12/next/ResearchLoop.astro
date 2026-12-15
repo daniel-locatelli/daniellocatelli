@@ -1,0 +1,173 @@
+---
+// The agentic research loop, in the visual language of chapter 02 and
+// WebFlow.astro: thin green circles with line icons, numbers, centred labels
+// and mono pills, on black. I set the problem once; three steps run in a loop
+// (write the rules, run them, score them) with the feedback going back to the
+// writer as often as it takes; rules that work on two cases leave the loop for
+// a library. The focal node is 01, the agent that writes the rules.
+// Flowchart grammar (entry, loop, exit) from the diagram-design skill:
+// orthogonal connectors with r=8 elbows, a masked label with a gap above its line.
+const R = 62;
+const Y = 220;
+const nodes = [
+  { x: 110, n: "", title: "The problem", sub: ["a target form,", "plus a reference"], icon: "target", kind: "input" },
+  { x: 440, n: "01", title: "Writes the rules", sub: ["what each vertex does:", "forces, limits, size"], icon: "terminal", kind: "focal" },
+  { x: 730, n: "02", title: "Runs them", sub: ["each vertex sees", "only its neighbours"], icon: "local", kind: "step" },
+  { x: 1020, n: "03", title: "Scores them", sub: ["code and a model,", "against the problem"], icon: "check", kind: "step" },
+  { x: 1290, n: "", title: "Rule library", sub: ["rules that work twice", "are reused next time"], icon: "shelf", kind: "store" },
+];
+const pillW = (s: string) => s.length * 12.2 + 32;
+
+// Feedback, over the top, from 03 back to 01
+const FB_Y = 108;
+const r = 8;
+const from = nodes[3].x;
+const to = nodes[1].x;
+const feedback = `M${from},${Y - R - 8} V${FB_Y + r} Q${from},${FB_Y} ${from - r},${FB_Y} H${to + r} Q${to},${FB_Y} ${to},${FB_Y + r} V${Y - R - 10}`;
+const FB_LABEL = "feedback, as many times as it takes";
+const fbLabelW = FB_LABEL.length * 10.4 + 32;
+const mid = (from + to) / 2;
+
+// The loop runs inside Claude Code: one box around 01-03 and the feedback
+const BOX = { x: 280, y: 50, w: 875, h: 400 }; // label sits on the bottom edge
+const BOX_LABEL = "Claude Code, headless";
+const boxLabelW = BOX_LABEL.length * 12.2 + 32;
+---
+
+<div class="gk-rl-frame"><div class="gk-rl">
+  <svg viewBox="-40 40 1480 452" role="img" aria-labelledby="gk-rl-title gk-rl-desc">
+    <title id="gk-rl-title">The agentic research loop</title>
+    <desc id="gk-rl-desc">I set the problem once: a target form plus a reference. Then a loop runs without me, all inside Claude Code, headless: 01 writes local rules for each vertex (forces, limits, size); 02, a runtime runs them, each vertex seeing only its neighbours; 03, code and a model score the result against the problem and send feedback back to 01, as many times as it takes. Rules that work on two cases go to a rule library and are reused next time.</desc>
+    <defs>
+      <marker id="gk-rl-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#4ade80" />
+      </marker>
+      <marker id="gk-rl-arrow-dim" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="rgba(164, 158, 146, 0.9)" />
+      </marker>
+    </defs>
+
+    {/* The Claude Code box, behind everything */}
+    <rect class="gk-rl-box" x={BOX.x} y={BOX.y} width={BOX.w} height={BOX.h} rx="26" />
+    <rect class="gk-rl-pill gk-rl-pill--box" x={BOX.x + 40} y={BOX.y + BOX.h - 19} width={boxLabelW} height="38" rx="19" />
+    <text class="gk-rl-skill" x={BOX.x + 40 + boxLabelW / 2} y={BOX.y + BOX.h + 6} text-anchor="middle">{BOX_LABEL}</text>
+
+    {/* Arrows first, nodes paint over them */}
+    <line class="gk-rl-line gk-rl-line--dim" x1={nodes[0].x + R + 8} y1={Y} x2={nodes[1].x - R - 12} y2={Y} marker-end="url(#gk-rl-arrow-dim)" />
+    <line class="gk-rl-line" x1={nodes[1].x + R + 8} y1={Y} x2={nodes[2].x - R - 12} y2={Y} marker-end="url(#gk-rl-arrow)" />
+    <line class="gk-rl-line" x1={nodes[2].x + R + 8} y1={Y} x2={nodes[3].x - R - 12} y2={Y} marker-end="url(#gk-rl-arrow)" />
+    <line class="gk-rl-line gk-rl-line--dim" x1={nodes[3].x + R + 8} y1={Y} x2={nodes[4].x - R - 12} y2={Y} marker-end="url(#gk-rl-arrow-dim)" />
+    <path class="gk-rl-back" d={feedback} marker-end="url(#gk-rl-arrow)" />
+    <rect x={mid - fbLabelW / 2} y={FB_Y - 44} width={fbLabelW} height="32" fill="#000" />
+    <text class="gk-rl-fb" x={mid} y={FB_Y - 20} text-anchor="middle">{FB_LABEL}</text>
+
+    {nodes.map((nd) => (
+      <g>
+        <circle class={`gk-rl-node gk-rl-node--${nd.kind}`} cx={nd.x} cy={Y} r={R} />
+        <g class:list={["gk-rl-icon", { "gk-rl-icon--focal": nd.kind === "focal" }]} transform={`translate(${nd.x} ${Y})`}>
+          {nd.icon === "target" && (
+            <>
+              <circle cx="0" cy="0" r="26" />
+              <circle cx="0" cy="0" r="14" />
+              <circle cx="0" cy="0" r="3" />
+              <path d="M0,-34 V-20 M0,20 V34 M-34,0 H-20 M20,0 H34" />
+            </>
+          )}
+          {nd.icon === "terminal" && (
+            <>
+              <rect x="-30" y="-22" width="60" height="44" rx="5" />
+              <path d="M-30,-12 H30" />
+              <path d="M-19,-1 L-10,6 L-19,13" />
+              <path d="M-4,13 H12" />
+            </>
+          )}
+          {nd.icon === "local" && (
+            <>
+              <circle class="gk-rl-dashed" cx="0" cy="0" r="22" />
+              <path d="M0,0 L-16,-14 M0,0 L17,-12 M0,0 L15,16 M0,0 L-14,15" />
+              <path class="gk-rl-faint" d="M-16,-14 L-32,-22 M17,-12 L33,-20 M15,16 L31,24 M-14,15 L-30,26" />
+              <circle class="gk-rl-dot" cx="0" cy="0" r="4" />
+              <circle class="gk-rl-dot" cx="-16" cy="-14" r="3" />
+              <circle class="gk-rl-dot" cx="17" cy="-12" r="3" />
+              <circle class="gk-rl-dot" cx="15" cy="16" r="3" />
+              <circle class="gk-rl-dot" cx="-14" cy="15" r="3" />
+            </>
+          )}
+          {nd.icon === "check" && (
+            <>
+              <path d="M-20,-14 L-13,-7 L-2,-19" />
+              <path d="M6,-12 H24" />
+              <path d="M-19,6 L-7,18 M-7,6 L-19,18" />
+              <path d="M6,12 H24" />
+            </>
+          )}
+          {nd.icon === "shelf" && (
+            <>
+              <path d="M-32,22 H32" />
+              <rect x="-27" y="-20" width="10" height="42" rx="1" />
+              <rect x="-15" y="-26" width="10" height="48" rx="1" />
+              <rect x="-3" y="-16" width="10" height="38" rx="1" />
+              <path d="M11,22 L20,-19 L29,-17 L20,22" />
+            </>
+          )}
+        </g>
+        {nd.n && <text class="gk-rl-n" x={nd.x} y={Y + R + 34} text-anchor="middle">{nd.n}</text>}
+        <text class:list={["gk-rl-title", { "gk-rl-title--focal": nd.kind === "focal" }]} x={nd.x} y={Y + R + 70} text-anchor="middle">{nd.title}</text>
+        {nd.sub.map((s, k) => (
+          <text class="gk-rl-sub" x={nd.x} y={Y + R + 104 + k * 28} text-anchor="middle">{s}</text>
+        ))}
+        {nd.pill && (
+          <>
+            <rect class="gk-rl-pill" x={nd.x - pillW(nd.pill) / 2} y={Y + R + 152} width={pillW(nd.pill)} height="38" rx="19" />
+            <text class="gk-rl-skill" x={nd.x} y={Y + R + 177} text-anchor="middle">{nd.pill}</text>
+          </>
+        )}
+      </g>
+    ))}
+  </svg>
+</div></div>
+
+<style is:global>
+  #deck .gk-rl-frame {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    container-type: size;
+  }
+  #deck .gk-rl {
+    position: absolute;
+    inset: 22cqh 6cqw 7cqh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3cqh;
+  }
+  #deck .gk-rl svg {
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: visible;
+  }
+  #deck .gk-rl-line { stroke: #4ade80; stroke-width: 2; }
+  #deck .gk-rl-line--dim { stroke: rgba(164, 158, 146, 0.9); stroke-width: 1.6; }
+  #deck .gk-rl-back { fill: none; stroke: #4ade80; stroke-width: 2; }
+  #deck .gk-rl-fb { font-family: "Poppins", sans-serif; font-weight: 400; font-style: italic; font-size: 21px; fill: #4ade80; }
+  #deck .gk-rl-node { fill: #000; stroke: rgba(74, 222, 128, 0.6); stroke-width: 1.6; }
+  #deck .gk-rl-node--focal { fill: rgba(74, 222, 128, 0.12); stroke: #4ade80; stroke-width: 2.6; }
+  #deck .gk-rl-node--input { stroke: rgba(164, 158, 146, 0.8); stroke-dasharray: 6 5; }
+  #deck .gk-rl-node--store { fill: rgba(242, 239, 233, 0.05); stroke: rgba(164, 158, 146, 0.8); }
+  #deck .gk-rl-icon { fill: none; stroke: rgba(242, 239, 233, 0.8); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #deck .gk-rl-icon--focal { stroke: #4ade80; stroke-width: 2.4; }
+  #deck .gk-rl-icon .gk-rl-dashed { stroke: rgba(74, 222, 128, 0.7); stroke-dasharray: 3 4; stroke-width: 1.4; }
+  #deck .gk-rl-icon .gk-rl-faint { stroke: rgba(242, 239, 233, 0.3); }
+  #deck .gk-rl-icon .gk-rl-dot { fill: rgba(242, 239, 233, 0.9); stroke: none; }
+  #deck .gk-rl-n { font-family: "Montserrat", sans-serif; font-size: 15px; letter-spacing: 0.22em; fill: #4ade80; }
+  #deck .gk-rl-title { font-family: "Poppins", sans-serif; font-weight: 600; font-size: 27px; fill: #f2efe9; }
+  #deck .gk-rl-title--focal { fill: #4ade80; }
+  #deck .gk-rl-sub { font-family: "Poppins", sans-serif; font-weight: 300; font-size: 20px; fill: #a49e92; }
+  #deck .gk-rl-pill { fill: none; stroke: rgba(74, 222, 128, 0.5); stroke-width: 1.2; }
+  #deck .gk-rl-pill--box { fill: #000; }
+  #deck .gk-rl-box { fill: none; stroke: rgba(74, 222, 128, 0.45); stroke-width: 1.5; stroke-dasharray: 8 7; }
+  #deck .gk-rl-skill { font-family: ui-monospace, "JetBrains Mono", Consolas, monospace; font-size: 19px; fill: #4ade80; }
+</style>
