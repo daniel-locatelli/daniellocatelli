@@ -8,8 +8,9 @@ and 7. Decided with Daniel on 2026-12-14 and 2026-12-15.
 
 A deck can drive its 3D scene from one `.glb` file. Each slide names a marker
 on a clip, and moving to the slide plays the clip from where it stands to that
-marker. The website learns this once. A new deck adds a `.glb` and markers,
-not TypeScript. The geometry is made in Python, outside the site.
+marker. The website learns this once. A new deck adds a `.glb`, its markers
+and a three-line `scene.ts` that points at the file; it needs no
+deck-specific player code. The geometry is made in Python, outside the site.
 
 Out of scope:
 - steps inside a slide (one state per slide stays the rule);
@@ -28,7 +29,16 @@ Out of scope:
    - one animation clip, `main`, that animates node transforms, the camera,
      morph weights, and node visibility (as scale 0/1 on a parent node);
    - the markers in the glTF `extras` of the animation:
-     `{"markers": {"flat": 0.0, "folded": 3.0, …}}` (seconds).
+     `{"markers": {"flat": 0.0, "folded": 3.0, …}}` (seconds). Marker order
+     is the order of the times. Every time lies within the clip, and two
+     markers at the same time are an error. A segment runs from one marker
+     to the next, so a scene that resumes after a gap starts with its own
+     marker (`grow-start` before `grow`);
+   - opacity and intensity, which glTF cannot animate in a standard way, as
+     sampled curves in the same `extras`:
+     `{"fades": {"<node>": {"t": [...], "opacity": [...], "intensity": [...]}}}`.
+     Each curve is linear between samples and held at its ends. A node
+     without a curve stays at opacity 1 and intensity 1.
    
    A small `materials` hint in `extras` per node (`plate`, `slit`, `layer`,
    `dome`) tells the player which shared material to use. The output is
@@ -38,23 +48,35 @@ Out of scope:
    client when the deck's `scene.ts` exports
    `{ kind: "gltf", src: "/presentations/<deck>/scene.glb" }`. It loads the
    file with GLTFLoader and drives the clip with THREE.AnimationMixer. On a
-   slide change it plays from the current time to the slide's marker:
-   - forward to the next marker: play the segment;
-   - backward, or a jump of more than one marker: set the time to the marker
-     instantly;
-   - arriving at a marker after a gap in the clip (chapter 7): set the time
-     to the start of the segment that ends at the marker, then play.
-   
-   It uses the glTF camera and keeps its aspect on resize. Materials come
-   from the shared edge-line material and bloom of the device scene, keyed by
-   the `extras` hint. It knows nothing about plates. Reduced motion sets every
-   marker instantly. Rendering stops when no segment is playing.
+   slide change it moves from the current marker to the slide's marker:
+   - the target is the marker right after the current one: play the segment;
+   - any other forward move (a skip, or the jump from chapter 6 to `s-mor2`):
+     set the time to the marker just before the target, then play that last
+     segment;
+   - backward: set the time to the target instantly.
+
+   The current marker is the target of the last request. A request that
+   arrives while a segment plays first sets that segment to its end, then
+   applies the rules above. While the file loads, requests only update the
+   target; once loaded, the scene is set to that marker instantly.
+
+   Each part gets its own clone of the shared material keyed by the
+   `extras` hint, so the player can apply its opacity and intensity curves
+   every frame. Intensity scales the colour fed to bloom, so one slit can
+   glow brighter than five others. Materials otherwise come from the shared
+   edge-line material and bloom of the device scene. It uses the glTF
+   camera and keeps its aspect on resize. It knows nothing about plates.
+   Reduced motion sets every marker instantly. Rendering stops when no
+   segment is playing, after one frame is drawn for every instant set, the
+   first placement and every resize.
 3. **Slide YAML:** `scene: { clip: main, to: <marker> }`. The plugin
    (`src/lib/vite-presentation-slides.ts`) accepts either the device shape
    (`view`, `lit`, `links`) or the glTF shape (`clip`, `to`), never a mix.
-   `refs.ts` gains a check for an unknown clip or marker, logged in dev and
-   covered by the existing unit test over decks with scene slides (the test
-   reads the markers from the `.glb`).
+   `refs.ts` checks that the shape matches the deck's scene kind (device
+   shape on a device deck, glTF shape on a glTF deck), and that clip and
+   marker exist. Both are logged in dev and covered by the existing unit
+   test over decks with scene slides (the test reads the markers from the
+   `.glb`).
 4. **Deck scene file:**
    `src/components/decks/snf-timbatec-2026-12/scene.ts`, three lines that
    point at the `.glb`.
@@ -87,7 +109,7 @@ The device scene (GKR) is unchanged.
 | `s-val4`, `s-va4b` | `hex-node`, `hex-dome` | Same for planar hexagons: 3 plates at the node. |
 | `s-val5`, `s-va5b` | `mix-node`, `mix-dome` | Same for a hexagon-and-quad mix (Bagger 2010), at a transition node. |
 | `s-val1` | `nodes` | The chapter's summary: the four nodes side by side, 6 / 4 / 3 / mixed. |
-| `s-mor2` | `grow` | Chapter 7, after a gap: a creased dome rises as fold height grows against a fixed span; the creases deepen and the joint angles change. |
+| `s-mor2` | `grow` | Chapter 7, after a gap, from `grow-start`: a creased dome rises as fold height grows against a fixed span; the creases deepen and the joint angles change. |
 
 Geometry rules for the exporter:
 - The six-triangle node's height is set so that two adjacent triangles meet
@@ -111,13 +133,27 @@ in dev and leaves the scene where it is.
 
 - Plugin tests: the glTF shape emits the prop; a mixed or partial shape
   errors.
-- Reference tests: an unknown clip or marker in a fixture `.glb`.
+- Reference tests: an unknown clip or marker in a fixture `.glb`; a device
+  shape on a glTF deck and a glTF shape on a device deck.
+- Player unit tests (marker logic, no WebGL): next marker plays; a skip sets
+  the marker before the target and plays; backward sets instantly; a request
+  mid-segment ends that segment first; markers out of the clip or at equal
+  times are rejected; a fade curve is held at its ends.
 - Exporter: a test that every marker named in the deck exists in the `.glb`,
-  and that the 150° dihedral holds within 0.1°.
-- In the browser, on the dev server: forward through chapters 1 and 2, back,
-  a direct load of a mid-chapter slide, a rapid forward-back, the jump from
-  chapter 6 to `s-mor2`, the presenter window in sync, resize, and reduced
-  motion.
+  that the 150° dihedral holds within 0.1°, and that every fade curve names
+  an existing node.
+- In the browser, on the dev server, with expected results:
+  - forward through chapters 1 and 2 plays every segment;
+  - `tri-node` shows four triangles fading in and one slit brighter than
+    the other five (the acceptance case for fades);
+  - back sets the previous marker at once;
+  - a direct load of `s-va3b` shows `quad-dome` with no motion;
+  - a rapid forward-forward-back ends on the right marker with no leftover
+    motion;
+  - the jump from chapter 6 to `s-mor2` plays only `grow-start` → `grow`;
+  - the presenter window stays in sync;
+  - resize while idle redraws;
+  - reduced motion shows each marker's final frame.
 - `pnpm check:decks` and `pnpm build` pass, and the GKR deck behaves as
   before.
 
