@@ -46,7 +46,7 @@ interface Part {
   /** The fade curves on this object and its ancestors, multiplied. */
   fades: FadeCurve[];
   /** Base opacity of each material, scaled by the fades. */
-  materials: { m: THREE.Material & { opacity: number; color?: THREE.Color }; opacity: number; color?: THREE.Color; glow: boolean; line?: boolean }[];
+  materials: { m: THREE.Material & { opacity: number; color?: THREE.Color }; opacity: number; color?: THREE.Color; glow: boolean; line?: boolean; noDepth?: boolean }[];
   objects: THREE.Object3D[];
   outline?: { mesh: THREE.Mesh; pairs: number[]; geo: LineSegmentsGeometry; morphs: boolean; last: string };
 }
@@ -161,16 +161,19 @@ export async function mountGltfScene(
       continue;
     } else if (hint === "layer-fill") {
       // A CLT cross layer on a cut or side face: a pastel amber band, no outline.
-      // No depth pull: the band sits 0.3 mm off the face, and the slit's lines must draw over it.
       const m = new THREE.MeshBasicMaterial({
         // Pastel of the deck's amber: amber toward its warm white, shown as is
         // (tone mapping would darken it to brown).
         color: AMBER.clone().lerp(WARM, 0.15).multiplyScalar(0.62),
         toneMapped: false,
         side: THREE.DoubleSide,
+        // No depth write, and drawn after the plates (which hide it) but before the
+        // glue: so a band can never cover the glue, however close they lie.
+        depthWrite: false,
       });
+      o.renderOrder = 1;
       (o as THREE.Mesh).material = m;
-      part.materials.push({ m, opacity: 1, glow: false });
+      part.materials.push({ m, opacity: 1, glow: false, noDepth: true });
     } else if (hint === "slit") {
       // Pulled forward in depth so the layer bands, 0.3 mm proud of the cut face, never cover the glue.
       const m = new THREE.MeshBasicMaterial({
@@ -182,7 +185,7 @@ export async function mountGltfScene(
         polygonOffsetUnits: -40,
       });
       (o as THREE.Mesh).material = m;
-      o.renderOrder = 1;
+      o.renderOrder = 2;
       part.materials.push({ m, opacity: 1, color: WARM.clone().multiplyScalar(SLIT_GAIN), glow: true });
       // A real slit is millimetres wide: from a distance the fill vanishes, so its
       // outline is drawn in screen pixels and keeps the glued edge visible.
@@ -277,7 +280,7 @@ export async function mountGltfScene(
         m.m.opacity = m.opacity * op;
         if (!m.line) {
           m.m.transparent = m.m.opacity < 0.999;
-          m.m.depthWrite = op > 0.98;
+          m.m.depthWrite = !m.noDepth && op > 0.98;
         }
         if (m.glow && m.color && m.m.color) m.m.color.copy(m.color).multiplyScalar(inten);
       }
