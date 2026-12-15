@@ -33,8 +33,8 @@ const WARM = new THREE.Color(0xf2efe9);
 const MUTED = new THREE.Color(0xa49e92);
 const PLATE_FILL = new THREE.Color(0x0d0b09);
 const DOME_FILL = new THREE.Color(0x17120b);
-/** Above the bloom threshold at intensity 1: the slit is the one thing that glows. */
-const SLIT_GAIN = 2.2;
+/** Below the bloom threshold: the slit reads as warm white, low key, with no halo; dimmed slits go grey. */
+const SLIT_GAIN = 0.8;
 const BG = 0x000000;
 
 type Hint = "plate" | "dome" | "slit" | "layer";
@@ -124,7 +124,7 @@ export async function mountGltfScene(
     new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }),
   );
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.5, 0.3, 0.85);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.18, 0.15, 0.85);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
