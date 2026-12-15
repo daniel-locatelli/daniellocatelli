@@ -30,7 +30,6 @@ import {
 // Palette of the phd-progress deck.
 const AMBER = new THREE.Color(0xe0a458);
 const WARM = new THREE.Color(0xf2efe9);
-const MUTED = new THREE.Color(0xa49e92);
 /** Below the bloom threshold: the slit reads as warm white, low key, with no halo; dimmed slits go grey. */
 const SLIT_GAIN = 0.8;
 const BG = 0x000000;
@@ -157,23 +156,33 @@ export async function mountGltfScene(
     }
     const part: Part = { fades, materials: [], objects: [o] };
     if ((o as THREE.LineSegments).isLineSegments || hint === "layer") {
-      const m = new THREE.LineBasicMaterial({ color: MUTED.clone().multiplyScalar(0.55), transparent: true });
-      (o as THREE.Line).material = m;
-      part.materials.push({ m, opacity: 1, glow: false, line: true });
+      // The filled cross layers mark the layers; the grey layer lines would only edge them.
+      o.visible = false;
+      continue;
     } else if (hint === "layer-fill") {
-      // A CLT cross layer on a cut or side face: a dim warm band, no outline.
+      // A CLT cross layer on a cut or side face: a pastel amber band, no outline.
+      // No depth pull: the band sits 0.3 mm off the face, and the slit's lines must draw over it.
       const m = new THREE.MeshBasicMaterial({
-        color: MUTED.clone().multiplyScalar(0.28),
+        // Pastel of the deck's amber: amber toward its warm white, shown as is
+        // (tone mapping would darken it to brown).
+        color: AMBER.clone().lerp(WARM, 0.15).multiplyScalar(0.62),
+        toneMapped: false,
         side: THREE.DoubleSide,
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -2,
       });
       (o as THREE.Mesh).material = m;
       part.materials.push({ m, opacity: 1, glow: false });
     } else if (hint === "slit") {
-      const m = new THREE.MeshBasicMaterial({ color: WARM.clone().multiplyScalar(SLIT_GAIN), toneMapped: false, transparent: true });
+      // Pulled forward in depth so the layer bands, 0.3 mm proud of the cut face, never cover the glue.
+      const m = new THREE.MeshBasicMaterial({
+        color: WARM.clone().multiplyScalar(SLIT_GAIN),
+        toneMapped: false,
+        transparent: true,
+        polygonOffset: true,
+        polygonOffsetFactor: -4,
+        polygonOffsetUnits: -40,
+      });
       (o as THREE.Mesh).material = m;
+      o.renderOrder = 1;
       part.materials.push({ m, opacity: 1, color: WARM.clone().multiplyScalar(SLIT_GAIN), glow: true });
       // A real slit is millimetres wide: from a distance the fill vanishes, so its
       // outline is drawn in screen pixels and keeps the glued edge visible.
