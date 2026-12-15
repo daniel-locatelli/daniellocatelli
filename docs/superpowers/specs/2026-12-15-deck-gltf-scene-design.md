@@ -101,10 +101,11 @@ The device scene (GKR) is unchanged.
   - `layer`: `LINES` primitive; muted lines.
 - Outlines are not in the file. The player draws, per primitive, every edge
   used by one triangle only, plus every edge whose two faces differ by more
-  than 20° (vertices welded by position, as `THREE.EdgesGeometry` does). So:
-  each plate is its own primitive (or has unshared vertices), and a solid
-  plate is a closed box. Outlines follow morph targets (recomputed on the
-  CPU while weights change).
+  than 20° (vertices welded by position, as `THREE.EdgesGeometry` does). So
+  each plate is its own primitive, and a solid plate is a closed box. For a
+  morphing primitive the edge set is the union over the base shape and each
+  target at weight 1; the outline follows the morph (recomputed on the CPU
+  while weights change).
 - Node names are unique and stable; markers use the names in the timeline
   below, plus `grow-start`.
 
