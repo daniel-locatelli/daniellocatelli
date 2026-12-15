@@ -31,8 +31,6 @@ import {
 const AMBER = new THREE.Color(0xe0a458);
 const WARM = new THREE.Color(0xf2efe9);
 const MUTED = new THREE.Color(0xa49e92);
-const PLATE_FILL = new THREE.Color(0x0d0b09);
-const DOME_FILL = new THREE.Color(0x17120b);
 /** Below the bloom threshold: the slit reads as warm white, low key, with no halo; dimmed slits go grey. */
 const SLIT_GAIN = 0.8;
 const BG = 0x000000;
@@ -183,19 +181,16 @@ export async function mountGltfScene(
     } else {
       const dome = hint === "dome";
       const mesh = o as THREE.Mesh;
-      const fill = new THREE.MeshStandardMaterial({
-        color: dome ? DOME_FILL : PLATE_FILL,
-        roughness: 1,
-        metalness: 0,
-        transparent: true,
-        opacity: dome ? 0.55 : 1,
+      // Solid black: the plates occlude the edges behind them.
+      const fill = new THREE.MeshBasicMaterial({
+        color: 0x000000,
         side: THREE.DoubleSide,
         polygonOffset: true,
         polygonOffsetFactor: 1,
         polygonOffsetUnits: 1,
       });
       mesh.material = fill;
-      part.materials.push({ m: fill, opacity: fill.opacity, glow: false });
+      part.materials.push({ m: fill, opacity: 1, glow: false });
       if (!hint && import.meta.env.DEV) console.warn(`[deck-scene] ${def.src}: mesh '${o.name}' has no material hint; drawn as a plate`);
       const geo = mesh.geometry;
       const pairs = outlineEdges(shapes(geo), geo.index ? geo.index.array : null, 20);
