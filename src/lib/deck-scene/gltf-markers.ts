@@ -274,3 +274,22 @@ export function edgeKeys(pos: ArrayLike<number>, index: ArrayLike<number> | null
   }
   return out;
 }
+
+/**
+ * Of a slit's two axis runs (top and bottom face, from slitAxis), the one nearer the eye,
+ * in the mesh's own frame. The far run lies on the hidden face: where the plates around it
+ * taper to nothing (a node's apex), its end would show through. Anything but two runs is
+ * returned unchanged.
+ */
+export function nearestRun(pos: ArrayLike<number>, axis: number[], eye: [number, number, number]): number[] {
+  if (axis.length !== 8) return axis;
+  const dist = (k: number) => {
+    let s = 0;
+    for (let i = 0; i < 3; i++) {
+      const c = (pos[3 * axis[k] + i] + pos[3 * axis[k + 1] + i] + pos[3 * axis[k + 2] + i] + pos[3 * axis[k + 3] + i]) / 4;
+      s += (c - eye[i]) ** 2;
+    }
+    return s;
+  };
+  return dist(0) <= dist(4) ? axis.slice(0, 4) : axis.slice(4, 8);
+}

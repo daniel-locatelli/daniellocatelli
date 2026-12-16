@@ -18,6 +18,7 @@ import {
   edgeKeys,
   outlineEdges,
   slitAxis,
+  nearestRun,
   sampleCurve,
   type ClipExtras,
   type FadeCurve,
@@ -57,7 +58,8 @@ interface Part {
    */
   /** A plate's outline with and without its glued edges: while it scales in, its slits are not shown yet, so it draws them all. */
   edges?: { all: number[]; free: number[] };
-  gap?: { width: number; dir: THREE.Vector3; fill: Part["materials"][number]; edge: LineMaterial; edgeEntry: Part["materials"][number]; axis: number[]; full: number[]; along: boolean | null };
+  /** axis: the slit's runs down its middle (top and bottom face); only the run toward the camera is drawn. */
+  gap?: { width: number; dir: THREE.Vector3; fill: Part["materials"][number]; edge: LineMaterial; edgeEntry: Part["materials"][number]; axis: number[]; runs: number[][]; full: number[]; along: boolean | null };
   /** pairs: vertex pairs, or with mid, quadruples [a, b, c, d] drawn from mid(a, b) to mid(c, d). */
   outline?: { mesh: THREE.Mesh; pairs: number[]; geo: LineSegmentsGeometry; morphs: boolean; last: string; mid?: boolean };
 }
@@ -237,7 +239,8 @@ export async function mountGltfScene(
         const w = at(axis[0]).distanceTo(at(axis[1]));
         const dir = at(axis[2]).add(at(axis[3])).sub(at(axis[0])).sub(at(axis[1])).normalize();
         geo.computeBoundingSphere();
-        part.gap = { width: w, dir, fill: part.materials[0], edge, edgeEntry, axis, full, along: null };
+        const runs = axis.length === 8 ? [axis.slice(0, 4), axis.slice(4)] : [axis];
+        part.gap = { width: w, dir, fill: part.materials[0], edge, edgeEntry, axis, runs, full, along: null };
       }
       updateOutline(part.outline, true);
     } else {
@@ -337,6 +340,8 @@ export async function mountGltfScene(
 
   const _cam = new THREE.Vector3();
   const _dir = new THREE.Vector3();
+  const _eye = new THREE.Vector3();
+  const _inv = new THREE.Matrix4();
   const apply = (t: number) => {
     if (action) {
       action.time = t;
@@ -383,9 +388,21 @@ export async function mountGltfScene(
         // so far that the glue is under a pixel: then the joint is one more amber edge. End on
         // and close, it shows the glue.
         const along = px < 1 || _dir.copy(p.gap.dir).transformDirection(c.matrixWorld).cross(view.divideScalar(d)).length() > 0.2;
+        // the run on the face toward the camera; the far one shows through where the plates
+        // around it taper to nothing (a node's apex)
+        let run = p.gap.runs[0];
+        if (p.gap.runs.length === 2 && Math.abs(c.matrixWorld.determinant()) > 1e-12) {
+          camera.getWorldPosition(_eye).applyMatrix4(_inv.copy(c.matrixWorld).invert());
+          const near = nearestRun(c.geometry.attributes.position.array, p.gap.axis, [_eye.x, _eye.y, _eye.z]);
+          run = near[0] === p.gap.runs[0][0] && near[1] === p.gap.runs[0][1] ? p.gap.runs[0] : p.gap.runs[1];
+        }
+        if (along && p.outline && p.gap.along && p.outline.pairs !== run) {
+          p.outline.pairs = run;
+          updateOutline(p.outline, true);
+        }
         if (along !== p.gap.along && p.outline) {
           p.gap.along = along;
-          p.outline.pairs = along ? p.gap.axis : p.gap.full;
+          p.outline.pairs = along ? run : p.gap.full;
           p.outline.mid = along;
           // along its length the joint is one more plate edge: amber, as thin as the others;
           // end on, the glue: warm white

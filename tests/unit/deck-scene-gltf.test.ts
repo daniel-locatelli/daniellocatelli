@@ -8,6 +8,7 @@ import {
   readGlbJson,
   outlineEdges,
   slitAxis,
+  nearestRun,
   edgeKeys,
 } from "../../src/lib/deck-scene/gltf-markers.ts";
 
@@ -193,6 +194,21 @@ describe("slitAxis", () => {
   test("gives up on an outline with no short gap edges", () => {
     const pos = [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0];
     assert.deepEqual(slitAxis(pos, [0, 1, 1, 2, 2, 3, 3, 0]), []);
+  });
+});
+
+describe("nearestRun", () => {
+  test("keeps the run on the face toward the eye", () => {
+    const { pos, pairs } = slitBox();
+    const q = slitAxis(pos, pairs);
+    const z = (r: number[]) => (pos[3 * r[0] + 2] + pos[3 * r[1] + 2]) / 2;
+    const above = nearestRun(pos, q, [0.5, 0, 5]);
+    assert.equal(above.length, 4);
+    assert.equal(z(above), 0.1);
+    assert.equal(z(nearestRun(pos, q, [0.5, 0, -5])), 0);
+  });
+  test("passes through anything but two runs", () => {
+    assert.deepEqual(nearestRun([], [], [0, 0, 1]), []);
   });
 });
 
