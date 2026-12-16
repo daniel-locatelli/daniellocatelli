@@ -1,0 +1,134 @@
+---
+// s-hil3: two valid v4 designs, rendered by the benchmark viewer's fixed
+// cameras (birdseye and roof close-up). Captions name the design only:
+// never the cell, the setup or a score. Renders copied from
+// C:/bench/agent-design-benchmark/v4/renders/ (audit ids A04 and A01).
+import { Image } from "astro:assets";
+import warpBird from "@/assets/content/teaching/snf-timbatec-2026-12/s-hil3-warp-birdseye.jpg";
+import warpRoof from "@/assets/content/teaching/snf-timbatec-2026-12/s-hil3-warp-roof.jpg";
+import waveBird from "@/assets/content/teaching/snf-timbatec-2026-12/s-hil3-wave-birdseye.jpg";
+import waveRoof from "@/assets/content/teaching/snf-timbatec-2026-12/s-hil3-wave-roof.jpg";
+
+const designs = [
+  {
+    name: "The warp",
+    line: "a nearly flat roof with a faint warp, in clean hexagons",
+    bird: warpBird,
+    roof: warpRoof,
+    alt: "a nearly flat roof of planar hexagonal CLT plates with a faint warp, over a glass facade on the existing building",
+  },
+  {
+    name: "The wave",
+    line: "a roof that rises and falls along the wing, in hexagons",
+    bird: waveBird,
+    roof: waveRoof,
+    alt: "a roof of planar hexagonal CLT plates that rises and falls along the wing, over a glass facade on the existing building",
+  },
+];
+---
+
+<div class="hil3-frame">
+  <div class="hil3-head">
+    <h3>The Agent Design Benchmark · v4</h3>
+    <h2>v4 produced <em>valid designs</em></h2>
+  </div>
+
+  <div class="hil3-pair">
+    {
+      designs.map((d) => (
+        <figure>
+          <Image src={d.bird} alt={`Birdseye view: ${d.alt}`} widths={[800, 1200]} sizes="40vw" loading="eager" />
+          <Image src={d.roof} alt={`Roof close-up: ${d.alt}`} widths={[800, 1200]} sizes="40vw" loading="eager" />
+          <figcaption>
+            <b>{d.name}</b>
+            <span>{d.line}</span>
+          </figcaption>
+        </figure>
+      ))
+    }
+  </div>
+
+  <p class="hil3-foot">Each of these carries <b>real glued joints at real angles</b>. Which angles should the tests cover?</p>
+</div>
+
+<style is:global>
+  #deck .hil3-frame {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    container-type: size;
+    font-family: "Poppins", sans-serif;
+  }
+  #deck .hil3-head {
+    position: absolute;
+    top: 11cqh;
+    left: 8cqw;
+    right: 8cqw;
+  }
+  #deck .hil3-head h3 {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.28em;
+    font-size: min(0.95cqw, 1.7cqh);
+    color: #e0a458;
+    margin: 0 0 1.2em 0;
+  }
+  #deck .hil3-head h2 {
+    font-weight: 700;
+    font-size: min(2.6cqw, 4.4cqh);
+    line-height: 1.14;
+    letter-spacing: -0.01em;
+    color: #f2efe9;
+    margin: 0;
+  }
+  #deck .hil3-head h2 em { font-style: normal; color: #e0a458; }
+
+  #deck .hil3-pair {
+    position: absolute;
+    top: 27cqh;
+    bottom: 14cqh;
+    left: 8cqw;
+    right: 8cqw;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2.4cqw;
+  }
+  #deck .hil3-pair figure {
+    margin: 0;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: 1fr 1fr auto;
+    gap: 0.8cqh;
+  }
+  #deck .hil3-pair img {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    object-fit: cover;
+    border-radius: 0.3em;
+    display: block;
+  }
+  #deck .hil3-pair figcaption {
+    display: flex;
+    gap: 0.8em;
+    align-items: baseline;
+    padding-top: 0.4cqh;
+    font-size: min(1.05cqw, 1.9cqh);
+    color: #a49e92;
+    font-weight: 300;
+  }
+  #deck .hil3-pair figcaption b { font-weight: 600; color: #f2efe9; white-space: nowrap; }
+
+  #deck .hil3-foot {
+    position: absolute;
+    left: 8cqw;
+    right: 8cqw;
+    bottom: 6cqh;
+    margin: 0;
+    font-weight: 300;
+    font-size: min(1.2cqw, 2.1cqh);
+    color: #a49e92;
+  }
+  #deck .hil3-foot b { font-weight: 500; color: #f2efe9; }
+</style>

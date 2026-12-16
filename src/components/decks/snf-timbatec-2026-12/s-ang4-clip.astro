@@ -1,0 +1,43 @@
+---
+// s-ang4: the angle-study clip (pleats, crease height 1:40 to 1:4 and back,
+// beta measured on every frame), cropped to hide its baked-in title and
+// footer so the slide's own header carries them. Source, read only:
+// studies/2026-12-angle-study/figures/angles-fold-height.mp4 (1596x900).
+const SRC = "/presentations/snf-timbatec-2026-12/s-ang4-crease-height.mp4";
+const POSTER = "/presentations/snf-timbatec-2026-12/s-ang4-crease-height-poster.png";
+---
+
+<div class="ang4-box">
+  <video src={SRC} poster={POSTER} autoplay loop muted playsinline preload="auto" aria-label="Pleats over a 20 m span: the crease height grows from 1:40 to 1:4 of the span and back, and the angle between the plates, beta, updates at every crease"></video>
+</div>
+<p class="ang4-line">In a pleat or a Miura-type pattern, <strong>crease height over crease spacing sets the angle</strong>. At 1:10 of the span with creases 2.5 m apart, the smallest β stays between <em>93° and 103°</em> for plates from 5 m down to 1.25 m.</p>
+<p class="tf-foot">Clip: pleats with creases 6.7 m apart, so 118° at 1:10. Span 20 m; β = angle between plates, 180° = flat. Angle study, in progress.</p>
+
+<style is:global>
+  /* The crop keeps rows 170 to 860 of the 900 px clip */
+  #deck .ang4-box {
+    position: absolute;
+    top: 25cqh;
+    left: 12cqw;
+    width: 68cqw;
+    aspect-ratio: 1596 / 690;
+    overflow: hidden;
+  }
+  #deck .ang4-box video {
+    display: block;
+    width: 100%;
+    margin-top: calc(-170 / 1596 * 100%);
+  }
+  #deck .ang4-line {
+    position: absolute;
+    left: 12cqw;
+    right: 12cqw;
+    top: 79cqh;
+    margin: 0;
+    font-weight: 300;
+    font-size: min(1.3cqw, 2.31cqh);
+    line-height: 1.5;
+    color: #a49e92;
+  }
+  #deck .ang4-line strong { font-weight: 400; color: #f2efe9; }
+</style>

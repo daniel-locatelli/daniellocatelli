@@ -1,0 +1,66 @@
+---
+// Slide s-fdx1: kicker and statement in the look of .pp-head
+// (phd-progress-2026-11) and the five-descriptions diagram.
+// Sizes are container units, so the slide keeps its proportions.
+import Diagram from "./s-fdx1-diagram.astro";
+
+interface Props {
+  kicker: string;
+  title: string;
+}
+const { kicker, title } = Astro.props;
+---
+
+<div class="fd-frame">
+  <div class="fd-head">
+    <h3>{kicker}</h3>
+    <h2>{title}</h2>
+  </div>
+  <div class="fd-fig">
+    <Diagram />
+  </div>
+</div>
+
+<style is:global>
+  section.slide:has(> .fd-frame) > div.z-20 {
+    display: none;
+  }
+  #deck .fd-frame {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    container-type: size;
+    background: radial-gradient(120% 130% at 18% 22%, #171310 0%, #0e0c09 58%);
+  }
+  #deck .fd-head {
+    position: absolute;
+    top: 9cqh;
+    left: 12cqw;
+    right: 8cqw;
+  }
+  #deck .fd-head h3 {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.28em;
+    font-size: min(1cqw, 1.78cqh);
+    color: #e0a458;
+    margin: 0 0 1.6em 0;
+  }
+  #deck .fd-head h2 {
+    font-family: "Poppins", sans-serif;
+    font-weight: 700;
+    font-size: min(2.6cqw, 4.4cqh);
+    line-height: 1.14;
+    letter-spacing: -0.01em;
+    color: #f2efe9;
+    margin: 0;
+    text-transform: none;
+  }
+  #deck .fd-fig {
+    position: absolute;
+    top: 28cqh;
+    left: 12cqw;
+    width: min(78cqw, 146cqh);
+  }
+</style>

@@ -1,0 +1,103 @@
+---
+// Shared frame for the chapter 07 and 08 slides (s-rte0 to s-rte2, s-ang1 to
+// s-ang5, s-hex1): the phd-progress-2026-11 look (warm near-black canvas,
+// amber kicker, warm white statement) painted by the frame itself, so the
+// slides keep it whatever the deck's own style does. Sizes are in container
+// units of the frame: 1cqw = 16px at 1600x900.
+interface Props {
+  /** Small amber line above the statement. */
+  kicker?: string;
+  /** The statement; or pass it in the "title" slot to use <em>. */
+  title?: string;
+  /** Marks the slide as work in progress (a small tag beside the kicker). */
+  progress?: boolean;
+}
+const { kicker, title, progress = false } = Astro.props;
+---
+
+<div class="tf-frame">
+  <div class="tf-head">
+    {(kicker || progress) && (
+      <h3>
+        {kicker}
+        {progress && <span class="tf-tag">in progress</span>}
+      </h3>
+    )}
+    <h2>{title}<slot name="title" /></h2>
+  </div>
+  <slot />
+</div>
+
+<style is:global>
+  #deck .tf-frame {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    container-type: size;
+    background: radial-gradient(120% 130% at 18% 22%, #171310 0%, #0e0c09 58%);
+    color: #f2efe9;
+    font-family: "Poppins", sans-serif;
+  }
+  #deck .tf-head {
+    position: absolute;
+    top: 9cqh;
+    left: 12cqw;
+    right: 8cqw;
+    z-index: 1;
+  }
+  #deck .tf-head h3 {
+    display: flex;
+    align-items: center;
+    gap: 1.6em;
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.28em;
+    font-size: min(1cqw, 1.78cqh);
+    color: #e0a458;
+    margin: 0 0 1.2em 0;
+  }
+  #deck .tf-tag {
+    letter-spacing: 0.18em;
+    font-size: 0.85em;
+    color: #a49e92;
+    border: 1px solid rgba(164, 158, 146, 0.6);
+    border-radius: 999px;
+    padding: 0.25em 0.9em 0.2em;
+  }
+  #deck .tf-head h2 {
+    font-family: "Poppins", sans-serif;
+    font-weight: 700;
+    font-size: min(2.6cqw, 4.4cqh);
+    line-height: 1.14;
+    letter-spacing: -0.01em;
+    color: #f2efe9;
+    margin: 0;
+    text-wrap: balance;
+  }
+  #deck .tf-head h2 em,
+  #deck .tf-frame em {
+    font-style: normal;
+    color: #e0a458;
+  }
+  /* A quiet line at the bottom: sources, conventions */
+  #deck .tf-foot {
+    position: absolute;
+    left: 12cqw;
+    right: 8cqw;
+    bottom: 6cqh;
+    margin: 0;
+    font-family: "Poppins", sans-serif;
+    font-weight: 300;
+    font-size: min(1.05cqw, 1.87cqh);
+    line-height: 1.5;
+    color: #a49e92;
+  }
+  #deck .tf-foot a {
+    color: #a49e92;
+    text-decoration: underline;
+    text-decoration-color: rgba(224, 164, 88, 0.6);
+    text-underline-offset: 0.2em;
+  }
+  #deck .tf-foot a:hover { color: #e0a458; }
+</style>

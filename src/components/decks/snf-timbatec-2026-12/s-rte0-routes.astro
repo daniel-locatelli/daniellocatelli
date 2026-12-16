@@ -1,0 +1,198 @@
+---
+// s-rte0: the three routes of the Method description, one column each, with a
+// small amber drawing and a timeline that marks when fabrication enters.
+// Drawings are generated here: a translational mesh (two polylines), a given
+// arc fitted with planar facets, a hexagonal mesh growing from a seed.
+
+const f = (n: number) => n.toFixed(1);
+
+// 1. Constructed: vertex = P_i + Q_j, P a zigzag profile, Q a zigzag path.
+const P = Array.from({ length: 7 }, (_, i) => ({ x: i * 32, z: i % 2 ? 30 : 0 }));
+const Q = Array.from({ length: 4 }, (_, j) => ({ x: j % 2 ? 16 : 0, y: j * 48 }));
+const pr = (x: number, y: number, z: number) => ({ X: 30 + x + 0.42 * y, Y: 170 - z - 0.5 * y });
+const V = Q.map((q) => P.map((p) => pr(p.x + q.x, q.y, p.z)));
+const rows = V.map((row) => row.map((v) => `${f(v.X)},${f(v.Y)}`).join(" "));
+const cols = P.map((_, i) => V.map((row) => `${f(row[i].X)},${f(row[i].Y)}`).join(" "));
+// Plates: shade the faces that tilt toward the viewer.
+const faces: { pts: string; lit: boolean }[] = [];
+for (let j = 0; j < Q.length - 1; j++)
+  for (let i = 0; i < P.length - 1; i++)
+    faces.push({ pts: [V[j][i], V[j][i + 1], V[j + 1][i + 1], V[j + 1][i]].map((v) => `${f(v.X)},${f(v.Y)}`).join(" "), lit: (i + j) % 2 === 0 });
+
+// 2. Fitted: a given arc (dashed) and planar facets whose vertices sit on it.
+const cx = 150, cy = 200, R = 150, a0 = 205, a1 = 335, NF = 7;
+const arcPt = (deg: number) => ({ X: cx + R * Math.cos((deg * Math.PI) / 180), Y: cy + R * Math.sin((deg * Math.PI) / 180) });
+const arcA = arcPt(a0 - 6), arcB = arcPt(a1 + 6);
+const arc = `M${f(arcA.X)},${f(arcA.Y)} A${R},${R} 0 0 1 ${f(arcB.X)},${f(arcB.Y)}`;
+const facetPts = Array.from({ length: NF + 1 }, (_, k) => arcPt(a0 + ((a1 - a0) * k) / NF));
+const facets = facetPts.map((p) => `${f(p.X)},${f(p.Y)}`).join(" ");
+// Thickness: a parallel polyline inside, offset along the facet bisectors.
+const inner = facetPts.map((p) => {
+  const dx = cx - p.X, dy = cy - p.Y, d = Math.hypot(dx, dy);
+  return `${f(p.X + (dx / d) * 9)},${f(p.Y + (dy / d) * 9)}`;
+}).join(" ");
+
+// 3. Evolved: hexagons grow ring by ring from a seed.
+const s = 17; // hexagon circumradius
+const hex = (x: number, y: number) =>
+  Array.from({ length: 6 }, (_, k) => {
+    const a = (Math.PI / 3) * k + Math.PI / 6;
+    return `${f(x + s * Math.cos(a))},${f(y + s * Math.sin(a))}`;
+  }).join(" ");
+const cells: { pts: string; ring: number }[] = [];
+for (let q = -2; q <= 2; q++)
+  for (let r = -2; r <= 2; r++) {
+    const ring = Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
+    if (ring > 2) continue;
+    // Ring 2 is still growing: keep only the cells on one side.
+    if (ring === 2 && !(q + 2 * r < 1)) continue;
+    const x = 150 + Math.sqrt(3) * s * (q + r / 2);
+    const y = 92 + 1.5 * s * r;
+    cells.push({ pts: hex(x, y), ring });
+  }
+
+const routes = [
+  { n: "1", name: "Constructed", text: "The surface is built from geometry that is already fabricable.", when: "first" },
+  { n: "2", name: "Fitted", text: "A given shape, and the best planar plate layout on it.", when: "after" },
+  { n: "3", name: "Evolved", text: "The mesh grows in a loop with structure and fabrication; the shape is an outcome.", when: "loop" },
+];
+---
+
+<div class="rte0">
+  {routes.map((r) => (
+    <div class="rte0-col">
+      <p class="rte0-name"><span>{r.n}</span>{r.name}</p>
+      <svg class="rte0-draw" viewBox="0 0 300 180" role="img" aria-label={
+        r.when === "first" ? "A translational mesh: a zigzag profile swept along a zigzag path, every face a planar parallelogram"
+        : r.when === "after" ? "A given arc, dashed, and planar facets whose corners sit on it"
+        : "A hexagonal mesh growing ring by ring from one seed hexagon"}>
+        {r.when === "first" && (
+          <g>
+            {faces.map((p) => <polygon points={p.pts} class={p.lit ? "rte0-fill" : "rte0-fill rte0-fill-dk"} />)}
+            {cols.map((p) => <polyline points={p} class="rte0-line" />)}
+            {rows.map((p, j) => <polyline points={p} class:list={["rte0-line", { "rte0-gen": j === 0 }]} />)}
+            <polyline points={cols[0]} class="rte0-line rte0-gen" />
+          </g>
+        )}
+        {r.when === "after" && (
+          <g>
+            <path d={arc} class="rte0-given" />
+            <polyline points={inner} class="rte0-line rte0-thin" />
+            <polyline points={facets} class="rte0-line" />
+            {facetPts.map((p) => <circle cx={f(p.X)} cy={f(p.Y)} r="2.6" class="rte0-dot" />)}
+          </g>
+        )}
+        {r.when === "loop" && (
+          <g>
+            {cells.map((c) => <polygon points={c.pts} class={`rte0-line rte0-ring${c.ring}`} />)}
+          </g>
+        )}
+      </svg>
+      <p class="rte0-text">{r.text}</p>
+      <svg class="rte0-time" viewBox="0 0 300 54" role="img" aria-label={
+        r.when === "first" ? "Fabrication enters first, before the shape"
+        : r.when === "after" ? "Fabrication enters after the shape"
+        : "Fabrication enters inside the loop, together with the shape"}>
+        {r.when !== "loop" ? (
+          <g>
+            <line x1="6" y1="14" x2="294" y2="14" class="rte0-axis" />
+            {r.when === "first" ? (
+              <g>
+                <circle cx="22" cy="14" r="6" class="rte0-fab" />
+                <circle cx="278" cy="14" r="6" class="rte0-shape" />
+                <text x="22" y="44" class="rte0-lbl rte0-lbl-a" text-anchor="start" dx="-8">fabrication first</text>
+                <text x="278" y="44" class="rte0-lbl" text-anchor="end" dx="8">shape</text>
+              </g>
+            ) : (
+              <g>
+                <circle cx="22" cy="14" r="6" class="rte0-shape" />
+                <circle cx="278" cy="14" r="6" class="rte0-fab" />
+                <text x="22" y="44" class="rte0-lbl" text-anchor="start" dx="-8">shape</text>
+                <text x="278" y="44" class="rte0-lbl rte0-lbl-a" text-anchor="end" dx="8">fabrication after</text>
+              </g>
+            )}
+          </g>
+        ) : (
+          <g>
+            <ellipse cx="150" cy="16" rx="64" ry="11" class="rte0-axis" />
+            <path d="M140,5 l10,0 l-6,-5 M150,5 l-6,5" class="rte0-axis" />
+            <circle cx="86" cy="16" r="6" class="rte0-shape" />
+            <circle cx="214" cy="16" r="6" class="rte0-fab" />
+            <text x="150" y="48" class="rte0-lbl rte0-lbl-a" text-anchor="middle">fabrication inside the loop</text>
+          </g>
+        )}
+      </svg>
+    </div>
+  ))}
+</div>
+
+<style is:global>
+  #deck .rte0 {
+    position: absolute;
+    top: 30cqh;
+    left: 12cqw;
+    right: 8cqw;
+    bottom: 15cqh;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3.4cqw;
+  }
+  #deck .rte0-col {
+    border-top: 1px solid rgba(224, 164, 88, 0.55);
+    padding-top: 1.6cqh;
+    display: flex;
+    flex-direction: column;
+    gap: 1.6cqh;
+    min-height: 0;
+  }
+  #deck .rte0-name {
+    margin: 0;
+    font-weight: 600;
+    font-size: min(1.75cqw, 3.1cqh);
+    color: #f2efe9;
+  }
+  #deck .rte0-name span {
+    color: #e0a458;
+    font-weight: 300;
+    margin-right: 0.6em;
+  }
+  #deck .rte0-draw {
+    width: 100%;
+    height: 22cqh;
+    overflow: visible;
+  }
+  #deck .rte0-text {
+    margin: 0;
+    font-weight: 300;
+    font-size: min(1.2cqw, 2.13cqh);
+    line-height: 1.5;
+    color: #a49e92;
+    flex: 1;
+  }
+  #deck .rte0-time {
+    width: 100%;
+    height: 6cqh;
+    overflow: visible;
+  }
+  #deck .rte0-line { fill: none; stroke: #e0a458; stroke-width: 1.5; stroke-linejoin: round; }
+  #deck .rte0-thin { stroke-width: 1; opacity: 0.55; }
+  #deck .rte0-gen { stroke: #f2efe9; stroke-width: 1.8; }
+  #deck .rte0-fill { fill: rgba(224, 164, 88, 0.22); stroke: none; }
+  #deck .rte0-fill-dk { fill: rgba(224, 164, 88, 0.07); }
+  #deck .rte0-given { fill: none; stroke: #a49e92; stroke-width: 1.3; stroke-dasharray: 5 5; }
+  #deck .rte0-dot { fill: #e0a458; }
+  #deck .rte0-ring0 { fill: rgba(224, 164, 88, 0.35); stroke-width: 2; }
+  #deck .rte0-ring1 { opacity: 0.8; }
+  #deck .rte0-ring2 { opacity: 0.35; stroke-dasharray: 4 4; }
+  #deck .rte0-axis { fill: none; stroke: rgba(164, 158, 146, 0.55); stroke-width: 1.2; }
+  #deck .rte0-fab { fill: #e0a458; }
+  #deck .rte0-shape { fill: #0e0c09; stroke: #f2efe9; stroke-width: 1.5; }
+  #deck .rte0-lbl {
+    font-family: "Montserrat", sans-serif;
+    font-size: 12.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    fill: #a49e92;
+  }
+  #deck .rte0-lbl-a { fill: #e0a458; }
+</style>

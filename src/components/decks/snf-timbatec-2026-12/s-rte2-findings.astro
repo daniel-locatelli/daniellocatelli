@@ -1,0 +1,61 @@
+---
+// s-rte2: two findings of the angle study, large type. Numbers from the
+// study README (2026-12-16): on barrel, tunnel, pointed vault and cantilevered
+// wings, 77 to 100 % of the generic hex cases leave the surface by more than
+// 5 % of the plate size; 26 % of the Hexaplan meshes stay within that bound.
+---
+
+<div class="rte2">
+  <div>
+    <h4>Singly curved shells</h4>
+    <p>Most generic hexagonal layouts left the surface by <em>more than 5 %</em> of the plate size. Only <em>26 %</em> of the Hexaplan meshes stayed within it.</p>
+  </div>
+  <div>
+    <h4>Creased shapes</h4>
+    <p>A lattice laid over the creases added <em>slivers and holes</em>, and left the joint angles unchanged.</p>
+  </div>
+</div>
+<p class="rte2-line">Where the form is creased, <strong>construct it</strong>. Fit where the form is fixed for other reasons.</p>
+<p class="tf-foot">Angle study, in progress. Generic hexagonal layouts: 77 to 100 % of the cases on barrel, tunnel, pointed vault and cantilevered wings.</p>
+
+<style is:global>
+  #deck .rte2 {
+    position: absolute;
+    top: 30cqh;
+    left: 12cqw;
+    right: 8cqw;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5cqw;
+  }
+  #deck .rte2 > div { border-top: 1px solid rgba(224, 164, 88, 0.55); padding-top: 2cqh; }
+  #deck .rte2 h4 {
+    margin: 0 0 1.4em;
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.22em;
+    font-size: min(1cqw, 1.78cqh);
+    color: #a49e92;
+  }
+  #deck .rte2 p {
+    margin: 0;
+    font-weight: 300;
+    font-size: min(2.2cqw, 3.9cqh);
+    line-height: 1.3;
+    color: #f2efe9;
+    text-wrap: pretty;
+  }
+  #deck .rte2 em { font-weight: 600; }
+  #deck .rte2-line {
+    position: absolute;
+    left: 12cqw;
+    right: 8cqw;
+    top: 74cqh;
+    margin: 0;
+    font-weight: 300;
+    font-size: min(1.5cqw, 2.67cqh);
+    color: #a49e92;
+  }
+  #deck .rte2-line strong { font-weight: 600; color: #e0a458; }
+</style>

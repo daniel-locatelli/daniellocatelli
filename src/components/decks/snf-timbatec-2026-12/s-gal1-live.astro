@@ -1,0 +1,106 @@
+---
+// Slide s-gal1: the last slide. A still of v4 designs (passing runs'
+// birdseye renders, composed into a grid, no numbers) dimmed behind one
+// large link to the live gallery, which opens in a new tab.
+import { Image } from "astro:assets";
+import grid from "@/assets/content/teaching/snf-timbatec-2026-12/s-gal1-v4-gallery-grid.jpg";
+
+interface Props {
+  kicker: string;
+  href: string;
+  label: string;
+  line: string;
+}
+const { kicker, href, label, line } = Astro.props;
+---
+
+<div class="gl-frame">
+  <Image
+    class="gl-grid"
+    src={grid}
+    loading="eager"
+    alt="A grid of fifty-six roof designs from the Agent Design Benchmark v4, small birdseye renders of the HIL extension, each with its own timber plate roof"
+    widths={[1600, 3200]}
+    sizes="100vw"
+  />
+  <div class="gl-veil" aria-hidden="true"></div>
+  <div class="gl-text">
+    <h3>{kicker}</h3>
+    <a href={href} target="_blank" rel="noopener">{label}<span aria-hidden="true"> ↗</span></a>
+    <p>{line}</p>
+  </div>
+</div>
+
+<style is:global>
+  section.slide:has(> .gl-frame) > div.z-20 {
+    display: none;
+  }
+  #deck .gl-frame {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    container-type: size;
+    background: #0e0c09;
+    overflow: hidden;
+  }
+  #deck .gl-grid {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.7;
+    filter: saturate(0.85);
+  }
+  #deck .gl-veil {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(55% 45% at 30% 50%, rgba(14, 12, 9, 0.92) 0%, rgba(14, 12, 9, 0.6) 60%, rgba(14, 12, 9, 0.3) 100%);
+  }
+  #deck .gl-text {
+    position: absolute;
+    left: 12cqw;
+    right: 8cqw;
+    top: 50%;
+    transform: translateY(-50%);
+    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.9);
+  }
+  #deck .gl-text h3 {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.28em;
+    font-size: min(1cqw, 1.78cqh);
+    color: #e0a458;
+    margin: 0 0 1.6em 0;
+  }
+  #deck .gl-text a {
+    display: inline-block;
+    font-family: "Poppins", sans-serif;
+    font-weight: 200;
+    font-size: min(5.4cqw, 9.6cqh);
+    line-height: 1.1;
+    color: #f2efe9;
+    text-decoration: underline;
+    text-decoration-color: rgba(224, 164, 88, 0.7);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.18em;
+  }
+  #deck .gl-text a:hover {
+    color: #e0a458;
+  }
+  #deck .gl-text a span {
+    color: #e0a458;
+    text-decoration: none;
+  }
+  #deck .gl-text p {
+    margin: 1.4em 0 0;
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.24em;
+    font-size: min(1.05cqw, 1.9cqh);
+    color: #f2efe9;
+  }
+</style>

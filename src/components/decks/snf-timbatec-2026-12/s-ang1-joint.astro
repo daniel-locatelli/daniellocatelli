@@ -1,0 +1,150 @@
+---
+// s-ang1: one glued joint in section, after the angle-study convention
+// (studies/2026-12-angle-study/convention): beta = angle between the plates,
+// 180 deg = flat, ridge or valley as a flag; each plate's bevel is measured from
+// the square cut, bevel A + bevel B = 180 - beta (symmetric: half each).
+// Drawn as a valley so beta sits on the top side. Two 100 mm CLT plates of
+// five 20 mm layers; the bond line is widened to be seen.
+
+const BETA = 130;
+const tilt = ((180 - BETA) / 2) * (Math.PI / 180); // each plate rises by this
+const c = Math.cos(tilt), s = Math.sin(tilt);
+const t = 100, L = 330, gap = 6, layers = 5;
+const f = (n: number) => n.toFixed(1);
+// Math coords (y up) -> SVG (y down)
+const P = (x: number, y: number) => `${f(x)},${f(-y)}`;
+
+function plate(side: -1 | 1) {
+  // side -1: plate A on the left, +1: plate B on the right
+  const dx = side * c, dy = s; // along the plate, away from the joint
+  const nx = side * -s, ny = -c; // into the plate (downwards)
+  const ox = (side * gap) / 2;
+  // Corner on the cut (x = 0) of the line offset by k from the top face
+  const cut = (k: number) => [ox, -k / c] as const;
+  const far = (k: number) => [ox + L * dx + k * nx, L * dy + k * ny] as const;
+  const bands = Array.from({ length: layers }, (_, i) => {
+    const k0 = (i * t) / layers, k1 = ((i + 1) * t) / layers;
+    const pts = [cut(k0), far(k0), far(k1), cut(k1)].map(([x, y]) => P(x, y)).join(" ");
+    return { pts, cross: i % 2 === 1 };
+  });
+  const outline = [cut(0), far(0), far(t), cut(t)].map(([x, y]) => P(x, y)).join(" ");
+  // Square cut through the top corner, for the bevel reference
+  const sq = `M${P(ox, 0)} L${P(ox + t * nx * 1.25, t * ny * 1.25)}`;
+  // Bevel arc at the top corner, from the square cut (n) to the actual cut (straight down)
+  const r = 78;
+  const a0 = [ox + r * nx, r * ny], a1 = [ox, -r];
+  const sweep = side === -1 ? 0 : 1;
+  const arc = `M${P(a0[0], a0[1])} A${r},${r} 0 0 ${sweep} ${P(a1[0], a1[1])}`;
+  const wedge = [[ox, 0], [ox + t * nx, t * ny], [ox, -t / c]].map(([x, y]) => P(x, y)).join(" ");
+  return { bands, outline, sq, arc, wedge };
+}
+const A = plate(-1), B = plate(1);
+const bondTop = 0, bondBot = -t / c;
+const R = 150;
+const betaArc = `M${P(-R * c, R * s)} A${R},${R} 0 0 1 ${P(R * c, R * s)}`;
+const bevel = ((180 - BETA) / 2).toFixed(0);
+
+// Small strip: beta from flat to a right angle
+const minis = [180, 150, 120, 90].map((b) => {
+  const h = ((180 - b) / 2) * (Math.PI / 180), l = 34;
+  return { b, d: `M${f(-l * Math.cos(h))},${f(-l * Math.sin(h))} L0,0 L${f(l * Math.cos(h))},${f(-l * Math.sin(h))}` };
+});
+---
+
+<div class="ang1">
+  <svg class="ang1-sec" viewBox="-380 -330 760 520" role="img" aria-label={`Section through a glued valley joint: two five-layer CLT plates meet at beta = ${BETA} degrees, measured between the plates on the top side; each edge is cut ${bevel} degrees off the square cut, on the bisector, with the bond line between them`}>
+    {[A, B].map((p) => (
+      <g>
+        {p.bands.map((b) => <polygon points={b.pts} class:list={["ang1-layer", { "ang1-cross": b.cross }]} />)}
+        <polygon points={p.outline} class="ang1-plate" />
+        <path d={p.sq} class="ang1-square" />
+        <path d={p.arc} class="ang1-bevel" />
+      </g>
+    ))}
+    <rect x={f(-gap / 2)} y={f(-bondTop)} width={f(gap)} height={f(bondTop - bondBot)} class="ang1-bond" />
+    <path d={betaArc} class="ang1-beta" />
+    <text x="0" y={f(-R - 22)} text-anchor="middle" class="ang1-big">β = {BETA}°</text>
+    <text x="-120" y="175" text-anchor="end" class="ang1-lbl">bevel A = {bevel}°</text>
+    <text x="120" y="175" text-anchor="start" class="ang1-lbl">bevel B = {bevel}°</text>
+    <path d="M-116,165 L-24,72" class="ang1-lead" />
+    <path d="M116,165 L24,72" class="ang1-lead" />
+    <text x="-370" y={f(-L * s - 30)} class="ang1-small">plate A · CLT, 5 layers</text>
+    <text x="370" y={f(-L * s - 30)} text-anchor="end" class="ang1-small">plate B</text>
+  </svg>
+
+  <div class="ang1-side">
+    <p><b>β</b>the angle between the two plates. <strong>180° = flat</strong>; each joint is a ridge or a valley.</p>
+    <p><b>Bevel</b>the cut on each plate's edge: <strong>bevel A + bevel B = 180° − β</strong>. Measured from the square cut (dashed). Symmetric: half each; the split is a design choice.</p>
+    <div class="ang1-minis">
+      {minis.map((m) => (
+        <figure>
+          <svg viewBox="-40 -24 80 30" aria-hidden="true"><path d={m.d} /></svg>
+          <figcaption>{m.b}°</figcaption>
+        </figure>
+      ))}
+    </div>
+  </div>
+</div>
+<p class="tf-foot">Convention of the angle study (in progress). Bond line drawn wider than it is.</p>
+
+<style is:global>
+  #deck .ang1 {
+    position: absolute;
+    top: 27cqh;
+    left: 8cqw;
+    right: 8cqw;
+    bottom: 13cqh;
+    display: grid;
+    grid-template-columns: 1.7fr 1fr;
+    gap: 3cqw;
+    align-items: center;
+  }
+  #deck .ang1-sec { width: 100%; height: 100%; overflow: visible; }
+  #deck .ang1-layer { fill: rgba(224, 164, 88, 0.2); stroke: rgba(224, 164, 88, 0.45); stroke-width: 0.8; }
+  #deck .ang1-cross { fill: rgba(224, 164, 88, 0.07); }
+  #deck .ang1-plate { fill: none; stroke: #e0a458; stroke-width: 2.4; stroke-linejoin: round; }
+  #deck .ang1-square { fill: none; stroke: #a49e92; stroke-width: 1.4; stroke-dasharray: 5 5; }
+  #deck .ang1-bevel { fill: none; stroke: #f2efe9; stroke-width: 2; }
+  #deck .ang1-bond { fill: #f2efe9; }
+  #deck .ang1-wedge { fill: rgba(242, 239, 233, 0.28); stroke: none; }
+  #deck .ang1-beta { fill: none; stroke: #f2efe9; stroke-width: 2; }
+  #deck .ang1-lead { fill: none; stroke: rgba(164, 158, 146, 0.7); stroke-width: 1.2; }
+  #deck .ang1-big { font-family: "Poppins", sans-serif; font-weight: 700; font-size: 40px; fill: #f2efe9; }
+  #deck .ang1-lbl { font-family: "Poppins", sans-serif; font-weight: 600; font-size: 26px; fill: #f2efe9; }
+  #deck .ang1-small {
+    font-family: "Montserrat", sans-serif;
+    font-size: 14px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    fill: #a49e92;
+  }
+  #deck .ang1-side { display: flex; flex-direction: column; gap: 2.6cqh; }
+  #deck .ang1-side p {
+    margin: 0;
+    border-top: 1px solid rgba(224, 164, 88, 0.55);
+    padding-top: 1.4cqh;
+    font-weight: 300;
+    font-size: min(1.2cqw, 2.13cqh);
+    line-height: 1.5;
+    color: #a49e92;
+  }
+  #deck .ang1-side b {
+    display: block;
+    font-weight: 600;
+    font-size: min(1.6cqw, 2.85cqh);
+    color: #e0a458;
+    margin-bottom: 0.3em;
+  }
+  #deck .ang1-side strong { font-weight: 400; color: #f2efe9; }
+  #deck .ang1-minis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1cqw; }
+  #deck .ang1-minis figure { margin: 0; text-align: center; }
+  #deck .ang1-minis svg { width: 100%; height: 4.5cqh; overflow: visible; }
+  #deck .ang1-minis path { fill: none; stroke: #e0a458; stroke-width: 2.2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  #deck .ang1-minis figcaption {
+    font-family: "Montserrat", sans-serif;
+    font-size: min(0.85cqw, 1.51cqh);
+    letter-spacing: 0.12em;
+    color: #a49e92;
+    margin-top: 0.6cqh;
+  }
+</style>

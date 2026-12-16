@@ -1,0 +1,155 @@
+---
+// s-hil2: the benchmark's five versions as a timeline, one line each, no
+// numbers. Sources: agent-design-benchmark README.md, revision-v2.md,
+// revision-v3.md, preregistration-v4.md. v0 and v1 are bracketed as the
+// start; v4 is lit.
+
+const steps = [
+  { v: "v0", t: "Setup runs", s: "plates that do not close", start: true },
+  { v: "v1", t: "The matrix", s: "of conditions", start: true },
+  { v: "v2", t: "The rules, given", s: "as rules.md; the task text in levels" },
+  { v: "v3", t: "Plates are the structure", s: "glued edge to edge, joints at most 5 mm, watertight closure; pre-registered, then withdrawn" },
+  { v: "v4", t: "Pre-registered", s: "the ten-rule checker; valid designs", lit: true },
+];
+---
+
+<div class="hil2-frame">
+  <div class="hil2-head">
+    <h3>The Agent Design Benchmark · v0 to v4</h3>
+    <h2>The benchmark <em>learned with us</em></h2>
+  </div>
+
+  <ol class="hil2-line">
+    {
+      steps.map((x) => (
+        <li class:list={{ "is-lit": x.lit, "is-start": x.start }}>
+          <span class="hil2-dot" aria-hidden="true" />
+          <span class="hil2-v">{x.v}</span>
+          <b>{x.t}</b>
+          <span class="hil2-s">{x.s}</span>
+        </li>
+      ))
+    }
+  </ol>
+  <div class="hil2-bracket" aria-hidden="true"><span>failure</span></div>
+
+  <p class="hil2-foot">Failure in v0 and v1 was <b>the start, not the finding</b>.</p>
+</div>
+
+<style is:global>
+  #deck .hil2-frame {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    container-type: size;
+    font-family: "Poppins", sans-serif;
+  }
+  #deck .hil2-head {
+    position: absolute;
+    top: 11cqh;
+    left: 8cqw;
+    right: 8cqw;
+  }
+  #deck .hil2-head h3 {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.28em;
+    font-size: min(0.95cqw, 1.7cqh);
+    color: #e0a458;
+    margin: 0 0 1.2em 0;
+  }
+  #deck .hil2-head h2 {
+    font-weight: 700;
+    font-size: min(2.6cqw, 4.4cqh);
+    line-height: 1.14;
+    letter-spacing: -0.01em;
+    color: #f2efe9;
+    margin: 0;
+  }
+  #deck .hil2-head h2 em { font-style: normal; color: #e0a458; }
+
+  #deck .hil2-line {
+    position: absolute;
+    top: 40cqh;
+    left: 8cqw;
+    right: 8cqw;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    column-gap: 2.4cqw;
+    font-size: min(1.1cqw, 1.95cqh);
+    color: #a49e92;
+  }
+  /* The track, through the dots */
+  #deck .hil2-line::before {
+    content: "";
+    position: absolute;
+    top: 0.6em;
+    left: 0.6em;
+    right: 0;
+    height: 1px;
+    background: linear-gradient(to right, rgba(224, 164, 88, 0.25), #e0a458);
+  }
+  #deck .hil2-line li { position: relative; display: flex; flex-direction: column; gap: 0.35em; }
+  #deck .hil2-dot {
+    width: 1.2em;
+    height: 1.2em;
+    border-radius: 50%;
+    border: 1.5px solid #e0a458;
+    background: #000;
+    position: relative;
+    margin-bottom: 1.4em;
+  }
+  #deck .hil2-line li.is-start .hil2-dot { border-style: dashed; border-color: #a49e92; }
+  #deck .hil2-line li.is-lit .hil2-dot { background: #e0a458; box-shadow: 0 0 0 0.45em rgba(224, 164, 88, 0.18); }
+  #deck .hil2-v {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 600;
+    font-size: 2.1em;
+    line-height: 1;
+    color: #a49e92;
+    margin-bottom: 0.25em;
+  }
+  #deck .hil2-line li.is-lit .hil2-v { color: #e0a458; }
+  #deck .hil2-line b { font-weight: 500; color: #f2efe9; line-height: 1.3; }
+  #deck .hil2-s { font-weight: 300; line-height: 1.45; }
+
+  /* Bracket under v0 and v1: the first two of five columns */
+  #deck .hil2-bracket {
+    position: absolute;
+    top: 62cqh;
+    left: 8cqw;
+    width: calc((84cqw - 4 * 2.4cqw) * 2 / 5 + 2.4cqw);
+    height: 2.2cqh;
+    border: 1px dashed rgba(164, 158, 146, 0.7);
+    border-top: none;
+    border-radius: 0 0 0.5em 0.5em;
+  }
+  #deck .hil2-bracket span {
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    transform: translate(-50%, 0.7em);
+    white-space: nowrap;
+    font-family: "Montserrat", sans-serif;
+    font-size: min(0.8cqw, 1.45cqh);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #a49e92;
+  }
+
+  #deck .hil2-foot {
+    position: absolute;
+    left: 8cqw;
+    right: 8cqw;
+    bottom: 6cqh;
+    margin: 0;
+    font-weight: 300;
+    font-size: min(1.2cqw, 2.1cqh);
+    color: #a49e92;
+  }
+  #deck .hil2-foot b { font-weight: 500; color: #f2efe9; }
+</style>

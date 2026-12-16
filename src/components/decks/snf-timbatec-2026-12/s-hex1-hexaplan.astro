@@ -1,0 +1,49 @@
+---
+// s-hex1: Hexaplan on five given surfaces (image reused from the
+// phd-progress-2026-11 deck), with the surface names under each and the
+// lineage of fitting methods in one line.
+import { Image } from "astro:assets";
+import hexaplanSurfaces from "@/assets/content/teaching/phd-progress-2026-11/hexaplan-five-surfaces.png";
+---
+
+<figure class="hex1">
+  <Image src={hexaplanSurfaces} alt="Five planar hexagonal meshes produced by Hexaplan, drawn as amber lines: a sphere cap, a paraboloid, a hyperbolic paraboloid, a wavy free-form surface whose four corners sit at different heights, and a torus" widths={[1600, 3200]} sizes="80vw" />
+  <figcaption><span>Sphere cap</span><span>Paraboloid</span><span>Hypar</span><span>Free-form</span><span>Torus</span></figcaption>
+</figure>
+<p class="hex1-cap">A given surface, <strong>remeshed into planar hexagons</strong>. Hexaplan is an independent implementation of PH-CPF: Pluta, Edelstein, Vaxman and Ben-Chen (2021, <a href="https://doi.org/10.1145/3450626.3459770">ACM Transactions on Graphics 40(4)</a>).</p>
+<p class="tf-foot">The lineage, 2003 to 2025: direction fields · curvature nets · tangent planes · optimisation · agents for timber</p>
+
+<style is:global>
+  #deck .hex1 {
+    position: absolute;
+    top: 32cqh;
+    left: 12cqw;
+    right: 8cqw;
+    margin: 0;
+  }
+  #deck .hex1 img { display: block; width: 100%; height: auto; max-height: 40cqh; object-fit: contain; }
+  #deck .hex1 figcaption {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    margin-top: 1.2cqh;
+    text-align: center;
+    font-family: "Montserrat", sans-serif;
+    font-size: min(0.85cqw, 1.51cqh);
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #a49e92;
+  }
+  #deck .hex1-cap {
+    position: absolute;
+    left: 12cqw;
+    right: 12cqw;
+    top: 66cqh;
+    margin: 0;
+    font-weight: 300;
+    font-size: min(1.3cqw, 2.31cqh);
+    line-height: 1.5;
+    color: #a49e92;
+  }
+  #deck .hex1-cap strong { font-weight: 400; color: #f2efe9; }
+  #deck .hex1-cap a { color: #e0a458; }
+</style>

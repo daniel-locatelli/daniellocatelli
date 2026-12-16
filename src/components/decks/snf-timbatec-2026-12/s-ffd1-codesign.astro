@@ -1,0 +1,282 @@
+---
+// s-ffd1: form finding for glued CLT plate shells as one co-design diagram.
+// Spec: docs/superpowers/specs/2026-12-15-plate-shell-codesign-diagram-design.md.
+// A circle split into the plate system (top) and the production system
+// (bottom), form finding at the centre. The inner ring holds what form
+// finding moves directly, the outer ring what follows from it. A thin arc on
+// each cell's outer edge says who decides it today: the checker (amber), the
+// joint tests (blue) or nobody yet (grey, dashed).
+import { renderIcon } from "./s-ffd1-icons";
+
+const CX = 960;
+const CY = 548;
+const R_DISC = 100;
+const R_IN = 124;
+const R_MID = 280;
+const R_OUT = 452;
+
+const AMBER = "#e0a458";
+const BLUE = "#85b7cb";
+const GREY = "#8a8478";
+const INK = "#f2efe9";
+const DIM = "#a49e92";
+const FILL_TOP = "#1d170f";
+const FILL_BOT = "#161411";
+
+type Who = "checker" | "tests" | "open";
+interface Cell {
+  icon: string;
+  label: string[];
+  ring: "in" | "out";
+  a0: number;
+  a1: number;
+  who: Who;
+  am?: number;
+  labelTop?: boolean;
+}
+
+const k = 180 / 7;
+const cells: Cell[] = [
+  // plate system, inner ring
+  { icon: "tess", label: ["Tessellation /", "valence"], ring: "in", a0: 180, a1: 240, who: "checker" },
+  { icon: "span", label: ["Span and", "crease height"], ring: "in", a0: 240, a1: 300, who: "open" },
+  { icon: "jangle", label: ["Joint angle"], ring: "in", a0: 300, a1: 360, who: "tests" },
+  // plate system, outer ring
+  { icon: "clt", label: ["CLT layup", "and thickness"], ring: "out", a0: 180, a1: 240, who: "checker" },
+  { icon: "struct", label: ["Structural", "analysis"], ring: "out", a0: 240, a1: 300, who: "open" },
+  { icon: "glued", label: ["Glued joint"], ring: "out", a0: 300, a1: 360, who: "tests" },
+  // production system, inner ring
+  { icon: "gap", label: ["Gap at", "an angle"], ring: "in", a0: 0, a1: 60, who: "open", am: 34, labelTop: true },
+  { icon: "nest", label: ["Nesting"], ring: "in", a0: 60, a1: 120, who: "open" },
+  { icon: "segments", label: ["Segments and", "assembly"], ring: "in", a0: 120, a1: 180, who: "open", am: 146, labelTop: true },
+  // production system, outer ring
+  { icon: "cnc", label: ["BTLx / CNC"], ring: "out", a0: 0, a1: k, who: "checker" },
+  { icon: "adhesive", label: ["Adhesive", "price"], ring: "out", a0: k, a1: 2 * k, who: "open" },
+  { icon: "price", label: ["Plate price"], ring: "out", a0: 2 * k, a1: 3 * k, who: "open" },
+  { icon: "time", label: ["Fabrication", "time"], ring: "out", a0: 3 * k, a1: 4 * k, who: "open" },
+  { icon: "carbon", label: ["Carbon", "balance"], ring: "out", a0: 4 * k, a1: 5 * k, who: "open" },
+  { icon: "seal", label: ["Sealing and", "fixing"], ring: "out", a0: 5 * k, a1: 6 * k, who: "open" },
+  { icon: "truck", label: ["Plate size and", "transport"], ring: "out", a0: 6 * k, a1: 7 * k, who: "checker" },
+];
+
+const f = (n: number) => n.toFixed(1);
+const rad = (d: number) => (d * Math.PI) / 180;
+const P = (r: number, a: number): [number, number] => [CX + r * Math.cos(rad(a)), CY + r * Math.sin(rad(a))];
+const pt = (r: number, a: number) => P(r, a).map(f).join(",");
+
+function sector(r0: number, r1: number, a0: number, a1: number) {
+  const large = a1 - a0 > 180 ? 1 : 0;
+  return `M${pt(r1, a0)}A${r1},${r1} 0 ${large} 1 ${pt(r1, a1)}L${pt(r0, a1)}A${r0},${r0} 0 ${large} 0 ${pt(r0, a0)}Z`;
+}
+function arc(r: number, a0: number, a1: number) {
+  return `M${pt(r, a0)}A${r},${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${pt(r, a1)}`;
+}
+
+const whoStroke: Record<Who, { c: string; dash?: string }> = {
+  checker: { c: AMBER },
+  tests: { c: BLUE },
+  open: { c: GREY, dash: "7 6" },
+};
+
+const LINE = 21;
+const ICON_W = 116;
+const ICON_H = 72;
+const drawn = cells.map((c) => {
+  const [r0, r1] = c.ring === "in" ? [R_IN, R_MID] : [R_MID, R_OUT];
+  const top = c.a0 >= 180;
+  const fill = top ? FILL_TOP : FILL_BOT;
+  const am = c.am ?? (c.a0 + c.a1) / 2;
+  const rc = c.ring === "in" ? 206 : 368;
+  const [px, py] = P(rc, am);
+  const hTot = ICON_H + 10 + LINE * c.label.length;
+  const iconCy = c.labelTop ? py + hTot / 2 - ICON_H / 2 : py - hTot / 2 + ICON_H / 2;
+  const textY = c.labelTop ? py - hTot / 2 + LINE - 5 : py - hTot / 2 + ICON_H + 10 + LINE - 5;
+  return {
+    ...c,
+    fill,
+    path: sector(r0, r1, c.a0, c.a1),
+    ring: arc(r1 - 7, c.a0 + 1.4 * (c.ring === "in" ? 1.6 : 1), c.a1 - 1.4 * (c.ring === "in" ? 1.6 : 1)),
+    icon: renderIcon(c.icon, px, iconCy, ICON_W, ICON_H, fill),
+    tx: px,
+    ty: textY,
+  };
+});
+
+// Arrows: short, unlabelled, across the shared border of two cells.
+const A = 18; // half length
+function radial(a: number, r: number, outward: boolean) {
+  const [s, e] = outward ? [r - A, r + A] : [r + A, r - A];
+  return `M${pt(s, a)}L${pt(e, a)}`;
+}
+function tangential(a: number, r: number, clockwise: boolean) {
+  const d = (A / r) * (180 / Math.PI);
+  const [s, e] = clockwise ? [a - d, a + d] : [a + d, a - d];
+  return `M${pt(r, s)}L${pt(r, e)}`;
+}
+const R_CH = (R_DISC + R_IN) / 2;
+const arrows = [
+  // Span and crease height -> Joint angle
+  tangential(300, 196, true),
+  // Tessellation / valence -> Joint angle, along the channel round the centre
+  `M${pt(R_IN + 22, 226)}L${pt(R_CH, 226)}A${R_CH},${R_CH} 0 0 1 ${pt(R_CH, 316)}L${pt(R_IN + 22, 316)}`,
+  // Joint angle -> Glued joint
+  radial(338, R_MID, true),
+  // Joint angle -> Gap at an angle
+  tangential(360, 196, true),
+  // Gap at an angle -> BTLx / CNC
+  radial(k / 2, R_MID, true),
+  // Glued joint -> Structural analysis
+  tangential(300, 370, false),
+  // Nesting -> Plate price, Fabrication time, Carbon balance
+  radial(68, R_MID, true),
+  radial(90, R_MID, true),
+  radial(112, R_MID, true),
+  // Sealing and fixing -> Carbon balance, Segments and assembly
+  tangential(5 * k, 370, false),
+  radial(5.9 * k, R_MID, false),
+];
+
+// Agent mark: a small four-point spark.
+const spark = (x: number, y: number, s: number) =>
+  `M${x},${y - s}Q${x},${y} ${x + s},${y}Q${x},${y} ${x},${y + s}Q${x},${y} ${x - s},${y}Q${x},${y} ${x},${y - s}Z`;
+
+const R_TITLE_TOP = 466;
+const R_TITLE_BOT = 490;
+const IO_Y = CY;
+---
+
+<div class="ffd1-frame">
+  <svg
+    viewBox="0 0 1920 1080"
+    preserveAspectRatio="xMidYMid meet"
+    role="img"
+    aria-labelledby="ffd1-title ffd1-desc"
+  >
+    <title id="ffd1-title">Form finding for glued CLT plate shells</title>
+    <desc id="ffd1-desc">
+      A circle split into the plate system and the production system around form finding, with sixteen variables
+      in two rings, marked by who decides each today: the checker, the joint tests, or nobody yet.
+    </desc>
+    <defs>
+      <marker id="ffd1-ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+        <path d="M0,0 L10,5 L0,10 z" fill={INK} />
+      </marker>
+      <marker id="ffd1-ah-dim" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M1,1 L9,5 L1,9" fill="none" stroke={DIM} stroke-width="1.6" />
+      </marker>
+      <path id="ffd1-top" d={`M${CX - R_TITLE_TOP},${CY}A${R_TITLE_TOP},${R_TITLE_TOP} 0 0 1 ${CX + R_TITLE_TOP},${CY}`} />
+      <path id="ffd1-bot" d={`M${CX - R_TITLE_BOT},${CY}A${R_TITLE_BOT},${R_TITLE_BOT} 0 0 0 ${CX + R_TITLE_BOT},${CY}`} />
+    </defs>
+
+    <!-- design inputs in, fabrication output out -->
+    <line x1="96" y1={IO_Y} x2={CX - R_OUT - 20} y2={IO_Y} stroke={DIM} stroke-width="2" stroke-dasharray="10 8" marker-end="url(#ffd1-ah-dim)" />
+    <line x1={CX + R_OUT + 20} y1={IO_Y} x2="1824" y2={IO_Y} stroke={DIM} stroke-width="2" stroke-dasharray="10 8" marker-end="url(#ffd1-ah-dim)" />
+    <text class="ffd1-io" x="280" y={IO_Y - 22}>Design inputs</text>
+    <text class="ffd1-io" x="1640" y={IO_Y - 22}>Fabrication output</text>
+
+    <!-- cells -->
+    {drawn.map((c) => <path d={c.path} fill={c.fill} stroke="rgba(242,239,233,0.26)" stroke-width="1.2" />)}
+    <line x1={CX - R_OUT} y1={CY} x2={CX - R_IN} y2={CY} stroke="rgba(242,239,233,0.6)" stroke-width="1.6" />
+    <line x1={CX + R_IN} y1={CY} x2={CX + R_OUT} y2={CY} stroke="rgba(242,239,233,0.6)" stroke-width="1.6" />
+
+    <!-- who decides -->
+    {
+      drawn.map((c) => (
+        <path
+          d={c.ring}
+          fill="none"
+          stroke={whoStroke[c.who].c}
+          stroke-width="5"
+          stroke-linecap={c.who === "open" ? "butt" : "round"}
+          stroke-dasharray={whoStroke[c.who].dash}
+        />
+      ))
+    }
+
+    <!-- icons and labels -->
+    {drawn.map((c) => <g set:html={c.icon} />)}
+    {
+      drawn.map((c) => (
+        <text class="ffd1-label" x={f(c.tx)} y={f(c.ty)}>
+          {c.label.map((l, i) => (
+            <tspan x={f(c.tx)} dy={i === 0 ? 0 : LINE}>
+              {l}
+            </tspan>
+          ))}
+        </text>
+      ))
+    }
+
+    <!-- arrows -->
+    {arrows.map((d) => <path d={d} fill="none" stroke="#14110d" stroke-width="8" stroke-linejoin="round" />)}
+    {arrows.map((d) => <path d={d} fill="none" stroke={INK} stroke-width="2" stroke-linejoin="round" marker-end="url(#ffd1-ah)" />)}
+
+    <!-- centre -->
+    <circle cx={CX} cy={CY} r={R_DISC} fill="#241b10" stroke={AMBER} stroke-width="2" />
+    <path d={spark(CX, CY - 34, 15)} fill={AMBER} />
+    <text class="ffd1-centre" x={CX} y={CY + 22}>Form finding</text>
+
+    <!-- half titles -->
+    <text class="ffd1-half"><textPath href="#ffd1-top" startOffset="50%">Plate system</textPath></text>
+    <text class="ffd1-half"><textPath href="#ffd1-bot" startOffset="50%">Production system</textPath></text>
+
+    <!-- legend -->
+    <g class="ffd1-legend">
+      <line x1="96" y1="1036" x2="132" y2="1036" stroke={AMBER} stroke-width="5" stroke-linecap="round" />
+      <text x="142" y="1042">checker</text>
+      <line x1="232" y1="1036" x2="268" y2="1036" stroke={BLUE} stroke-width="5" stroke-linecap="round" />
+      <text x="278" y="1042">tests</text>
+      <line x1="344" y1="1036" x2="380" y2="1036" stroke={GREY} stroke-width="5" stroke-dasharray="7 6" />
+      <text x="390" y="1042">open</text>
+    </g>
+  </svg>
+</div>
+
+<style is:global>
+  #deck .ffd1-frame {
+    position: absolute;
+    inset: 0;
+    z-index: 11;
+    background: radial-gradient(120% 130% at 18% 22%, #171310 0%, #0e0c09 58%);
+  }
+  #deck .ffd1-frame svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  #deck .ffd1-label {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 500;
+    font-size: 18px;
+    fill: #f2efe9;
+    text-anchor: middle;
+  }
+  #deck .ffd1-centre {
+    font-family: "Poppins", "Montserrat", sans-serif;
+    font-weight: 700;
+    font-size: 24px;
+    fill: #f2efe9;
+    text-anchor: middle;
+  }
+  #deck .ffd1-half {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 600;
+    font-size: 26px;
+    letter-spacing: 0.04em;
+    fill: #f2efe9;
+    text-anchor: middle;
+  }
+  #deck .ffd1-io {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 500;
+    font-size: 24px;
+    fill: #a49e92;
+    text-anchor: middle;
+  }
+  #deck .ffd1-legend text {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 500;
+    font-size: 18px;
+    fill: #a49e92;
+  }
+</style>

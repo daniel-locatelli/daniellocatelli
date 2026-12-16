@@ -1,0 +1,197 @@
+---
+// Cover for the SNF CEDD deck: kicker, title, subtitle at the top-left, and
+// an amber line drawing of a corrugated folded plate structure below. The
+// strip starts flat on the left and its crease amplitude grows to the right,
+// so the drawing reads "from flat to folded". Every plate is planar: the
+// fold lines run straight into depth and each plate spans two of them.
+interface Props {
+  kicker: string;
+  title: string;
+  subtitle: string;
+}
+const { kicker, title, subtitle } = Astro.props;
+
+const N = 18; // plates across
+const W = 1500; // footprint width
+const L = 360; // depth along the folds
+const T = 9; // drawn plate thickness on the front edge
+const AMAX = 120; // full crease amplitude (peak to valley)
+const SEG = 6; // depth segments, for painter's order
+
+const smooth = (t: number) => {
+  const u = Math.min(1, Math.max(0, (t - 0.18) / 0.62));
+  return u * u * (3 - 2 * u);
+};
+const xs = Array.from({ length: N + 1 }, (_, i) => (i / N) * W);
+const zs = xs.map((x, i) => (i % 2 ? 0.5 : -0.5) * AMAX * smooth(x / W));
+
+// Axonometric: azimuth a about z, then elevation e.
+const a = (-16 * Math.PI) / 180;
+const e = (32 * Math.PI) / 180;
+const proj = (x: number, y: number, z: number) => {
+  const u = x * Math.cos(a) + y * Math.sin(a);
+  const d = -x * Math.sin(a) + y * Math.cos(a); // depth, larger = further
+  const v = z * Math.cos(e) + d * Math.sin(e);
+  return { X: u, Y: -v, D: d * Math.cos(e) - z * Math.sin(e) };
+};
+
+type Face = { pts: { X: number; Y: number }[]; depth: number; edges: string; crease: [boolean, boolean]; lit: number };
+const isCrease = (i: number) => Math.abs(zs[i]) > 4;
+const faces: Face[] = [];
+for (let i = 0; i < N; i++) {
+  const slope = (zs[i + 1] - zs[i]) / (xs[i + 1] - xs[i]);
+  // Plates tilted toward the light read a touch brighter.
+  const lit = 0.5 + 0.5 * Math.tanh(-slope * 2);
+  for (let s = 0; s < SEG; s++) {
+    const y0 = (s / SEG) * L;
+    const y1 = ((s + 1) / SEG) * L;
+    const q = [
+      proj(xs[i], y0, zs[i]),
+      proj(xs[i + 1], y0, zs[i + 1]),
+      proj(xs[i + 1], y1, zs[i + 1]),
+      proj(xs[i], y1, zs[i]),
+    ];
+    const f = (p: { X: number; Y: number }) => `${p.X.toFixed(1)},${p.Y.toFixed(1)}`;
+    // Edge path: the two fold lines, plus the back edge on the last segment.
+    let edges = `M${f(q[0])} L${f(q[3])} M${f(q[1])} L${f(q[2])}`;
+    if (s === SEG - 1) edges += ` M${f(q[3])} L${f(q[2])}`;
+    faces.push({ pts: q, depth: q.reduce((m, p) => m + p.D, 0) / 4, edges, crease: [isCrease(i), isCrease(i + 1)], lit });
+  }
+}
+faces.sort((p, q) => q.depth - p.depth);
+
+// The front edge, with its thickness, is drawn on top.
+const P = (x: number, y: number, z: number) => {
+  const p = proj(x, y, z);
+  return `${p.X.toFixed(1)},${p.Y.toFixed(1)}`;
+};
+const front = xs.map((x, i) => P(x, 0, zs[i])).join(" ");
+const frontLow = xs.map((x, i) => P(x, 0, zs[i] - T)).join(" ");
+
+const all = xs.flatMap((x, i) => [proj(x, 0, zs[i] - T), proj(x, L, zs[i])]);
+const pad = 20;
+const minX = Math.min(...all.map((p) => p.X)) - pad;
+const maxX = Math.max(...all.map((p) => p.X)) + pad;
+const minY = Math.min(...all.map((p) => p.Y)) - pad;
+const maxY = Math.max(...all.map((p) => p.Y)) + pad;
+const vb = `${minX.toFixed(0)} ${minY.toFixed(0)} ${(maxX - minX).toFixed(0)} ${(maxY - minY).toFixed(0)}`;
+// Opaque fills, so plates in front hide the lines behind them.
+const shade = (lit: number) => {
+  const k = 0.05 + 0.09 * lit;
+  const mix = (bg: number, fg: number) => Math.round(bg + (fg - bg) * k);
+  return `rgb(${mix(16, 224)},${mix(13, 164)},${mix(10, 88)})`;
+};
+const pts = (f: Face) => f.pts.map((p) => `${p.X.toFixed(1)},${p.Y.toFixed(1)}`).join(" ");
+---
+
+<div class="sc-cover">
+  <svg class="sc-draw" viewBox={vb} preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
+    {
+      faces.map((f) => (
+        <g class="sc-face">
+          <polygon points={pts(f)} style={`fill:${shade(f.lit)};stroke:${shade(f.lit)}`} />
+          <path class:list={["sc-fold", { "sc-crease": f.crease[0] || f.crease[1] }]} d={f.edges} />
+        </g>
+      ))
+    }
+    <polygon class="sc-edge" points={`${front} ${frontLow.split(" ").reverse().join(" ")}`} />
+    <polyline class="sc-front" points={front} />
+  </svg>
+  <div class="sc-text">
+    <h3>{kicker}</h3>
+    <h1>{title}</h1>
+    <h2>{subtitle}</h2>
+  </div>
+</div>
+
+<style is:global>
+  /* The slide's title names it in the deck editor; the cover draws its own. */
+  section.slide:has(> .sc-cover) > div.z-20 {
+    display: none;
+  }
+</style>
+
+<style>
+  .sc-cover {
+    --amber: #e0a458;
+    --ink: #f2efe9;
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    overflow: hidden;
+    background:
+      radial-gradient(60% 70% at 72% 78%, rgba(224, 164, 88, 0.08) 0%, transparent 70%),
+      radial-gradient(120% 130% at 18% 22%, #171310 0%, #0e0c09 58%);
+  }
+  .sc-text {
+    position: absolute;
+    top: clamp(4rem, 13vh, 8rem);
+    left: clamp(4rem, 12vw, 14rem);
+    right: clamp(2.5rem, 8vw, 9rem);
+    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.9);
+  }
+  .sc-text h3 {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.28em;
+    font-size: clamp(0.7rem, 1vw, 0.85rem);
+    color: var(--amber);
+    margin: 0 0 2rem 0;
+  }
+  .sc-text h1 {
+    font-family: "Poppins", sans-serif;
+    font-weight: 200;
+    font-size: clamp(2.6rem, 5.6vw, 5rem);
+    line-height: 1.18;
+    color: var(--ink);
+    margin: 0 0 1.5rem 0;
+    text-transform: none;
+  }
+  .sc-text h2 {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.22em;
+    font-size: clamp(0.8rem, 1.3vw, 1.05rem);
+    color: var(--ink);
+    margin: 0;
+  }
+  .sc-draw {
+    position: absolute;
+    right: clamp(1.5rem, 4vw, 5rem);
+    bottom: clamp(2rem, 7vh, 5rem);
+    width: min(84vw, 150vh);
+    height: auto;
+    max-height: 52vh;
+    overflow: visible;
+  }
+  .sc-face polygon {
+    stroke-width: 1;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .sc-fold {
+    fill: none;
+    stroke: var(--amber);
+    stroke-width: 1;
+    stroke-opacity: 0.35;
+    vector-effect: non-scaling-stroke;
+  }
+  .sc-crease {
+    stroke-width: 1.4;
+    stroke-opacity: 0.85;
+  }
+  .sc-edge {
+    fill: rgba(224, 164, 88, 0.16);
+    stroke: none;
+  }
+  .sc-front {
+    fill: none;
+    stroke: var(--amber);
+    stroke-width: 2;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+    filter: drop-shadow(0 0 6px rgba(224, 164, 88, 0.55));
+  }
+</style>

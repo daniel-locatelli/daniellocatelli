@@ -1,7 +1,9 @@
 # From flat to folded: the glued CLT joint at an angle
 
-- Occasion: SNF CEDD meeting, Friday 2026-12-18, 13:00–15:00, ETH HIB. Daniel's
-  talk is 20 minutes; the rest of the two hours is discussion. English.
+- Occasion: SNF CEDD meeting, Friday 2026-12-18, 13:00–15:00, ETH HIB. Antonia
+  goes first with a recap and her case studies (30 min each). Daniel's talk aims
+  for 25 minutes, 30 the hard limit (revised 2026-12-14); the rest is
+  discussion. English.
 - Audience: the SNF team — Antonia Schoch (IBK, runs the joint tests), Steffen
   Franke (IBK, co-applicant), and the GKR side (Oliver Bucklin, possibly Fabio
   Gramazio) — plus Stefan Zöllig, founder of Timbatec and of TS3 AG (2014), the
@@ -27,87 +29,64 @@
 - Style: `phd-progress-2026-11` (section covers, code-styled formula slide,
   dark background with amber line drawings).
 
+## How the TS3 joint works (Daniel, 2026-12-15)
+
+TS3 is a casting joint, not a pressed one: no pressure is applied. The panel
+edges are milled with a small recess so that, when the two panels touch, a
+minimal continuous slit remains; the resin is poured into it. At an angle the
+problems are (1) milling a recess along a bevelled edge that still closes to
+a minimal continuous slit, and (2) sealing the slit so the resin does not run
+out (today: tape, which adds waste and carbon) and fixing the plates so they
+do not move while it cures. Never describe the joint as pressed or clamped.
+
 ## Arc
 
-Target 18 minutes, leaving 2 minutes of margin for brief answers, video
-transitions and the handoff.
+Revised 2026-12-14. Target 25 minutes, 30 the hard limit; Antonia's recap
+comes first. One continuous 3D plate scene carries chapters 1 to 3 (and 7 if
+it fits): each slide sets a state and the plates animate from the previous
+one, as the device scene does in `gkr-prototyping-lab-2026-12`
+(`src/lib/deck-scene/`). The scene needs a new plate scene type: plates as
+CLT slabs with visible layers, glue interfaces, parametric fold angle,
+node families, and full domes; camera moves between close-up and overview.
 
-0. Opening (1.5 min): cover with the claim, and Antonia's question as the
-   thread of the talk. One slide on TS3 as the starting point: the flat TS3
-   butt joint drawn beside one proposed folded joint, same scale. The
-   difference between the two is what the research is about. No question
-   here: Steffen knows the TS3 basics, so the slide only sets the scene.
-1. HIL case study and agentic workflow findings (2.5 min): the zone-G roof;
-   agent-made plate designs whose plates do not close. Show **one failed seam**
-   up close and name what caused the mismatch (non-planar faces, neighbouring
-   plates missing a shared edge, or both). Story with images, no benchmark
-   pass rates. Question *(hold)*: which of these failures would a fabricator
-   catch first?
-2. Hexaplan as the solution (2.5 min): planar hexagonal meshing (an independent
-   PH-CPF implementation), a Python-native solver that LLMs can drive, plus a
-   Hexaplan skill for agents (to be built before the meeting). Show the
-   **same seam** from chapter 1 in the Hexaplan geometry: faces planar **and**
-   neighbouring plates meeting on a shared edge — both failures, resolved by
-   construction. Question *(hold)*: what does a planar-hex shell still need
-   before it is buildable with glued joints?
-3. Typology and angle study, in progress (4.5 min, the core):
-   - **Convention first.** One labelled joint cross-section: the bevel cut on
-     each panel's edge versus the angle between the two panels, with the flat
-     reference (flat = 180° dihedral, or 0° kink; pick one and say it). Use the
-     same symbol as `beta` in chapter 4. State what the current 3–14° figure
-     is (a per-panel bevel) and convert it to the panel-to-panel angle.
-   - **One typology in section**, with span, rise (fold height), panel layout
-     and the resulting joint angles. This is the step from the span to
-     fold-height rule of thumb (about 1:10, as for beams, using the fold depth
-     as the height) to angles: the same span and rise give different joint
-     angles depending on how many joints share the change in slope.
-   - A fold-height animation (Hexaplan): vary fold height against span, watch
-     the angles change.
-   - The typology catalogue as the way to widen the set beyond the current
-     geometry test set.
-   Question to Antonia and Steffen: does this section show a case the test
-   set misses?
-4. The formula (2.5 min): how Antonia's study enters our workflow.
-   `joint_capacity(alpha, beta, thickness, clt_layup) -> f_t, f_m, f_r` and
-   `joint_ok(N, V, M, capacity, safety_margin) -> bool`, with a **legend**:
-   `alpha` grain angle at the joint, `beta` angle between the panels (the
-   symbol from chapter 3), `f_t` / `f_m` / `f_r` tension, bending and rolling
-   shear capacities; `N`, `V`, `M` normal force, shear and bending at the
-   joint. One worked example load case with placeholder numbers (not
-   Antonia's data). A hypothesis built in now, replaced by the calibrated
-   version later. Question to Antonia: which of these can your tests
-   calibrate, and does the check need an N–V–M interaction rather than one
-   check per mode?
-5. Morphogenetic design (2 min): the idea only, through animations. The coral
-   differential-growth video as the reference (local rules, global form),
-   then **new** animations of plates growing on a surface with Hexaplan. No
-   ongoing morphogenetic research results. Question *(hold)*: which local
-   rule would you want the growth to respect first — a fold height, a
-   minimum angle, a maximum plate size?
-6. The organisation flip, still being digested (2.5 min): what Daniel learned
-   — what agents do, where knowledge lives, how to set up agentic workflows —
-   turned around: how will agentic workflows change the structure of existing
-   timber companies? Which gates still need people, and for how long? With
-   formal proofs (Lean, concept only), agents gain certainty **relative to the
-   model**: the proof shows the design meets the inequalities written down,
-   under the loads, strengths and joint model assumed. The engineer's role
-   moves from signing off the design to signing off the model — and signing
-   off the model explicitly includes checking that its loads, joint details
-   and assumptions **apply to this project**. That is closer to today's
-   practice, but systematic; "no report at the end, because the system holds
-   the record" is Daniel's deliberate provocation. Questions *(hold, open the
-   discussion)*: to Zöllig, as the founder of a group of timber companies —
-   where in his companies would agentic workflows land first, and which gates
-   would he keep human? To the room: who signs off that the model applies to
-   a given project?
-   (Who holds the log is a discussion point, not a slide: tamper-evident
-   history does not need a blockchain — hash-chained, signed, timestamped
-   logs held by a trusted party, authority or certifier, do it.)
-7. Close (30 s): back to the thread. Question to Antonia: which angles would
-   you include in a first test series, and what evidence would make you
-   extend that range?
+0. Opening: cover, then Antonia's question as the thread.
+1. From flat to folded (3D): two flat square plates with the glued TS3
+   interface; on the next slide the plates fold to an angle, parametrically.
+2. Valence (3D): the two plates morph into the node families of the 2D
+   `Valence.astro` slide (6 triangles, 4 quads, 3 hexagons) and into a mixed
+   hex-and-quad tessellation (Bagger 2010). For each family one continuous
+   animation: zoom in on the node, explain the complexity of that connection,
+   zoom out to a full dome in the same tessellation. Introduce valence and
+   multi-layer plate structures.
+3. Hexaplan, current status: what it does now, the solver agents can call.
+4. Angles: the typology study Antonia asked for, run in a parallel session
+   (handoff of 2026-12-14): a large variety of typologies, their joint
+   angles, the convention (bevel vs angle between plates).
+5. The Agent Design Benchmark and its findings: task, limits, the checker
+   as a diagram, passing is not good, v0 to v4, valid v4 designs (as revised
+   earlier on 2026-12-14). Live v4 gallery linked from the last slide.
+6. Form finding as a diagram (diagram-design skill), modelled on the ICD
+   co-design diagram: structure, nesting, plate price, adhesive price,
+   fabrication and assembly, gluing at an angle.
+7. Morphogenetic design: the coral reference, then a morphing structure.
+8. Close: back to Antonia's question, with the open questions: how will it
+   be fabricated (large prefab pieces assembled on site?), how will nesting
+   and packing be done, how is gluing done when plates meet at an angle.
+   Then the live v4 gallery (designs only).
+
+Skipped for now: the formula chapter (Antonia's model, 5-layer 100 mm CLT,
+bending and tension, comes from her first) and the organisation chapter.
 
 ## Materials
+
+- Anne Bagger (2010), Plate shell structures of glass: Studies leading to
+  guidelines for structural design, PhD thesis, DTU, BYG-Rapport R-221,
+  https://orbit.dtu.dk/en/publications/plate-shell-structures-of-glass-studies-leading-to-guidelines-for/:
+  the mixed tessellation, chapter 2.
+- Helmut Pottmann, Yang Liu, Johannes Wallner, Alexander Bobenko and Wenping Wang (2007), Geometry of multi-layer freeform structures for architecture, ACM Transactions on Graphics 26, 65, https://doi.org/10.1145/1276377.1276458:
+  valence and multi-layer plate structures, chapter 2.
+- `src/components/decks/phd-progress/Valence.astro`: the 2D valence figure
+  that chapter 2 turns into 3D.
 
 - `src/assets/content/teaching/phd-progress-2026-09/hil-solution-0{1,2,3}-*`
   (modules, outside, inside, FEA): HIL designs, chapter 1.
@@ -147,6 +126,9 @@ transitions and the handoff.
   signatures only.
 - Angle study and organisation chapter are presented as in progress.
 - Never "100% confidence": certainty is relative to the model.
-- Rehearse to 18 minutes; 20 is the hard limit.
+- Rehearse to 25 minutes; 30 is the hard limit. Antonia's recap comes first:
+  do not repeat what she covers.
+- On the day: start the v4 gallery (`npm start` in `viewer/gallery` of
+  `agent-design-benchmark`) before the talk; browse designs only.
 - To build before the meeting: the Hexaplan skill for agents, the new plate
   animations.

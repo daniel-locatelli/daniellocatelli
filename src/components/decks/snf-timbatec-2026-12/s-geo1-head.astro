@@ -1,0 +1,130 @@
+---
+// Frame, kicker + statement and a foot line for the geometry and load
+// transfer slides (s-geo1, s-geo2, s-geo3, s-ldt1), in the look of .pp-head
+// in phd-progress-2026-11: amber kicker, warm-white statement, dim foot.
+// Sizes are container units of the frame (1cqw = 16px at 1600x900), so the
+// slide keeps its proportions on any screen. Put the figure in the slot.
+interface Props {
+  kicker: string;
+  /** Statement; wrap words in <em> through the "title" slot to colour them amber. */
+  title?: string;
+}
+const { kicker, title } = Astro.props;
+---
+
+<div class="sg-frame">
+  <div class="sg-head">
+    <h3>{kicker}</h3>
+    <h2>{title}<slot name="title" /></h2>
+  </div>
+  <slot />
+  <p class="sg-foot"><slot name="foot" /></p>
+</div>
+
+<style is:global>
+  #deck .sg-frame {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    container-type: size;
+    background: radial-gradient(120% 130% at 18% 22%, #171310 0%, #0e0c09 58%);
+  }
+  #deck .sg-head {
+    position: absolute;
+    top: 9cqh;
+    left: 12cqw;
+    right: 8cqw;
+  }
+  #deck .sg-head h3 {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.28em;
+    font-size: min(1cqw, 1.78cqh);
+    color: #e0a458;
+    margin: 0 0 1.6em 0;
+  }
+  #deck .sg-head h2 {
+    font-family: "Poppins", sans-serif;
+    font-weight: 700;
+    font-size: min(2.6cqw, 4.4cqh);
+    line-height: 1.14;
+    letter-spacing: -0.01em;
+    color: #f2efe9;
+    margin: 0;
+    text-wrap: balance;
+  }
+  #deck .sg-head h2 em {
+    font-style: normal;
+    color: #e0a458;
+  }
+  #deck .sg-foot {
+    position: absolute;
+    left: 12cqw;
+    right: 8cqw;
+    bottom: 5cqh;
+    margin: 0;
+    font-family: "Poppins", sans-serif;
+    font-weight: 300;
+    font-size: min(1.05cqw, 1.87cqh);
+    line-height: 1.5;
+    color: #a49e92;
+  }
+  #deck .sg-foot .sg-ink-line {
+    display: inline-block;
+    margin-bottom: 0.5em;
+    font-size: 1.3em;
+    color: #f2efe9;
+  }
+  #deck .sg-foot:empty {
+    display: none;
+  }
+  #deck .sg-foot a {
+    color: #a49e92;
+    text-decoration: underline;
+    text-decoration-color: rgba(224, 164, 88, 0.5);
+    text-underline-offset: 0.2em;
+  }
+  /* Figure area between head and foot; the SVG fits inside it */
+  #deck .sg-fig {
+    position: absolute;
+    top: 27cqh;
+    bottom: 12cqh;
+    left: 12cqw;
+    right: 8cqw;
+    margin: 0;
+  }
+  #deck .sg-fig svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  #deck .sg-fig text {
+    font-family: "Poppins", sans-serif;
+    font-weight: 300;
+    fill: #a49e92;
+  }
+  #deck .sg-fig .sg-cap {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+  }
+  #deck .sg-fig .sg-ink {
+    fill: #f2efe9;
+  }
+  #deck .sg-fig .sg-amber {
+    fill: #e0a458;
+  }
+  #deck .sg-fig .sg-mesh polygon {
+    fill: #0f0d0a;
+    stroke: #e0a458;
+    stroke-width: 1.1;
+    stroke-linejoin: round;
+  }
+  #deck .sg-fig .sg-axis {
+    stroke: #a49e92;
+    stroke-width: 1.5;
+    fill: none;
+  }
+</style>

@@ -1,0 +1,70 @@
+---
+// Engel's single-span roof (Sistemas de estructuras, p. 220), drawn new:
+// one section receives 1, 2, 3 and then 11 convex creases, its vertices on
+// one circular arc, so the section becomes a polygon on that arc. Above
+// each section, the same roof extruded over its length (s-geo1-mesh).
+import { draw, type Quad } from "./s-geo1-mesh";
+
+const W = 1280;
+const H = 500;
+const half = (2 * Math.PI) / 6; // the arc spans 120 degrees
+const span = 250;
+const R = span / (2 * Math.sin(half));
+const base = 360; // springing line
+
+const sections = [1, 2, 3, 11].map((creases, k) => {
+  const cx = 160 + k * 320;
+  const cy = base + R * Math.cos(half); // arc centre below the springing line
+  const n = creases + 1; // plates
+  const pts = Array.from({ length: n + 1 }, (_, i) => {
+    const t = -half + (2 * half * i) / n;
+    return [cx + R * Math.sin(t), cy - R * Math.cos(t)];
+  });
+  // the roof in axonometry: each plate a strip over the length
+  const L = 2.2;
+  const unit = pts.map(([x, y]) => [(x - cx) / R, (cy - y) / R - Math.cos(half)]);
+  const quads: Quad[] = unit.slice(0, -1).map(([x0, z0], i) => {
+    const [x1, z1] = unit[i + 1];
+    return [[x0, -L / 2, z0], [x1, -L / 2, z1], [x1, L / 2, z1], [x0, L / 2, z0]];
+  });
+  const arc = `M${cx - R * Math.sin(half)},${base} A${R},${R} 0 0 1 ${cx + R * Math.sin(half)},${base}`;
+  return {
+    cx,
+    creases,
+    label: creases === 1 ? "1 crease" : `${creases} creases`,
+    path: pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" "),
+    nodes: pts.slice(1, -1),
+    ends: [pts[0], pts[n]],
+    arc,
+    quads,
+  };
+});
+const view = { az: -24, el: 22 };
+const scale = draw(sections[0].quads, view, 0, 0, 250, 150).scale;
+const roofs = sections.map((s) => draw(s.quads, view, s.cx, 105, 250, 150, scale).faces);
+---
+
+<figure class="sg-fig g3-fig">
+  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Four sections of a single-span roof side by side. From left to right the section has one, two, three and eleven convex creases; its corners sit on one circular arc, drawn dashed, and with eleven creases the polygon almost follows the arc.">
+    {sections.map((s, k) => (
+      <g>
+        <g class="sg-mesh">{roofs[k].map((f) => <polygon points={f} />)}</g>
+        <path d={s.arc} fill="none" stroke="rgba(164, 158, 146, 0.45)" stroke-width="1.2" stroke-dasharray="4 6" />
+        <path d={s.path} fill="none" stroke="#e0a458" stroke-width="3.2" stroke-linejoin="round" />
+        {s.nodes.map(([x, y]) => <circle cx={x} cy={y} r={s.creases > 3 ? 3.2 : 5} fill="#e0a458" />)}
+        {s.ends.map(([x, y]) => <path d={`M${x},${y} l-11,18 h22 z`} fill="none" stroke="#a49e92" stroke-width="1.5" />)}
+        <text class:list={{ "sg-ink": k < 3, "sg-amber": k === 3 }} x={s.cx} y={base + 70} text-anchor="middle" font-size="22">{s.label}</text>
+        {k < 3 && <text x={s.cx + 160} y={base - 40} text-anchor="middle" font-size="26" fill="#a49e92">→</text>}
+      </g>
+    ))}
+    <text class="sg-cap" x={sections[3].cx} y={base + 104} text-anchor="middle" font-size="13">form and behaviour approach</text>
+    <text class="sg-cap" x={sections[3].cx} y={base + 126} text-anchor="middle" font-size="13">a cylindrical shell</text>
+  </svg>
+</figure>
+
+<style is:global>
+  #deck .g3-fig {
+    top: 25cqh;
+    bottom: 17cqh;
+  }
+</style>

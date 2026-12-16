@@ -1,0 +1,230 @@
+---
+// Slide s-cls1: back to the opening question (s-ask1), now with the angle
+// study's bands (studies/2026-12-angle-study, in progress) drawn beneath it,
+// and the three open questions. β is the angle between two plates, 180° flat.
+// Sizes are container units of the frame, so the slide keeps its proportions.
+interface Props {
+  kicker: string;
+  question: string;
+}
+const { kicker, question } = Astro.props;
+
+const B0 = 180; // flat, left end of the axis
+const B1 = 40; // right end
+const X0 = 250;
+const X1 = 1170;
+const bx = (b: number) => X0 + ((B0 - b) / (B0 - B1)) * (X1 - X0);
+const ticks = [180, 150, 120, 90, 60];
+
+// A ridge of two plates meeting at β, as a small glyph over each tick.
+const glyph = (b: number) => {
+  const x = bx(b);
+  const y = 36;
+  const r = 26;
+  const t = (((180 - b) / 2) * Math.PI) / 180;
+  const dx = r * Math.cos(t);
+  const dy = r * Math.sin(t);
+  return `M${(x - dx).toFixed(1)},${(y + dy).toFixed(1)} L${x},${y} L${(x + dx).toFixed(1)},${(y + dy).toFixed(1)}`;
+};
+
+const open = [
+  { h: "Fabrication", p: "Large prefabricated pieces, assembled on site?" },
+  { h: "Nesting and packing", p: "How will nesting and packing be done?" },
+  { h: "Gluing at an angle", p: "How is the slit sealed, and the plates held, while the resin cures?" },
+];
+---
+
+<div class="cl-frame">
+  <div class="cl-head">
+    <h3>{kicker}</h3>
+    <h2>{question}</h2>
+  </div>
+
+  <figure class="cl-band">
+    <svg viewBox="0 0 1200 210" role="img" aria-label="Angle bands from the angle study, in progress. Fitted plate shells: 150 to 180 degrees. Constructed folded plate structures and creased shells: from 180 degrees down past 90 degrees, set by the crease height.">
+      <defs>
+        <linearGradient id="cl-fade" x1={bx(180)} x2={bx(45)} gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#e0a458" stop-opacity="0.95" />
+          <stop offset={((bx(90) - bx(180)) / (bx(45) - bx(180))).toFixed(3)} stop-color="#e0a458" stop-opacity="0.8" />
+          <stop offset="1" stop-color="#e0a458" stop-opacity="0" />
+        </linearGradient>
+      </defs>
+
+      {ticks.map((b) => <path class="cl-glyph" d={glyph(b)} />)}
+
+      <text class="cl-row" x="0" y="92">Fitted</text>
+      <text class="cl-rowsub" x="0" y="112">plate shells</text>
+      <rect class="cl-bar" x={bx(180)} y="80" width={bx(150) - bx(180)} height="16" rx="8" />
+      <text class="cl-val" x={bx(150) + 16} y="94">150 to 180°</text>
+
+      <text class="cl-row" x="0" y="146">Constructed</text>
+      <text class="cl-rowsub" x="0" y="166">folded plate structures</text>
+      <rect x={bx(180)} y="134" width={bx(45) - bx(180)} height="16" rx="8" fill="url(#cl-fade)" />
+      <text class="cl-val" x={bx(60)} y="124" text-anchor="middle">set by the crease height</text>
+
+      {ticks.map((b) => (
+        <g>
+          <line class:list={["cl-tick", { "cl-tick-90": b === 90 }]} x1={bx(b)} x2={bx(b)} y1="62" y2="186" />
+          <text class="cl-tl" x={bx(b)} y="206" text-anchor="middle">{b}°</text>
+        </g>
+      ))}
+    </svg>
+    <figcaption><span class="cl-pill">In progress</span>Angle study · β between two plates, 180° is flat</figcaption>
+  </figure>
+
+  <div class="cl-open">
+    {
+      open.map((o) => (
+        <div>
+          <b>{o.h}</b>
+          <p>{o.p}</p>
+        </div>
+      ))
+    }
+  </div>
+</div>
+
+<style is:global>
+  section.slide:has(> .cl-frame) > div.z-20 {
+    display: none;
+  }
+  #deck .cl-frame {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    container-type: size;
+    background:
+      radial-gradient(70% 90% at 80% 50%, rgba(224, 164, 88, 0.06) 0%, transparent 70%),
+      radial-gradient(120% 130% at 18% 22%, #171310 0%, #0e0c09 58%);
+  }
+  #deck .cl-head {
+    position: absolute;
+    top: 9cqh;
+    left: 12cqw;
+    right: 10cqw;
+  }
+  #deck .cl-head h3 {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.28em;
+    font-size: min(1cqw, 1.78cqh);
+    color: #e0a458;
+    margin: 0 0 1.6em 0;
+  }
+  #deck .cl-head h2 {
+    font-family: "Poppins", sans-serif;
+    font-weight: 200;
+    font-size: min(3.3cqw, 5.8cqh);
+    line-height: 1.16;
+    letter-spacing: -0.01em;
+    color: #f2efe9;
+    margin: 0;
+    max-width: 30ch;
+    text-transform: none;
+    text-wrap: balance;
+  }
+  #deck .cl-band {
+    position: absolute;
+    top: 43cqh;
+    left: 12cqw;
+    width: min(76cqw, 135cqh);
+    margin: 0;
+  }
+  #deck .cl-band svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    font-family: "Poppins", sans-serif;
+  }
+  #deck .cl-band .cl-glyph {
+    fill: none;
+    stroke: #e0a458;
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  #deck .cl-band .cl-row {
+    font-size: 20px;
+    font-weight: 600;
+    fill: #f2efe9;
+  }
+  #deck .cl-band .cl-rowsub {
+    font-size: 15px;
+    font-weight: 300;
+    fill: #a49e92;
+  }
+  #deck .cl-band .cl-bar {
+    fill: #e0a458;
+    fill-opacity: 0.95;
+  }
+  #deck .cl-band .cl-val {
+    font-size: 16px;
+    font-weight: 300;
+    fill: #f2efe9;
+  }
+  #deck .cl-band .cl-tick {
+    stroke: rgba(242, 239, 233, 0.14);
+    stroke-width: 1;
+  }
+  #deck .cl-band .cl-tick-90 {
+    stroke: rgba(242, 239, 233, 0.45);
+    stroke-dasharray: 4 4;
+  }
+  #deck .cl-band .cl-tl {
+    font-family: "Montserrat", sans-serif;
+    font-size: 15px;
+    letter-spacing: 0.08em;
+    fill: #a49e92;
+  }
+  #deck .cl-band figcaption {
+    margin-top: 1.2cqh;
+    font-family: "Poppins", sans-serif;
+    font-weight: 300;
+    font-size: min(1cqw, 1.8cqh);
+    color: #a49e92;
+    display: flex;
+    align-items: center;
+    gap: 0.9em;
+  }
+  #deck .cl-pill {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    font-size: 0.8em;
+    color: #e0a458;
+    border: 1px solid rgba(224, 164, 88, 0.6);
+    border-radius: 999px;
+    padding: 0.25em 0.9em;
+  }
+  #deck .cl-open {
+    position: absolute;
+    left: 12cqw;
+    right: 10cqw;
+    bottom: 7cqh;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2.4cqw;
+    font-family: "Poppins", sans-serif;
+  }
+  #deck .cl-open > div {
+    border-top: 1px solid rgba(224, 164, 88, 0.55);
+    padding-top: 1.6cqh;
+  }
+  #deck .cl-open b {
+    display: block;
+    font-weight: 600;
+    font-size: min(1.4cqw, 2.5cqh);
+    color: #f2efe9;
+    margin-bottom: 0.5em;
+  }
+  #deck .cl-open p {
+    margin: 0;
+    font-weight: 300;
+    font-size: min(1.15cqw, 2.05cqh);
+    line-height: 1.45;
+    color: #a49e92;
+  }
+</style>

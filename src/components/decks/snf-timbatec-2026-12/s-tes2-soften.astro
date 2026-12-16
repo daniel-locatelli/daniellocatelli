@@ -1,0 +1,186 @@
+---
+// s-tes2: two facts side by side. Left, structure: Groenewolt's FE result on
+// triangular vs hexagonal segmentation. Right, fabrication: joint length per
+// unit area of the three regular tessellations, drawn as three tiles of equal
+// area. Joint length per area of a regular n-gon tiling is P / (2A), with
+// P = 2 sqrt(n A tan(pi/n)): hexagon 0.931 of the square, 0.816 of the triangle.
+const A = 4000; // equal tile area in SVG units
+const tile = (n: number, rot: number) => {
+  const R = Math.sqrt((2 * A) / (n * Math.sin((2 * Math.PI) / n)));
+  return Array.from({ length: n }, (_, k) => {
+    const t = rot + (2 * Math.PI * k) / n;
+    return `${(R * Math.cos(t)).toFixed(1)},${(R * Math.sin(t)).toFixed(1)}`;
+  }).join(" ");
+};
+const tiles = [
+  { name: "Triangle", pts: tile(3, -Math.PI / 2), dy: 12, len: "1.22" },
+  { name: "Square", pts: tile(4, Math.PI / 4), dy: 0, len: "1.07" },
+  { name: "Hexagon", pts: tile(6, 0), dy: 0, len: "1.00", hot: true },
+];
+---
+
+<div class="tes2-frame">
+  <div class="tes2-head">
+    <h3>Tessellation · real joints</h3>
+    <h2>Glued joints <em>soften the rule</em></h2>
+  </div>
+
+  <div class="tes2-row">
+    <section class="tes2-col">
+      <h4>Structure</h4>
+      <p class="tes2-big">≈ 9<span>×</span></p>
+      <p class="tes2-text">Triangles deflect almost nine times as much as hexagons, with joints of low bending stiffness.</p>
+      <p class="tes2-text tes2-dim">With stiff joints, 68 % more.</p>
+      <p class="tes2-src">FE models, 12 m three-legged shell, 16 cm CLT · <a href="https://doi.org/10.18419/opus-13275">Groenewolt (2023), PhD thesis, University of Stuttgart</a></p>
+    </section>
+
+    <section class="tes2-col">
+      <h4>Fabrication</h4>
+      <p class="tes2-big">−7 %<span class="tes2-sep">/</span>−18 %</p>
+      <p class="tes2-text">Joint length of hexagons against squares and triangles, at equal plate area: less glue line to mill and fill.</p>
+      <div class="tes2-tiles">
+        {
+          tiles.map((t) => (
+            <figure class:list={["tes2-tile", { "tes2-hot": t.hot }]}>
+              <svg viewBox="-60 -60 120 120" role="img" aria-label={`${t.name} of equal area, relative joint length ${t.len}`}>
+                <polygon points={t.pts} transform={`translate(0 ${t.dy})`} />
+              </svg>
+              <figcaption><b>{t.len}</b>{t.name}</figcaption>
+            </figure>
+          ))
+        }
+      </div>
+    </section>
+  </div>
+
+  <p class="tes2-line">With glued joints, valence may matter less for the structure <em>and still matter for fabrication</em>.</p>
+</div>
+
+<style is:global>
+  #deck .tes2-frame {
+    position: absolute;
+    inset: 0;
+    z-index: 11;
+    container-type: size;
+  }
+  #deck .tes2-head {
+    position: absolute;
+    top: 9cqh;
+    left: 8cqw;
+    right: 8cqw;
+  }
+  #deck .tes2-head h3 {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.28em;
+    font-size: min(0.95cqw, 1.7cqh);
+    color: #e0a458;
+    margin: 0 0 1em 0;
+  }
+  #deck .tes2-head h2 {
+    font-family: "Poppins", sans-serif;
+    font-weight: 700;
+    font-size: min(2.9cqw, 5cqh);
+    line-height: 1.12;
+    letter-spacing: -0.01em;
+    color: #f2efe9;
+    margin: 0;
+  }
+  #deck .tes2-head h2 em { font-style: normal; color: #e0a458; }
+  #deck .tes2-row {
+    position: absolute;
+    top: 27cqh;
+    left: 8cqw;
+    right: 8cqw;
+    bottom: 17cqh;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6cqw;
+  }
+  #deck .tes2-col {
+    display: flex;
+    flex-direction: column;
+    gap: 1.6cqh;
+    border-top: 1px solid rgba(242, 239, 233, 0.18);
+    padding-top: 2.4cqh;
+    font-family: "Poppins", sans-serif;
+  }
+  #deck .tes2-col h4 {
+    margin: 0;
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.22em;
+    font-size: min(0.85cqw, 1.5cqh);
+    color: #a49e92;
+  }
+  #deck .tes2-big {
+    margin: 0;
+    font-weight: 700;
+    font-size: min(6.4cqw, 11cqh);
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: #e0a458;
+  }
+  #deck .tes2-big span { font-weight: 400; }
+  #deck .tes2-big .tes2-sep { color: rgba(224, 164, 88, 0.45); margin: 0 0.15em; }
+  #deck .tes2-text {
+    margin: 0;
+    font-weight: 300;
+    font-size: min(1.4cqw, 2.4cqh);
+    line-height: 1.45;
+    color: #f2efe9;
+    max-width: 34em;
+  }
+  #deck .tes2-dim { color: #a49e92; }
+  #deck .tes2-src {
+    margin: auto 0 0 0;
+    font-weight: 300;
+    font-size: min(0.85cqw, 1.5cqh);
+    color: #a49e92;
+  }
+  #deck .tes2-src a { color: #e0a458; text-decoration: none; border-bottom: 1px solid rgba(224, 164, 88, 0.4); }
+  #deck .tes2-tiles {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2cqw;
+    margin-top: 1cqh;
+  }
+  #deck .tes2-tile { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 0.8cqh; min-height: 0; }
+  #deck .tes2-tile svg { flex: 1; min-height: 0; width: 100%; overflow: visible; }
+  #deck .tes2-tile polygon { fill: rgba(242, 239, 233, 0.04); stroke: rgba(242, 239, 233, 0.45); stroke-width: 1.6; stroke-linejoin: round; }
+  #deck .tes2-hot polygon { fill: rgba(224, 164, 88, 0.12); stroke: #e0a458; stroke-width: 2.2; }
+  #deck .tes2-tile figcaption {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-family: "Montserrat", sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    font-size: min(0.75cqw, 1.35cqh);
+    color: #a49e92;
+  }
+  #deck .tes2-tile figcaption b {
+    font-family: "Poppins", sans-serif;
+    letter-spacing: 0;
+    font-weight: 600;
+    font-size: min(1.3cqw, 2.2cqh);
+    color: #f2efe9;
+  }
+  #deck .tes2-hot figcaption b { color: #e0a458; }
+  #deck .tes2-line {
+    position: absolute;
+    left: 8cqw;
+    right: 8cqw;
+    bottom: 7cqh;
+    margin: 0;
+    font-family: "Poppins", sans-serif;
+    font-weight: 400;
+    font-size: min(1.6cqw, 2.8cqh);
+    color: #f2efe9;
+  }
+  #deck .tes2-line em { font-style: normal; color: #e0a458; }
+</style>

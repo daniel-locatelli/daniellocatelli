@@ -1,0 +1,38 @@
+---
+// s-ang2: the Hexaplan arm of the angle study, the chart of
+// figures/angles-hexaplan-today.png cropped to the plot (its title and notes
+// are carried by the slide). Numbers checked with figures.load() on
+// 2026-12-16: 57,150 valid joints in 214 meshes, smallest 103 deg, 5th
+// percentile 161 deg, median 177 deg; 26 % of the 217 finished meshes faithful.
+import { Image } from "astro:assets";
+import chart from "@/assets/content/teaching/snf-timbatec-2026-12/s-ang2-hexaplan-today.png";
+---
+
+<div class="ang2">
+  <Image src={chart} alt="Mirrored histogram of the angle between plates in Hexaplan meshes, ridges above in amber and valleys below in blue, from 100 to 180 degrees: nearly all joints sit between 150 and 180 degrees, piling up toward flat; a shaded band marks beta 152 to 174 degrees, bevels of 3 to 14 degrees per plate" widths={[1600, 2450]} sizes="60vw" />
+  <div class="ang2-stats">
+    <div><b>177°</b><p>median β of 57,150 joints in 214 meshes</p></div>
+    <div><b>161°</b><p>5th percentile; the smallest is 103°</p></div>
+    <div><b>1 in 4</b><p>meshes stays within 5 % of the plate size of its surface; joints counted regardless</p></div>
+  </div>
+</div>
+<p class="tf-foot">Hexaplan on the 11 smooth and kinked typologies, all rise ratios, plates 2.5, 1.7 and 1.25 m. Bars: square root of the count. Angle study, in progress.</p>
+
+<style is:global>
+  #deck .ang2 {
+    position: absolute;
+    top: 30cqh;
+    left: 9cqw;
+    right: 8cqw;
+    bottom: 14cqh;
+    display: grid;
+    grid-template-columns: 2.6fr 1fr;
+    gap: 3cqw;
+    align-items: center;
+  }
+  #deck .ang2 img { display: block; width: 100%; height: auto; max-height: 56cqh; object-fit: contain; }
+  #deck .ang2-stats { display: flex; flex-direction: column; gap: 2.4cqh; }
+  #deck .ang2-stats div { border-top: 1px solid rgba(224, 164, 88, 0.55); padding-top: 1.2cqh; }
+  #deck .ang2-stats b { font-weight: 600; font-size: min(2.4cqw, 4.27cqh); color: #f2efe9; }
+  #deck .ang2-stats p { margin: 0.3em 0 0; font-weight: 300; font-size: min(1.05cqw, 1.87cqh); line-height: 1.45; color: #a49e92; }
+</style>

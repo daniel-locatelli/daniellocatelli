@@ -1,0 +1,270 @@
+---
+Name: "From Flat to Folded: the Glued CLT Joint at an Angle"
+Description: "Unlisted deck for the SNF CEDD meeting on 2026-12-18 with Stefan Zöllig: TS3 made glued side-by-side joints work for flat CLT slabs; we are building the design tools that take the same joint into folded plate structures and plate shells, and we need to know which angles the joint can carry."
+DateStart: "2026-12-18"
+Event: SNF CEDD meeting
+Language: English
+Style: phd-progress-2026-11
+---
+
+import Slide from "@/components/slides/Slide.astro";
+import SlideNotes from "@/components/slides/SlideNotes.astro";
+import SlideMarkdown from "@/components/slides/SlideMarkdown.astro";
+import SlideImage from "@/components/slides/SlideImage.astro";
+import SlideVideo from "@/components/slides/SlideVideo.astro";
+import S_c0vrCover from "@/components/decks/snf-timbatec-2026-12/s-c0vr-cover.astro";
+import Mor1Coral from "@/components/decks/snf-timbatec-2026-12/s-mor1-coral.astro";
+import TfFrame from "@/components/decks/snf-timbatec-2026-12/s-rte0-frame.astro";
+import Rte0Routes from "@/components/decks/snf-timbatec-2026-12/s-rte0-routes.astro";
+import S_tes1Duality from "@/components/decks/snf-timbatec-2026-12/s-tes1-duality.astro";
+import SgHead from "@/components/decks/snf-timbatec-2026-12/s-geo1-head.astro";
+import SgGeoPlane from "@/components/decks/snf-timbatec-2026-12/s-geo1-plane.astro";
+import S_ask1Question from "@/components/decks/snf-timbatec-2026-12/s-ask1-question.astro";
+import Rte3Loop from "@/components/decks/snf-timbatec-2026-12/s-rte3-loop.astro";
+import SgGeoTerms from "@/components/decks/snf-timbatec-2026-12/s-geo2-terms.astro";
+import Rte1Constructed from "@/components/decks/snf-timbatec-2026-12/s-rte1-constructed.astro";
+import S_tes2Soften from "@/components/decks/snf-timbatec-2026-12/s-tes2-soften.astro";
+import S_fdx1Slide from "@/components/decks/snf-timbatec-2026-12/s-fdx1-slide.astro";
+import SgGeoSections from "@/components/decks/snf-timbatec-2026-12/s-geo3-sections.astro";
+import Ang1Joint from "@/components/decks/snf-timbatec-2026-12/s-ang1-joint.astro";
+import S_jnt1Spectrum from "@/components/decks/snf-timbatec-2026-12/s-jnt1-spectrum.astro";
+import Hil1Run from "@/components/decks/snf-timbatec-2026-12/s-hil1-run.astro";
+import SgLoadSpectrum from "@/components/decks/snf-timbatec-2026-12/s-ldt1-spectrum.astro";
+import Ang4Clip from "@/components/decks/snf-timbatec-2026-12/s-ang4-clip.astro";
+import Chk1Checker from "@/components/decks/snf-timbatec-2026-12/s-chk1-checker.astro";
+import S_cls1Close from "@/components/decks/snf-timbatec-2026-12/s-cls1-close.astro";
+import S_jnt2Edge from "@/components/decks/snf-timbatec-2026-12/s-jnt2-edge.astro";
+import Ffd1Codesign from "@/components/decks/snf-timbatec-2026-12/s-ffd1-codesign.astro";
+import Hil2Timeline from "@/components/decks/snf-timbatec-2026-12/s-hil2-timeline.astro";
+import S_jnt3Gap from "@/components/decks/snf-timbatec-2026-12/s-jnt3-gap.astro";
+import Ang3Ratio from "@/components/decks/snf-timbatec-2026-12/s-ang3-ratio.astro";
+import Hil3Designs from "@/components/decks/snf-timbatec-2026-12/s-hil3-designs.astro";
+import Hex1Hexaplan from "@/components/decks/snf-timbatec-2026-12/s-hex1-hexaplan.astro";
+import S_gal1Live from "@/components/decks/snf-timbatec-2026-12/s-gal1-live.astro";
+import Ang2Today from "@/components/decks/snf-timbatec-2026-12/s-ang2-today.astro";
+import Ang5Catalogue from "@/components/decks/snf-timbatec-2026-12/s-ang5-catalogue.astro";
+import Rte2Findings from "@/components/decks/snf-timbatec-2026-12/s-rte2-findings.astro";
+
+<Slide id="s-c0vr" title="From flat to folded">
+  <S_c0vrCover kicker="SNF CEDD · 18 December 2026" title="From flat to folded" subtitle="The glued CLT joint at an angle" />
+</Slide>
+
+<Slide id="s-fdx1" chapter="02 Overview" chapterId="c-f1v2" title="The design of a timber plate shell">
+  <S_fdx1Slide kicker="Overview" title="The design of a timber plate shell" />
+</Slide>
+
+<Slide id="s-geo1" chapter="03 Geometry" chapterId="c-g30m">
+  <SgHead kicker="03 Geometry">
+    <Fragment slot="title">Geometry is a plane: <em>global form</em> and <em>crease amplitude</em></Fragment>
+    <SgGeoPlane />
+    <Fragment slot="foot">Global forms after <a href="https://doi.org/10.18419/opus-13275">Groenewolt (2023)</a> · creased by offsetting the vertices alternately along the normal, after <a href="https://doi.org/10.20898/j.iass.2024.004">Oval et al. (2024, p. 47)</a></Fragment>
+  </SgHead>
+</Slide>
+
+<Slide id="s-geo2">
+  <SgHead kicker="03 Geometry · Terms" title="Plate shell, folded plate structure, corrugated">
+    <SgGeoTerms />
+  </SgHead>
+</Slide>
+
+<Slide id="s-geo3">
+  <SgHead kicker="03 Geometry · A faceted barrel">
+    <Fragment slot="title">Many creases <em>approach a shell</em></Fragment>
+    <SgGeoSections />
+    <Fragment slot="foot"><span class="sg-ink-line">The statement is about this faceted barrel, not about many creases in general.</span><br />Redrawn after <a href="https://openlibrary.org/isbn/8425218004">Engel (2001, p. 220)</a></Fragment>
+  </SgHead>
+</Slide>
+
+---
+id: s-val2
+chapter: 04 Tessellation
+chapterId: c-v4l2
+title: One edge of six
+scene: { clip: main, to: tri-node }
+---
+
+---
+id: s-va2b
+title: Triangles, a dome
+scene: { clip: main, to: tri-dome }
+---
+
+---
+id: s-val3
+title: Quads, four plates at a node
+scene: { clip: main, to: quad-node }
+---
+
+---
+id: s-va3b
+title: Quads, a dome
+scene: { clip: main, to: quad-dome }
+---
+
+---
+id: s-val4
+title: Hexagons, three plates at a node
+scene: { clip: main, to: hex-node }
+---
+
+---
+id: s-va4b
+title: Hexagons, a dome
+scene: { clip: main, to: hex-dome }
+---
+
+---
+id: s-val5
+title: Mixed, hexagons and quads
+scene: { clip: main, to: mix-node }
+---
+
+---
+id: s-va5b
+title: Mixed, a dome
+scene: { clip: main, to: mix-dome }
+---
+
+---
+id: s-val1
+title: Valence, how many plates meet at a node
+scene: { clip: main, to: nodes }
+---
+
+<Slide id="s-tes1">
+  <S_tes1Duality />
+</Slide>
+
+<Slide id="s-tes2">
+  <S_tes2Soften />
+</Slide>
+
+<Slide id="s-jnt1" chapter="05 Joint" chapterId="c-j01n">
+  <S_jnt1Spectrum />
+</Slide>
+
+<Slide id="s-jnt2">
+  <S_jnt2Edge />
+</Slide>
+
+<Slide id="s-jnt3">
+  <S_jnt3Gap />
+</Slide>
+
+<Slide id="s-ldt1" chapter="06 Load transfer" chapterId="c-l0ad">
+  <SgHead kicker="06 Load transfer">
+    <Fragment slot="title">Load transfer is <em>measured</em>, not chosen</Fragment>
+    <SgLoadSpectrum />
+  </SgHead>
+</Slide>
+
+<Slide id="s-rte0" chapter="07 Method, constructed" chapterId="c-m3th">
+  <TfFrame kicker="Method · three routes">
+    <Fragment slot="title">Where planarity comes from, <em>and when fabrication enters</em></Fragment>
+    <Rte0Routes />
+    <p class="tf-foot">Related to pre-, co- and post-rationalisation: Austern, Capeluto and Grobman (2018, <a href="https://doi.org/10.1016/j.autcon.2017.12.027">Automation in Construction 90</a>)</p>
+  </TfFrame>
+</Slide>
+
+<Slide id="s-rte1">
+  <TfFrame kicker="Route 1 · Constructed">
+    <Fragment slot="title">Planar <em>from the start</em></Fragment>
+    <Rte1Constructed />
+    <div class="rte1-text">
+      <p>In a translational mesh each vertex is the sum of a point on one polyline and a point on a second, so <strong>every face is a planar parallelogram</strong>. IBOIS designed its timber folded plate structures from two profiles in the same way.</p>
+      <p>The geodesic dome belongs here too: planar for any subdivision, <strong>at the cost of six plates at a node</strong>.</p>
+    </div>
+    <p class="tf-foot">Two profiles: Buri (2010, <a href="https://doi.org/10.5075/epfl-thesis-4714">EPFL thesis 4714</a>)</p>
+  </TfFrame>
+</Slide>
+
+<Slide id="s-ang1">
+  <TfFrame kicker="The convention" progress>
+    <Fragment slot="title">Two angles, <em>one joint</em></Fragment>
+    <Ang1Joint />
+  </TfFrame>
+</Slide>
+
+<Slide id="s-ang4">
+  <TfFrame kicker="Constructed · crease height" progress>
+    <Fragment slot="title">The angle is designed <em>before the surface exists</em></Fragment>
+    <Ang4Clip />
+  </TfFrame>
+</Slide>
+
+<Slide id="s-ang3">
+  <TfFrame kicker="Constructed · angle against crease height" progress>
+    <Fragment slot="title">Crease height sets the angle; <em>smooth shells stay near flat at low rise</em></Fragment>
+    <Ang3Ratio />
+  </TfFrame>
+</Slide>
+
+<Slide id="s-hex1" chapter="08 Fitted" chapterId="c-hx3p">
+  <TfFrame kicker="Route 2 · Fitted">
+    <Fragment slot="title">Hexaplan <em>on a given shape</em></Fragment>
+    <Hex1Hexaplan />
+  </TfFrame>
+</Slide>
+
+<Slide id="s-ang2">
+  <TfFrame kicker="Fitted · what Hexaplan produces today" progress>
+    <Fragment slot="title">What the current test set happens to produce, <em>not what is worth testing</em></Fragment>
+    <Ang2Today />
+  </TfFrame>
+</Slide>
+
+<Slide id="s-ang5">
+  <TfFrame kicker="Fitted · nine smooth shells at 1:10" progress>
+    <Fragment slot="title">A catalogue of typologies, <em>each with its β range</em></Fragment>
+    <Ang5Catalogue />
+  </TfFrame>
+</Slide>
+
+<Slide id="s-rte2">
+  <TfFrame kicker="Fitted · where it stops" progress>
+    <Fragment slot="title">Where fitting <em>stops</em></Fragment>
+    <Rte2Findings />
+  </TfFrame>
+</Slide>
+
+<Slide id="s-ffd1" chapter="09 Evolved" chapterId="c-ff6d">
+  <Ffd1Codesign />
+</Slide>
+
+<Slide id="s-mor1">
+  <Mor1Coral />
+</Slide>
+
+<Slide id="s-rte3">
+  <Rte3Loop />
+</Slide>
+
+---
+id: s-mor2
+title: A creased dome, rising
+scene: { clip: main, to: grow }
+---
+
+<Slide id="s-hil1" chapter="10 The Agent Design Benchmark" chapterId="c-h1l0">
+  <Hil1Run />
+</Slide>
+
+<Slide id="s-chk1">
+  <Chk1Checker />
+</Slide>
+
+<Slide id="s-hil2">
+  <Hil2Timeline />
+</Slide>
+
+<Slide id="s-hil3">
+  <Hil3Designs />
+</Slide>
+
+<Slide id="s-cls1" chapter="11 Close" chapterId="c-cl58" title="Back to Antonia's question">
+  <S_cls1Close kicker="Back to Antonia's question" question="Which angles would you include in a first test series, and what evidence would make you extend that range?" />
+</Slide>
+
+<Slide id="s-gal1" title="Live: the v4 gallery">
+  <S_gal1Live kicker="Live · Agent Design Benchmark v4" href="http://localhost:5180/" label="localhost:5180" line="The v4 gallery · designs only" />
+</Slide>

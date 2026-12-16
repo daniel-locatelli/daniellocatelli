@@ -1,0 +1,85 @@
+---
+// s-mor1: the coral differential-growth canopy as the reference for the
+// evolved route. Kicker + statement top-left in the phd-progress-2026-11 look
+// (amber accent on a dark slide), the looping video on the right, a caption
+// and the Menges citation at the bottom.
+import SlideVideo from "@/components/slides/SlideVideo.astro";
+---
+
+<div class="mor1-frame">
+  <div class="mor1-head">
+    <h3>Evolved · the reference</h3>
+    <h2>Local rules,<br /><em>global form</em></h2>
+    <p class="mor1-cap">Each node follows local rules.<br />The canopy is what they add up to.</p>
+  </div>
+  <p class="mor1-foot">
+    <span>Differential growth in corals · ITECH, University of Stuttgart, 2020 · Chen, Locatelli, Daley, Toth</span>
+    <span>Morphogenetic design: <a href="https://doi.org/10.1088/1748-3182/7/1/015003">Menges (2012), Bioinspiration &amp; Biomimetics 7</a></span>
+  </p>
+</div>
+<SlideVideo
+  src="/media/research/differential-growth-in-corals/morphogenetic_-design-system_720p.mp4"
+  muted
+  blur={false}
+  width="62%"
+  x="64%"
+  y="50%"
+/>
+
+<style is:global>
+  #deck .mor1-frame {
+    position: absolute;
+    inset: 0;
+    z-index: 11;
+    container-type: size;
+    pointer-events: none;
+  }
+  #deck .mor1-head {
+    position: absolute;
+    top: 11cqh;
+    left: 8cqw;
+    width: 30cqw;
+  }
+  #deck .mor1-head h3 {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.28em;
+    font-size: min(0.95cqw, 1.7cqh);
+    color: #e0a458;
+    margin: 0 0 1.2em 0;
+  }
+  #deck .mor1-head h2 {
+    font-family: "Poppins", sans-serif;
+    font-weight: 700;
+    font-size: min(3.2cqw, 5.4cqh);
+    line-height: 1.12;
+    letter-spacing: -0.01em;
+    color: #f2efe9;
+    margin: 0;
+  }
+  #deck .mor1-head h2 em { font-style: normal; color: #e0a458; }
+  #deck .mor1-cap {
+    margin: 2.2em 0 0 0;
+    font-family: "Poppins", sans-serif;
+    font-weight: 300;
+    font-size: min(1.2cqw, 2.1cqh);
+    line-height: 1.55;
+    color: #a49e92;
+  }
+  #deck .mor1-foot {
+    position: absolute;
+    left: 8cqw;
+    bottom: 6cqh;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4em;
+    font-family: "Poppins", sans-serif;
+    font-weight: 300;
+    font-size: min(0.85cqw, 1.5cqh);
+    color: #a49e92;
+    pointer-events: auto;
+  }
+  #deck .mor1-foot a { color: #e0a458; text-decoration: none; border-bottom: 1px solid rgba(224, 164, 88, 0.4); }
+</style>

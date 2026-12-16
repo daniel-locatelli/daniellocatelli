@@ -1,0 +1,68 @@
+---
+// One large question on the dark canvas, with a small attribution line under
+// it. The slide s-cls1 returns to the same look at the close.
+interface Props {
+  question: string;
+  by: string;
+}
+const { question, by } = Astro.props;
+---
+
+<div class="sq-ask">
+  <div class="sq-inner">
+    <i class="sq-rule" aria-hidden="true"></i>
+    <h2>{question}</h2>
+    <p>{by}</p>
+  </div>
+</div>
+
+<style is:global>
+  /* The slide's title names it in the deck editor; the slide shows the question. */
+  section.slide:has(> .sq-ask) > div.z-20 {
+    display: none;
+  }
+</style>
+
+<style>
+  .sq-ask {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    padding: 0 clamp(2.5rem, 8vw, 9rem) 0 clamp(4rem, 12vw, 14rem);
+    background:
+      radial-gradient(70% 90% at 80% 50%, rgba(224, 164, 88, 0.07) 0%, transparent 70%),
+      radial-gradient(120% 130% at 18% 22%, #171310 0%, #0e0c09 58%);
+  }
+  .sq-rule {
+    display: block;
+    width: clamp(3rem, 6vw, 5rem);
+    height: 3px;
+    border-radius: 999px;
+    background: #e0a458;
+    box-shadow: 0 0 18px rgba(224, 164, 88, 0.6);
+    margin-bottom: clamp(1.5rem, 4vh, 2.5rem);
+  }
+  .sq-ask h2 {
+    font-family: "Poppins", sans-serif;
+    font-weight: 200;
+    font-size: clamp(2.4rem, min(5.4vw, 9vh), 5.4rem);
+    line-height: 1.12;
+    letter-spacing: -0.01em;
+    color: #f2efe9;
+    max-width: 20ch;
+    margin: 0 0 clamp(1.5rem, 4vh, 2.5rem) 0;
+    text-transform: none;
+    text-wrap: balance;
+  }
+  .sq-ask p {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.24em;
+    font-size: clamp(0.7rem, 1vw, 0.9rem);
+    color: #a49e92;
+    margin: 0;
+  }
+</style>

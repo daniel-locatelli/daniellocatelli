@@ -1,0 +1,204 @@
+---
+// s-tes1: Wester's duality of a lattice of bars and a structure of plates.
+// Left a triangulated lattice, right its dual (the hexagonal plate pattern
+// whose plates are the Voronoi cells of the lattice nodes). One node, one bar
+// and one triangle are picked out in amber on the left; their duals, one
+// plate, one edge line and one three-plate node, on the right.
+const a = 56; // bar length
+const R = 2.05 * a; // patch radius
+const h = (a * Math.sqrt(3)) / 2;
+const f = (n: number) => n.toFixed(1);
+
+const nodes: [number, number][] = [];
+for (let j = -4; j <= 4; j++)
+  for (let i = -4; i <= 4; i++) {
+    const x = i * a + (j * a) / 2;
+    const y = j * h;
+    if (Math.hypot(x, y) <= R + 0.1) nodes.push([x, y]);
+  }
+const bars: [number, number, number, number][] = [];
+for (const [x1, y1] of nodes)
+  for (const [x2, y2] of nodes) {
+    const d = Math.hypot(x2 - x1, y2 - y1);
+    if (Math.abs(d - a) < 0.5 && (x1 < x2 - 0.1 || (Math.abs(x1 - x2) < 0.1 && y1 < y2)))
+      bars.push([x1, y1, x2, y2]);
+  }
+
+// Dual: one hexagonal plate per node, corners at the triangle centroids.
+const r = a / Math.sqrt(3);
+const hexAt = (cx: number, cy: number) =>
+  Array.from({ length: 6 }, (_, k) => {
+    const t = ((30 + 60 * k) * Math.PI) / 180;
+    return `${f(cx + r * Math.cos(t))},${f(cy + r * Math.sin(t))}`;
+  }).join(" ");
+const plates = nodes.filter(([x, y]) => Math.hypot(x, y) <= 1.75 * a);
+
+// The picked triangle: centre, east, north-east (SVG y points down, so "north" is -y).
+const tri = `0,0 ${f(a)},0 ${f(a / 2)},${f(-h)}`;
+const ex = a / 2; // the dual edge of the east bar is vertical at x = a/2
+const ey = r / 2;
+---
+
+<div class="tes1-frame">
+  <div class="tes1-head">
+    <h3>Tessellation · Wester's duality</h3>
+    <h2>Three plates at a node, <em>the dual of a triangle</em></h2>
+  </div>
+
+  <div class="tes1-row">
+    <figure class="tes1-fig">
+      <svg viewBox="-135 -125 270 250" role="img" aria-label="A triangulated lattice of bars and nodes; one node, one bar and one triangle highlighted in amber">
+        <defs>
+          <marker id="tes1-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#e0a458" />
+          </marker>
+        </defs>
+        <polygon class="tes1-tri" points={tri} />
+        {bars.map(([x1, y1, x2, y2]) => <line class="tes1-bar" x1={f(x1)} y1={f(y1)} x2={f(x2)} y2={f(y2)} />)}
+        {nodes.map(([x, y]) => <circle class="tes1-node" cx={f(x)} cy={f(y)} r="3.2" />)}
+        <line class="tes1-hot" x1="0" y1="0" x2={f(a)} y2="0" />
+        <line class="tes1-force" x1={f(a * 0.42)} y1="10" x2={f(a * 0.06)} y2="10" marker-end="url(#tes1-ah)" />
+        <line class="tes1-force" x1={f(a * 0.58)} y1="10" x2={f(a * 0.94)} y2="10" marker-end="url(#tes1-ah)" />
+        <circle class="tes1-node-hot" cx="0" cy="0" r="6" />
+      </svg>
+      <figcaption>Lattice of bars</figcaption>
+    </figure>
+
+    <ul class="tes1-map">
+      <li><span>node</span><i aria-hidden="true">→</i><b>plate</b></li>
+      <li><span>bar</span><i aria-hidden="true">→</i><b>line where two plates meet</b></li>
+      <li><span>axial force</span><i aria-hidden="true">→</i><b>shear along that line</b></li>
+      <li><span>triangle</span><i aria-hidden="true">→</i><b>node of three plates</b></li>
+    </ul>
+
+    <figure class="tes1-fig">
+      <svg viewBox="-135 -125 270 250" role="img" aria-label="The dual structure of hexagonal plates; the plate of the highlighted node, the edge line of the highlighted bar with shear arrows along it, and the three-plate node of the highlighted triangle in amber">
+        <defs>
+          <marker id="tes1-ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#e0a458" />
+          </marker>
+        </defs>
+        {plates.map(([x, y]) => <polygon class="tes1-plate" points={hexAt(x, y)} />)}
+        <polygon class="tes1-plate-hot" points={hexAt(0, 0)} />
+        <line class="tes1-hot" x1={f(ex)} y1={f(-ey)} x2={f(ex)} y2={f(ey)} />
+        <line class="tes1-force" x1={f(ex - 7)} y1={f(ey)} x2={f(ex - 7)} y2={f(-ey + 7)} marker-end="url(#tes1-ah2)" />
+        <line class="tes1-force" x1={f(ex + 7)} y1={f(-ey + 7)} x2={f(ex + 7)} y2={f(ey)} marker-end="url(#tes1-ah2)" />
+        <circle class="tes1-node-hot" cx={f(ex)} cy={f(-ey)} r="5" />
+      </svg>
+      <figcaption>Structure of plates</figcaption>
+    </figure>
+  </div>
+
+  <div class="tes1-foot">
+    <p class="tes1-rule">A plate needs three lines of support: pure plate action has <em>three plates at every node</em>.</p>
+    <p class="tes1-proof">Whiteley proved it for statics: a hinged sheetwork is rigid exactly when its polar framework is.</p>
+    <p class="tes1-refs">
+      <a href="https://repository.dl.itc.u-tokyo.ac.jp/records/19374">Wester (1989), Seisan Kenkyu 41</a>
+      <span>·</span>
+      <a href="https://doi.org/10.1260/026635102320321789">Wester (2002), Int. J. Space Struct. 17</a>
+      <span>·</span>
+      <a href="https://doi.org/10.1007/bf00147940">Whiteley (1987), Geometriae Dedicata 22</a>
+    </p>
+  </div>
+</div>
+
+<style is:global>
+  #deck .tes1-frame {
+    position: absolute;
+    inset: 0;
+    z-index: 11;
+    container-type: size;
+  }
+  #deck .tes1-head {
+    position: absolute;
+    top: 9cqh;
+    left: 8cqw;
+    right: 8cqw;
+  }
+  #deck .tes1-head h3 {
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.28em;
+    font-size: min(0.95cqw, 1.7cqh);
+    color: #e0a458;
+    margin: 0 0 1em 0;
+  }
+  #deck .tes1-head h2 {
+    font-family: "Poppins", sans-serif;
+    font-weight: 700;
+    font-size: min(2.9cqw, 5cqh);
+    line-height: 1.12;
+    letter-spacing: -0.01em;
+    color: #f2efe9;
+    margin: 0;
+  }
+  #deck .tes1-head h2 em { font-style: normal; color: #e0a458; }
+  #deck .tes1-row {
+    position: absolute;
+    top: 25cqh;
+    left: 6cqw;
+    right: 6cqw;
+    height: 50cqh;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 3cqw;
+  }
+  #deck .tes1-fig {
+    margin: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.5cqh;
+  }
+  #deck .tes1-fig svg { flex: 1; min-height: 0; width: 100%; overflow: visible; }
+  #deck .tes1-fig figcaption {
+    font-family: "Montserrat", sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 0.22em;
+    font-size: min(0.85cqw, 1.5cqh);
+    color: #a49e92;
+  }
+  #deck .tes1-bar { stroke: rgba(242, 239, 233, 0.38); stroke-width: 1.4; stroke-linecap: round; }
+  #deck .tes1-node { fill: #a49e92; }
+  #deck .tes1-tri { fill: rgba(224, 164, 88, 0.12); stroke: none; }
+  #deck .tes1-plate { fill: rgba(242, 239, 233, 0.03); stroke: rgba(242, 239, 233, 0.38); stroke-width: 1.4; stroke-linejoin: round; }
+  #deck .tes1-plate-hot { fill: rgba(224, 164, 88, 0.14); stroke: rgba(224, 164, 88, 0.55); stroke-width: 1.6; stroke-linejoin: round; }
+  #deck .tes1-hot { stroke: #e0a458; stroke-width: 4; stroke-linecap: round; }
+  #deck .tes1-force { stroke: #e0a458; stroke-width: 1.6; }
+  #deck .tes1-node-hot { fill: #e0a458; }
+  #deck .tes1-map {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2.4cqh;
+    font-family: "Poppins", sans-serif;
+    font-weight: 300;
+    font-size: min(1.2cqw, 2.1cqh);
+    color: #a49e92;
+  }
+  #deck .tes1-map li { display: grid; grid-template-columns: 7.5em 1.6em 14em; align-items: baseline; }
+  #deck .tes1-map span { text-align: right; }
+  #deck .tes1-map i { font-style: normal; color: #e0a458; text-align: center; }
+  #deck .tes1-map b { font-weight: 400; color: #f2efe9; }
+  #deck .tes1-foot {
+    position: absolute;
+    left: 8cqw;
+    right: 8cqw;
+    bottom: 5cqh;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9cqh;
+    font-family: "Poppins", sans-serif;
+  }
+  #deck .tes1-foot p { margin: 0; }
+  #deck .tes1-rule { font-weight: 400; font-size: min(1.45cqw, 2.5cqh); color: #f2efe9; }
+  #deck .tes1-rule em { font-style: normal; color: #e0a458; }
+  #deck .tes1-proof { font-weight: 300; font-size: min(1.15cqw, 2cqh); color: #a49e92; }
+  #deck .tes1-refs { font-weight: 300; font-size: min(0.85cqw, 1.5cqh); color: #a49e92; display: flex; gap: 0.6em; flex-wrap: wrap; }
+  #deck .tes1-refs a { color: #e0a458; text-decoration: none; border-bottom: 1px solid rgba(224, 164, 88, 0.4); }
+</style>

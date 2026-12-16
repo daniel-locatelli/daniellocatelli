@@ -100,6 +100,9 @@ The device scene (GKR) is unchanged.
   - `slit`: triangles; warm-white emissive, bloom, intensity-scaled.
   - `layer`: `LINES` primitive; muted lines.
   - `layer-fill`: triangles; a dim warm band for a CLT cross layer (2 and 4), no outline.
+- Node `extras.outline: "all"` on a `plate` keeps the outline edges it shares with a
+  slit (by default those are dropped, and the slit's glow stands in for them).
+  Used on dome plates, whose slits are too thin at dome scale to show the edge.
 - Outlines are not in the file. The player draws, per primitive, every edge
   used by one triangle only, plus every edge whose two faces differ by more
   than 20° (vertices welded by position, as `THREE.EdgesGeometry` does). So

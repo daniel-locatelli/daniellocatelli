@@ -1,0 +1,373 @@
+---
+// The five descriptions of a plate shell (plate-strategies chapter, section
+// "Five descriptions of a plate shell"), read left to right: Method first
+// (the process, three routes), then the structure (geometry, tessellation,
+// joint), then the plate shell (load transfer, fabrication, assembly). Drawn with the
+// diagram-design grammar (4px grid, one focal element) in the deck's colours. Each item carries an icon instead of a
+// description (s-fdx1-icons.ts, same family as the co-design icons); the
+// chapters follow the boxes in order, so no numbers are shown.
+//
+// The diagram recurs as the talk's guide: `active` lights one part and dims
+// the rest, e.g. active="evolved" on the way to the co-design diagram.
+export type FdxPart =
+  | "method"
+  | "constructed"
+  | "fitted"
+  | "evolved"
+  | "structure"
+  | "geometry"
+  | "tessellation"
+  | "joint"
+  | "shell"
+  | "load"
+  | "fabrication"
+  | "assembly";
+interface Props {
+  active?: FdxPart;
+  class?: string;
+}
+const { active, class: cls } = Astro.props;
+import { fdxIcon } from "./s-fdx1-icons";
+
+const FILL = "#15120e"; // box fill, so icon faces hide what is behind them
+// One padding, P, everywhere: from a container's edge to its row boxes, and
+// from a row box's edge to the ink of its content (name, icons, labels).
+// Rows are H high with gaps of G between them.
+const P = 20;
+// Labels under the structure icons (tri, quad, finger, smooth <-> creased...)
+// are kept in the data but hidden for now; set true to bring them back.
+const LABELS = false;
+const G = 8;
+const IW = 64; // icon box
+const IH = 56;
+const NB = 40; // name baseline below the row top (ascenders start at P)
+// NG: the gap from a name's descenders to the top of its icons, in every
+// column. Icons are IH (56) high, centred at IC; the row ends P below them.
+const NG = 14;
+const IC = NB + 6 + NG + IH / 2 + (LABELS ? 3 : 0); // icon centre below the row top
+const PIC = IC + 2; // process icons: their ink sits a little inside the box
+const H = IC + IH / 2 + P + (LABELS ? 16 : 0);
+const ROW = [0, 1, 2].map((i) => 40 + P + i * (H + G));
+const LB = H - P - 3; // label baseline (descenders end at H - P)
+const ZH = 3 * H + 2 * G + 2 * P; // container height
+const MID = ROW[1] + H / 2; // middle row centre
+const routes = [
+  { id: "constructed", name: "Constructed", icon: "constructed" },
+  { id: "fitted", name: "Fitted", icon: "fitted" },
+  { id: "evolved", name: "Evolved", icon: "evolved" },
+] as const;
+
+// Every icon sits in the same 56 x 48 box, on one left-aligned grid of
+// 72px steps from the box's text edge, labels under them where needed.
+// Structure content starts at SX, 280 wide: four 64px icons, 72px steps.
+const SX = 400;
+const col = (x0: number, i: number) => x0 + IW / 2 + 72 * i;
+type Glyph = { icon: string; cx: number; label?: string };
+const structure: { id: string; name: string; glyphs: Glyph[]; range?: [string, string] }[] = [
+  {
+    id: "geometry",
+    name: "Geometry",
+    // Crease amplitude growing left to right, one arrow label under the row.
+    glyphs: ["crease0", "crease1", "crease2", "crease3"].map((t, i) => ({ icon: t, cx: col(SX, i) })),
+    range: ["smooth", "creased"],
+  },
+  {
+    id: "tessellation",
+    name: "Tessellation",
+    glyphs: ["tri", "quad", "hex", "mix"].map((t, i) => ({ icon: t, cx: col(SX, i), label: t })),
+  },
+  {
+    id: "joint",
+    name: "Joint",
+    // Hinge to rigid, the joint types of s-jnt1 in the same order.
+    glyphs: [
+      { icon: "linehinge", label: "finger" },
+      { icon: "screwed", label: "screwed" },
+      { icon: "connector", label: "bolted" },
+      { icon: "glued", label: "glued" },
+    ].map((g, i) => ({ ...g, cx: col(SX, i) })),
+  },
+];
+
+// The plate shell, third column, on the same grid: content starts at SX2.
+const SX2 = 840;
+// One icon per row, the same hex plate mesh seen three ways, centred in
+// the row's content (280 wide), in a wider box than the 64px grid icons.
+const SW = 240;
+const shell: { id: string; name: string; icon: string }[] = [
+  { id: "load", name: "Load transfer", icon: "shell-load" },
+  { id: "fabrication", name: "Fabrication", icon: "shell-fab" },
+  { id: "assembly", name: "Assembly", icon: "shell-asm" },
+];
+
+// Dashed containers drawn like Illustrator's "align dashes to corners and
+// path ends": each side is its own path running from the middle of one
+// corner arc to the middle of the next, its dash and gap scaled together so
+// a whole number of periods fits and it starts and ends with half a dash.
+// Neighbouring halves meet on each corner arc as one dash centred on it, so
+// every corner is the same and every side is symmetric about its middle.
+const DASH = 6;
+const GAP = 6;
+function dashedSides(x: number, y: number, w: number, h: number, r: number) {
+  const c = r * (1 - Math.SQRT1_2); // inset of an arc's midpoint from the corner
+  const q = (Math.PI * r) / 4; // half a corner arc
+  const arc = (ex: number, ey: number) => `A${r},${r} 0 0 1 ${ex.toFixed(2)},${ey.toFixed(2)}`;
+  const sides = [
+    { len: w - 2 * r, d: `M${x + c},${y + c} ${arc(x + r, y)} H${x + w - r} ${arc(x + w - c, y + c)}` },
+    { len: h - 2 * r, d: `M${x + w - c},${y + c} ${arc(x + w, y + r)} V${y + h - r} ${arc(x + w - c, y + h - c)}` },
+    { len: w - 2 * r, d: `M${x + w - c},${y + h - c} ${arc(x + w - r, y + h)} H${x + r} ${arc(x + c, y + h - c)}` },
+    { len: h - 2 * r, d: `M${x + c},${y + h - c} ${arc(x, y + h - r)} V${y + r} ${arc(x + c, y + c)}` },
+  ];
+  return sides.map(({ len, d }) => {
+    const L = len + 2 * q;
+    const n = Math.max(1, Math.round(L / (DASH + GAP)));
+    const k = L / (n * (DASH + GAP));
+    return { d, dash: `${(DASH * k).toFixed(3)} ${(GAP * k).toFixed(3)}`, offset: ((DASH * k) / 2).toFixed(3) };
+  });
+}
+const zones = [
+  { id: "method", x: 0, w: 280 },
+  { id: "structure", x: 360, w: 360 },
+  { id: "shell", x: 800, w: 360 },
+] as const;
+
+// Which parts stay lit for a given `active`.
+const groupOf: Record<string, string> = {
+  constructed: "method",
+  fitted: "method",
+  evolved: "method",
+  geometry: "structure",
+  tessellation: "structure",
+  joint: "structure",
+  load: "shell",
+  fabrication: "shell",
+  assembly: "shell",
+};
+const st = (id: string) => {
+  if (!active) return "";
+  if (active === id) return "is-lit";
+  if (active === "method" && groupOf[id] === "method") return "is-lit";
+  if (active === "structure" && groupOf[id] === "structure") return "is-lit";
+  if (active === "shell" && groupOf[id] === "shell") return "is-lit";
+  return "is-dim";
+};
+// A container stays visible when it or something inside it is active.
+const box = (id: "method" | "structure" | "shell") => {
+  if (!active) return "";
+  if (active === id) return "is-lit";
+  return groupOf[active] === id ? "" : "is-dim";
+};
+const links = active ? "is-dim" : "";
+
+---
+
+<svg
+  class:list={["fdx", cls, { "fdx-has-active": !!active }]}
+  viewBox={`0 0 1160 ${40 + ZH + 8}`}
+  role="img"
+  aria-labelledby="fdx-title fdx-desc"
+>
+  <title id="fdx-title">Five descriptions of a plate shell</title>
+  <desc id="fdx-desc">
+    Method, the process, comes by one of three routes: constructed (four straight lines span a ruled surface),
+    fitted (planar plates laid onto a given freeform surface) or evolved (a mesh grown from one hexagon towards a
+    boundary). It gives the structure, described by geometry (smooth to
+    creased), tessellation (tri, quad, hex, mix) and joint (finger-jointed line hinge, crossed screws, bolted connector, glued). Together they make the plate shell, one hex plate mesh seen three ways: its load transfer (force paths through
+    the plates from a load), its fabrication (one plate lifted out with its tool path) and its assembly (the mesh
+    partly built, the next plate coming down).
+  </desc>
+  <defs>
+    <!-- Open chevron heads, stroked like their bodies: same colour and weight. -->
+    <marker id="fdx-arrow" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="6" orient="auto">
+      <path d="M3,2 L9,6 L3,10" fill="none" stroke="#e0a458" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    </marker>
+    <marker id="fdx-arrow-dim" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="6" orient="auto-start-reverse">
+      <path d="M3,2 L9,6 L3,10" fill="none" stroke="#a49e92" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    </marker>
+  </defs>
+
+  <!-- Group labels -->
+  <text class:list={["fdx-group", box("method")]} x="0" y="24">The process</text>
+  <text class:list={["fdx-group", box("structure")]} x="360" y="24">The structure</text>
+  <text class:list={["fdx-group", box("shell")]} x="800" y="24">The plate shell</text>
+
+  <!-- Containers, painted first -->
+  {
+    zones.map((z) => (
+      <g class:list={["fdx-zone", box(z.id)]}>
+        <rect x={z.x} y="40" width={z.w} height={ZH} rx="8" />
+        {dashedSides(z.x, 40, z.w, ZH, 8).map((e) => (
+          <path d={e.d} stroke-dasharray={e.dash} stroke-dashoffset={e.offset} />
+        ))}
+      </g>
+    ))
+  }
+
+  <!-- Connectors, before the boxes -->
+  <g class:list={["fdx-links", links]}>
+    <path class="fdx-reach" d={`M280,${MID} H354`} marker-end="url(#fdx-arrow-dim)" />
+    <path class="fdx-reach" d={`M720,${MID} H794`} marker-end="url(#fdx-arrow-dim)" />
+  </g>
+
+  <!-- Method: three routes -->
+  {
+    routes.map((r, i) => (
+      <g class:list={["fdx-node", "fdx-route", st(r.id)]}>
+        <rect x={P} y={ROW[i]} width={280 - 2 * P} height={H} rx="6" />
+        <text class="fdx-name" x={2 * P} y={ROW[i] + NB}>{r.name}</text>
+        {/* The route as a gesture: input, arrow, output; arrows in one column. */}
+        <g set:html={fdxIcon(`${r.icon}-in`, 2 * P + IW / 2, ROW[i] + PIC, IW, IH, FILL)} />
+        <path class="fdx-range" d={`M${2 * P + IW + 8},${ROW[i] + PIC} H${280 - 2 * P - IW - 8}`} fill="none" stroke="#a49e92" stroke-width="1.2" marker-end="url(#fdx-arrow-dim)" />
+        <g set:html={fdxIcon(`${r.icon}-out`, 280 - 2 * P - IW / 2, ROW[i] + PIC, IW, IH, FILL)} />
+      </g>
+    ))
+  }
+
+  <!-- The structure -->
+  {
+    structure.map((b, i) => (
+      <g class:list={["fdx-node", st(b.id)]}>
+        <rect x={360 + P} y={ROW[i]} width={360 - 2 * P} height={H} rx="6" />
+        <text class="fdx-name" x={SX} y={ROW[i] + NB}>{b.name}</text>
+        {b.glyphs.map((g) => (
+          <>
+            <g set:html={fdxIcon(g.icon, g.cx, ROW[i] + IC, IW, IH, FILL)} />
+            {LABELS && g.label && (
+              <text class="fdx-glabel" x={g.cx} y={ROW[i] + LB} text-anchor="middle">
+                {g.label}
+              </text>
+            )}
+          </>
+        ))}
+        {LABELS && b.range && (
+          <>
+            <text class="fdx-glabel" x={SX} y={ROW[i] + LB}>{b.range[0]}</text>
+            {/* Both ways: neither end is the better one. */}
+            <path class="fdx-range" d={`M${SX + 70},${ROW[i] + LB - 4} H${SX + 206}`} fill="none" stroke="#a49e92" stroke-width="1.2" marker-start="url(#fdx-arrow-dim)" marker-end="url(#fdx-arrow-dim)" />
+            <text class="fdx-glabel" x={SX + 280} y={ROW[i] + LB} text-anchor="end">{b.range[1]}</text>
+          </>
+        )}
+      </g>
+    ))
+  }
+
+  <!-- The plate shell -->
+  {
+    shell.map((b, i) => (
+      <g class:list={["fdx-node", st(b.id)]}>
+        <rect x={800 + P} y={ROW[i]} width={360 - 2 * P} height={H} rx="6" />
+        <text class="fdx-name" x={SX2} y={ROW[i] + NB}>{b.name}</text>
+        <g set:html={fdxIcon(b.icon, SX2 + 140, ROW[i] + IC, SW, IH, FILL)} />
+      </g>
+    ))
+  }
+</svg>
+
+<style is:global>
+  .fdx {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    font-family: "Poppins", sans-serif;
+  }
+  .fdx .fdx-group,
+  .fdx .fdx-tag,
+  .fdx .fdx-label {
+    font-family: "Montserrat", sans-serif;
+    font-size: 12px;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    fill: #a49e92;
+  }
+  .fdx .fdx-tag {
+    fill: #e0a458;
+  }
+  .fdx .fdx-label {
+    font-family: "Poppins", sans-serif;
+    font-size: 16px;
+    font-style: italic;
+    font-weight: 300;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .fdx .fdx-zone > rect {
+    fill: rgba(242, 239, 233, 0.015);
+    stroke: none;
+  }
+  .fdx .fdx-zone > path {
+    fill: none;
+    stroke: rgba(242, 239, 233, 0.32);
+    stroke-width: 1.2;
+  }
+  .fdx .fdx-zname {
+    font-size: 28px;
+    font-weight: 600;
+    fill: #f2efe9;
+  }
+  .fdx .fdx-node > rect {
+    fill: #15120e;
+    stroke: rgba(224, 164, 88, 0.6);
+    stroke-width: 1.2;
+  }
+  .fdx .fdx-name {
+    font-size: 24px;
+    font-weight: 600;
+    fill: #f2efe9;
+  }
+  .fdx .fdx-range {
+    fill: none;
+    stroke: #a49e92;
+    stroke-width: 1;
+  }
+  .fdx .fdx-glabel {
+    font-family: "Montserrat", sans-serif;
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    fill: #a49e92;
+  }
+  .fdx .fdx-sub {
+    font-size: 16px;
+    font-weight: 300;
+    fill: #a49e92;
+  }
+  .fdx .fdx-ch {
+    font-family: "Montserrat", sans-serif;
+    font-size: 12px;
+    letter-spacing: 0.16em;
+    fill: rgba(224, 164, 88, 0.75);
+  }
+  .fdx .fdx-reach {
+    fill: none;
+    stroke: #a49e92;
+    stroke-width: 1.2;
+  }
+  .fdx .fdx-flow {
+    fill: none;
+    stroke: #e0a458;
+    stroke-width: 1.2;
+  }
+  .fdx .fdx-note {
+    font-size: 16px;
+    font-style: italic;
+    font-weight: 300;
+    fill: #a49e92;
+  }
+  /* A guide: one part lit, the rest dimmed */
+  .fdx .is-dim {
+    opacity: 0.28;
+  }
+  .fdx .fdx-node.is-lit > rect {
+    fill: rgba(224, 164, 88, 0.16);
+    stroke: #e0a458;
+    stroke-width: 2;
+  }
+  .fdx .fdx-zone.is-lit > rect {
+    fill: rgba(224, 164, 88, 0.16);
+  }
+  .fdx .fdx-zone.is-lit > path {
+    stroke: #e0a458;
+    stroke-width: 2;
+    stroke-dasharray: none;
+  }
+</style>
