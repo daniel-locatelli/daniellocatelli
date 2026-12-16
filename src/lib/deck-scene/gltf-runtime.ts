@@ -55,6 +55,8 @@ interface Part {
    * once the gap is thinner on screen than that line; seen end on (a section) it keeps
    * its fill and the full outline.
    */
+  /** A plate's outline with and without its glued edges: while it scales in, its slits are not shown yet, so it draws them all. */
+  edges?: { all: number[]; free: number[] };
   gap?: { width: number; dir: THREE.Vector3; fill: Part["materials"][number]; edge: LineMaterial; edgeEntry: Part["materials"][number]; axis: number[]; full: number[]; along: boolean | null };
   /** pairs: vertex pairs, or with mid, quadruples [a, b, c, d] drawn from mid(a, b) to mid(c, d). */
   outline?: { mesh: THREE.Mesh; pairs: number[]; geo: LineSegmentsGeometry; morphs: boolean; last: string; mid?: boolean };
@@ -255,8 +257,11 @@ export async function mountGltfScene(
       part.materials.push({ m: fill, opacity: 1, glow: false, solid: true });
       if (!hint && import.meta.env.DEV) console.warn(`[deck-scene] ${def.src}: mesh '${o.name}' has no material hint; drawn as a plate`);
       const geo = mesh.geometry;
-      let pairs = outlineEdges(shapes(geo), geo.index ? geo.index.array : null, 20);
-      const glued = slitEdges.get(mesh.parent);
+      const all = outlineEdges(shapes(geo), geo.index ? geo.index.array : null, 20);
+      let pairs = all;
+      // extras.outline "all": the plate draws its glued edges too (a plate seen from afar,
+      // where a 4 mm slit's axis line can hide behind a neighbour at a grazing angle).
+      const glued = mesh.userData?.outline === "all" ? undefined : slitEdges.get(mesh.parent);
       if (glued) {
         const xf = unitXf(mesh);
         const pos = geo.attributes.position.array;
@@ -267,6 +272,7 @@ export async function mountGltfScene(
           if (!glued.has(a < b ? `${a}|${b}` : `${b}|${a}`)) kept.push(pairs[k], pairs[k + 1]);
         }
         pairs = kept;
+        if (kept.length < all.length) part.edges = { all, free: kept };
       }
       const lgeo = new LineSegmentsGeometry();
       const edge = new LineMaterial({
@@ -309,7 +315,12 @@ export async function mountGltfScene(
       pos = new Float32Array(ol.pairs.length * 3);
       for (let k = 0; k < ol.pairs.length; k++) morphed(ol.mesh, ol.pairs[k], v).toArray(pos, 3 * k);
     }
-    ol.geo.setPositions(pos);
+    // three.js caches an instanced geometry's draw count at its first render
+    // (_maxInstanceCount); when the pairs change (a slit's axis or a plate's glued
+    // edges) that cap would cut the new outline short, so clear it.
+    const g = ol.geo as LineSegmentsGeometry & { _maxInstanceCount?: number };
+    if (pos.length !== g.attributes.instanceStart?.count * 6) g._maxInstanceCount = undefined;
+    g.setPositions(pos);
   }
 
   // The clip, driven by setting its time.
@@ -346,6 +357,13 @@ export async function mountGltfScene(
       const scaled = Math.min(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6]), Math.hypot(e[8], e[9], e[10]));
       const shown = op > 0.002 && scaled > 1e-4;
       for (const o of p.objects) o.visible = shown;
+      if (p.edges && p.outline && shown) {
+        const want = scaled < 0.999 ? p.edges.all : p.edges.free;
+        if (p.outline.pairs !== want) {
+          p.outline.pairs = want;
+          updateOutline(p.outline, true);
+        }
+      }
       for (const m of p.materials) {
         m.m.opacity = m.solid ? m.opacity : m.opacity * op;
         if (!m.line) {
@@ -359,8 +377,12 @@ export async function mountGltfScene(
         const centre = c.geometry.boundingSphere!.center.clone().applyMatrix4(c.matrixWorld);
         const view = centre.clone().sub(camera.getWorldPosition(_cam));
         const d = Math.max(1e-6, view.length());
-        // seen along its length: the joint's axis is more than ~12 degrees off the line of sight
-        const along = _dir.copy(p.gap.dir).transformDirection(c.matrixWorld).cross(view.divideScalar(d)).length() > 0.2;
+        // the gap's width in screen pixels at the slit's distance
+        const px = (p.gap.width * renderer.domElement.clientHeight) / (2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+        // Seen along its length (its axis more than ~12 degrees off the line of sight), or from
+        // so far that the glue is under a pixel: then the joint is one more amber edge. End on
+        // and close, it shows the glue.
+        const along = px < 1 || _dir.copy(p.gap.dir).transformDirection(c.matrixWorld).cross(view.divideScalar(d)).length() > 0.2;
         if (along !== p.gap.along && p.outline) {
           p.gap.along = along;
           p.outline.pairs = along ? p.gap.axis : p.gap.full;
@@ -377,8 +399,6 @@ export async function mountGltfScene(
         const m = p.gap.fill.m;
         m.visible = true;
         if (along) {
-          // the gap's width in screen pixels at the slit's distance
-          const px = (p.gap.width * renderer.domElement.clientHeight) / (2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
           const f = THREE.MathUtils.smoothstep(px, 2.5, 6);
           m.opacity *= f;
           m.visible = f > 0.002;

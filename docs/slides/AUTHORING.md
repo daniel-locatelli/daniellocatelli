@@ -432,7 +432,8 @@ segment; moving back sets the marker at once. A deck uses one kind of scene:
 `view` on a glTF deck, or `clip` on a device deck, fails `pnpm test:unit`, as do
 unknown clips and markers (read from the `.glb`). The file format (markers and
 fade curves in the clip's `extras`, material hints `plate`, `dome`, `slit`,
-`layer`, `layer-fill` on nodes, outlines drawn by the player) is in
+`layer`, `layer-fill` on nodes, `outline: "all"` on a plate that keeps the edges it shares
+with a slit, outlines drawn by the player) is in
 `docs/superpowers/specs/2026-12-15-deck-gltf-scene-design.md`. `_gltf-demo` is
 the fixture deck; `scripts/make-gltf-scene-fixture.ts` writes its file.
 
