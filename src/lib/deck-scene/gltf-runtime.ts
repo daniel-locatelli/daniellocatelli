@@ -55,7 +55,7 @@ interface Part {
    * once the gap is thinner on screen than that line; seen end on (a section) it keeps
    * its fill and the full outline.
    */
-  gap?: { width: number; dir: THREE.Vector3; fill: Part["materials"][number]; edge: LineMaterial; axis: number[]; full: number[]; along: boolean | null };
+  gap?: { width: number; dir: THREE.Vector3; fill: Part["materials"][number]; edge: LineMaterial; edgeEntry: Part["materials"][number]; axis: number[]; full: number[]; along: boolean | null };
   /** pairs: vertex pairs, or with mid, quadruples [a, b, c, d] drawn from mid(a, b) to mid(c, d). */
   outline?: { mesh: THREE.Mesh; pairs: number[]; geo: LineSegmentsGeometry; morphs: boolean; last: string; mid?: boolean };
 }
@@ -223,7 +223,8 @@ export async function mountGltfScene(
       lines.renderOrder = 2; // over the plates' amber edges, which run along the same joint
       mesh.add(lines);
       part.objects.push(lines);
-      part.materials.push({ m: edge as unknown as Part["materials"][number]["m"], opacity: 1, color: WARM.clone().multiplyScalar(SLIT_GAIN), glow: true, line: true });
+      const edgeEntry: Part["materials"][number] = { m: edge as unknown as Part["materials"][number]["m"], opacity: 1, color: WARM.clone().multiplyScalar(SLIT_GAIN), glow: true, line: true };
+      part.materials.push(edgeEntry);
       // One line down the middle of the slit, as thin as the plates' edges.
       const full = outlineEdges(shapes(geo), geo.index ? geo.index.array : null, 20);
       const axis = slitAxis(geo.attributes.position.array, full);
@@ -234,7 +235,7 @@ export async function mountGltfScene(
         const w = at(axis[0]).distanceTo(at(axis[1]));
         const dir = at(axis[2]).add(at(axis[3])).sub(at(axis[0])).sub(at(axis[1])).normalize();
         geo.computeBoundingSphere();
-        part.gap = { width: w, dir, fill: part.materials[0], edge, axis, full, along: null };
+        part.gap = { width: w, dir, fill: part.materials[0], edge, edgeEntry, axis, full, along: null };
       }
       updateOutline(part.outline, true);
     } else {
@@ -364,7 +365,13 @@ export async function mountGltfScene(
           p.gap.along = along;
           p.outline.pairs = along ? p.gap.axis : p.gap.full;
           p.outline.mid = along;
+          // along its length the joint is one more plate edge: amber, as thin as the others;
+          // end on, the glue: warm white
           p.gap.edge.linewidth = along ? 1.4 : 2.5;
+          p.gap.edge.toneMapped = !along ? false : true;
+          p.gap.edge.needsUpdate = true;
+          p.gap.edgeEntry.glow = !along;
+          if (along) p.gap.edge.color.copy(AMBER);
           updateOutline(p.outline, true);
         }
         const m = p.gap.fill.m;
