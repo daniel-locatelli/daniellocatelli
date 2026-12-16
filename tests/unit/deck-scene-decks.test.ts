@@ -5,7 +5,9 @@ import { join, dirname, basename } from "node:path";
 import { pathToFileURL } from "node:url";
 import { extractSlidesFromMdx } from "../../src/lib/vite-presentation-slides.ts";
 import { checkSceneRefs } from "../../src/lib/deck-scene/refs.ts";
-import type { SceneState } from "../../src/lib/deck-scene/types.ts";
+import { glbClips, readGlbJson } from "../../src/lib/deck-scene/gltf-markers.ts";
+import type { AnySceneState, DeckSceneDef } from "../../src/lib/deck-scene/types.ts";
+import { isGltfDef } from "../../src/lib/deck-scene/types.ts";
 
 function findDecks(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -26,13 +28,20 @@ test("every scene slide resolves against its deck's scene.ts", async () => {
     const key = basename(dirname(file)).replace(/^_/, "");
     const defPath = join("src/components/decks", key, "scene.ts");
     assert.ok(existsSync(defPath), `${file}: scene slides but no ${defPath}`);
-    const def = (await import(pathToFileURL(defPath).href)).default;
+    const def = (await import(pathToFileURL(defPath).href)).default as DeckSceneDef;
+    let clips;
+    if (isGltfDef(def)) {
+      const glb = join("public", def.src);
+      assert.ok(existsSync(glb), `${defPath}: ${glb} does not exist`);
+      clips = glbClips(readGlbJson(readFileSync(glb)));
+    }
     const issues = checkSceneRefs(
       def,
       scenes.map((s) => ({
         slide: `${file}:${s.line}`,
-        scene: s.config.scene as SceneState,
+        scene: s.config.scene as AnySceneState,
       })),
+      clips,
     );
     assert.deepEqual(issues, [], issues.join("\n"));
     checked++;

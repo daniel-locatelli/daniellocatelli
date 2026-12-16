@@ -1,8 +1,9 @@
-import type { SceneDef } from "./types";
+import type { DeckSceneDef } from "./types";
+import { isGltfDef } from "./types";
 import { parseSceneAttr, checkSceneRefs } from "./refs";
 import type { SceneHandle } from "./runtime";
 
-const defs = import.meta.glob<{ default: SceneDef }>("/src/components/decks/*/scene.ts");
+const defs = import.meta.glob<{ default: DeckSceneDef }>("/src/components/decks/*/scene.ts");
 
 export function initDeckScene(): void {
   const deckEl = document.getElementById("deck");
@@ -33,29 +34,40 @@ export function initDeckScene(): void {
     const state = parseSceneAttr((slide as HTMLElement | null)?.dataset.scene);
     container.classList.toggle("is-hidden", !state);
     if (state && handle) handle.setState(state, { instant });
+    else if (handle) handle.pause(); // hidden: an invisible scene would still cost every frame
   };
   document.addEventListener("deck:slidechange", (e) => {
     show((e as CustomEvent<{ slide: HTMLElement }>).detail.slide, false);
   });
 
-  Promise.all([loader(), import("./runtime")])
-    .then(async ([mod, runtime]) => {
+  loader()
+    .then(async (mod) => {
       const def = mod.default;
-      if (import.meta.env.DEV) {
-        const states = slides.flatMap((s, i) => {
-          const scene = parseSceneAttr(s.dataset.scene);
-          return scene ? [{ slide: s.dataset.slideId ?? `slide ${i + 1}`, scene }] : [];
-        });
+      const states = slides.flatMap((s, i) => {
+        const scene = parseSceneAttr(s.dataset.scene);
+        return scene ? [{ slide: s.dataset.slideId ?? `slide ${i + 1}`, scene }] : [];
+      });
+      // A glTF deck's markers are known once its file loads, so it is checked after mounting.
+      if (import.meta.env.DEV && !isGltfDef(def)) {
         for (const issue of checkSceneRefs(def, states)) console.warn(`[deck-scene] ${key}: ${issue}`);
       }
       document.body.insertBefore(container, document.body.firstChild);
+      const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
       try {
-        handle = await runtime.mountScene(container, def, {
-          reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
-        });
+        if (isGltfDef(def)) {
+          const runtime = await import("./gltf-runtime");
+          const h = await runtime.mountGltfScene(container, def, { reducedMotion });
+          if (import.meta.env.DEV) {
+            for (const issue of checkSceneRefs(def, states, h.clips)) console.warn(`[deck-scene] ${key}: ${issue}`);
+          }
+          handle = h;
+        } else {
+          const runtime = await import("./runtime");
+          handle = await runtime.mountScene(container, def, { reducedMotion });
+        }
       } catch (err) {
         container.remove();
-        console.warn("[deck-scene] WebGL unavailable, slides stay static", err);
+        console.warn("[deck-scene] WebGL or the scene file unavailable, slides stay static", err);
         return;
       }
       document.body.classList.add("has-scene");

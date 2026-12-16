@@ -90,7 +90,7 @@ The full field set:
 | `chapter` | string | no | | Set on the slide that opens a chapter; the chapter's display title. |
 | `chapterId` | string | with `chapter` | | Stable chapter handle `c-xxxx`; never changes when the chapter is renamed. |
 | `prompt` | string | no | | Draft request for Claude ("what goes here"). Removed when its chapter is sent. Never rendered. |
-| `scene` | object | no | | 3D scene state: `view`, `lit`, `links`. Needs the deck's `scene.ts`. See [scene slides](#scene-slides-3d). |
+| `scene` | object | no | | 3D scene state: `view`, `lit`, `links` (device scene) or `clip`, `to` (glTF scene). Needs the deck's `scene.ts`. See [scene slides](#scene-slides-3d). |
 
 `notes:` renders as a `position: fixed` overlay and does not compete with the slide's centered content.
 
@@ -406,6 +406,36 @@ device or link its `scene.ts` does not have, and the dev console warns about the
 same. With reduced motion the states switch without tweening. `three` loads
 only on decks that have scene slides. The runtime is in `src/lib/deck-scene/`;
 `_scene-demo` is the fixture deck.
+
+### A baked glTF scene
+
+A deck can instead play one `.glb` made outside the site (for example in
+Python). Its `scene.ts` points at the file:
+
+```ts
+import type { GltfSceneDef } from "@/lib/deck-scene/types";
+export default { kind: "gltf", src: "/presentations/<deck>/scene.glb" } satisfies GltfSceneDef;
+```
+
+A slide names a marker on a clip:
+
+```yaml
+---
+title: Folded
+scene: { clip: main, to: folded }
+---
+```
+
+Moving to the marker right after the current one plays the clip between them;
+any other forward move sets the marker before the target and plays the last
+segment; moving back sets the marker at once. A deck uses one kind of scene:
+`view` on a glTF deck, or `clip` on a device deck, fails `pnpm test:unit`, as do
+unknown clips and markers (read from the `.glb`). The file format (markers and
+fade curves in the clip's `extras`, material hints `plate`, `dome`, `slit`,
+`layer`, `layer-fill` on nodes, `outline: "all"` on a plate that keeps the edges it shares
+with a slit, outlines drawn by the player) is in
+`docs/superpowers/specs/2026-12-15-deck-gltf-scene-design.md`. `_gltf-demo` is
+the fixture deck; `scripts/make-gltf-scene-fixture.ts` writes its file.
 
 ## Credit lines
 

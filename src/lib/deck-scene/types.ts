@@ -1,12 +1,13 @@
 export type Vec3 = [number, number, number];
 
 /** Stand-in shape, used until (or instead of) the device's model loads. */
-export type DeviceKind = "laptop" | "mini" | "drive" | "phone" | "cloud";
+/** `point` draws nothing: an open end for a link (its label, e.g. "…", marks where it goes). */
+export type DeviceKind = "laptop" | "mini" | "drive" | "phone" | "cloud" | "point";
 
 export interface SceneDevice {
   id: string;
-  /** Generic on-screen name; never a hostname. */
-  label: string;
+  /** Generic on-screen name; never a hostname. Leave out for a device another one's label covers (the second drive). */
+  label?: string;
   kind: DeviceKind;
   position: Vec3;
   /** Rotation about the vertical axis, radians. */
@@ -18,6 +19,10 @@ export interface SceneDevice {
   /** Extra rotation applied to the model before fitting, radians (fixes exports
    *  that lie on their back or face away). */
   modelRotation?: Vec3;
+  /** Put the label midway between this device and another one (a label shared by two drives). */
+  labelBetween?: string;
+  /** A logo drawn flat on the device's top, in its edge colour. */
+  logo?: "apple";
 }
 
 export interface SceneLink {
@@ -27,6 +32,11 @@ export interface SceneLink {
   /** Slides may light a whole group by naming it in `links`. */
   group?: string;
   label?: string;
+  /**
+   * One packet bouncing between the two devices, out and back (a request and
+   * its answer), in place of the stream of packets flowing from `from` to `to`.
+   */
+  pingPong?: boolean;
 }
 
 /**
@@ -67,3 +77,28 @@ export interface SceneState {
   lit?: string[] | "all";
   links?: string[] | "all";
 }
+
+/**
+ * A deck whose scene is one baked .glb: slides name a marker on a clip
+ * (`scene: { clip: main, to: folded }`). See
+ * docs/superpowers/specs/2026-12-15-deck-gltf-scene-design.md.
+ */
+export interface GltfSceneDef {
+  kind: "gltf";
+  /** URL under /public, e.g. /presentations/<deck>/scene.glb. */
+  src: string;
+}
+
+export interface GltfSceneState {
+  clip: string;
+  to: string;
+}
+
+/** What a deck's scene.ts exports. */
+export type DeckSceneDef = SceneDef | GltfSceneDef;
+/** What a slide's `scene:` holds, for either kind of deck. */
+export type AnySceneState = SceneState | GltfSceneState;
+
+export const isGltfDef = (d: DeckSceneDef): d is GltfSceneDef => (d as GltfSceneDef).kind === "gltf";
+export const isGltfState = (s: AnySceneState): s is GltfSceneState =>
+  typeof (s as GltfSceneState).clip === "string";

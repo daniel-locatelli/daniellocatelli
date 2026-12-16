@@ -430,20 +430,39 @@ function validateImagesArray(
 }
 
 const SCENE_KEYS = ["view", "lit", "links"] as const;
+const GLTF_SCENE_KEYS = ["clip", "to"] as const;
 
-// `scene:` names a state of the deck's 3D scene (src/components/decks/<deck>/scene.ts).
-// Ids are checked against that file by tests/unit/deck-scene-decks.test.ts and
-// the dev console, since the plugin does not load it.
+// `scene:` names a state of the deck's 3D scene (src/components/decks/<deck>/scene.ts):
+// a device scene's view (`view`, `lit`, `links`) or a marker on a glTF clip
+// (`clip`, `to`), never a mix. Ids are checked against the deck's scene (and its
+// .glb) by tests/unit/deck-scene-decks.test.ts and the dev console, since the
+// plugin does not load them.
 function validateSceneBlock(block: unknown, push: (message: string) => void): void {
   if (!block || typeof block !== "object" || Array.isArray(block)) {
-    push(`scene: must be an object with a 'view' field, e.g. scene: { view: overview }.`);
+    push(`scene: must be an object, e.g. scene: { view: overview } or scene: { clip: main, to: folded }.`);
     return;
   }
   const obj = block as Record<string, unknown>;
-  for (const key of Object.keys(obj)) {
-    if (!(SCENE_KEYS as readonly string[]).includes(key)) {
-      push(`scene: unknown field '${key}'. Allowed: ${SCENE_KEYS.join(", ")}.`);
+  const keys = Object.keys(obj);
+  const device = keys.some((k) => (SCENE_KEYS as readonly string[]).includes(k));
+  const gltf = keys.some((k) => (GLTF_SCENE_KEYS as readonly string[]).includes(k));
+  if (device && gltf) {
+    push(`scene: mixes a device view (${SCENE_KEYS.join(", ")}) with a glTF marker (${GLTF_SCENE_KEYS.join(", ")}). Use one.`);
+    return;
+  }
+  const allowed: readonly string[] = gltf ? GLTF_SCENE_KEYS : SCENE_KEYS;
+  for (const key of keys) {
+    if (!allowed.includes(key)) {
+      push(`scene: unknown field '${key}'. Allowed: ${allowed.join(", ")}.`);
     }
+  }
+  if (gltf) {
+    for (const key of GLTF_SCENE_KEYS) {
+      if (typeof obj[key] !== "string" || obj[key] === "") {
+        push(`scene: '${key}' is required with a glTF scene, e.g. scene: { clip: main, to: folded }.`);
+      }
+    }
+    return;
   }
   if (typeof obj.view !== "string" || obj.view === "") {
     push(`scene: 'view' is required and must be a view name from the deck's scene.ts.`);

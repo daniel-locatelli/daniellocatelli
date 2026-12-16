@@ -5,10 +5,12 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
-import type { SceneDef, SceneState } from "./types";
+import type { AnySceneState, SceneDef } from "./types";
+import { isGltfState } from "./types";
 import { resolveState } from "./refs";
 import {
   addEdges,
+  buildLogo,
   buildCable,
   buildStandIn,
   buildTable,
@@ -20,7 +22,9 @@ import {
 } from "./builders";
 
 export interface SceneHandle {
-  setState(state: SceneState, opts?: { instant?: boolean }): void;
+  setState(state: AnySceneState, opts?: { instant?: boolean }): void;
+  /** Stop rendering while no slide shows the scene; the next setState resumes. */
+  pause(): void;
   destroy(): void;
 }
 
@@ -38,6 +42,10 @@ interface Item {
   k: number; // 0 dim .. 1 lit, the displayed value
   label?: HTMLElement;
   anchor: THREE.Vector3;
+  /** Where the label sits, when not over `anchor`. */
+  labelAnchor?: THREE.Vector3;
+  /** A `point` device: its label continues the link that ends there, instead of floating above. */
+  atEnd?: boolean;
 }
 interface DeviceItem extends Item {
   shell: THREE.MeshStandardMaterial;
@@ -50,6 +58,23 @@ interface CableItem {
 }
 interface LinkItem extends Item {
   material: THREE.ShaderMaterial;
+  /** Fully drawn on the last frame: its packets are already travelling. */
+  flowing: boolean;
+}
+
+/** About a 1080p screen rendered at 1.25x: what the scene was tuned to hold at full frame rate. */
+const PIXEL_BUDGET = 1920 * 1080 * 1.25 * 1.25;
+
+/**
+ * Render scale for a canvas of w x h CSS pixels: 1.25x the device pixels (at most 2x), lowered
+ * until the frame fits PIXEL_BUDGET, but never below 1x (below that the edges blur). A 1440p
+ * or 4K screen otherwise rendered 2 to 4 times the pixels, with bloom on top, and the
+ * animation stuttered.
+ */
+export function renderRatio(w: number, h: number, dpr = window.devicePixelRatio): number {
+  const want = Math.min(Math.max(dpr, 1) * 1.25, 2);
+  const fit = Math.sqrt(PIXEL_BUDGET / Math.max(1, w * h));
+  return Math.max(1, Math.min(want, fit));
 }
 
 async function loadModel(loader: GLTFLoader, url: string): Promise<THREE.Object3D | null> {
@@ -73,7 +98,8 @@ export async function mountScene(
   // Render 1.25x the screen's pixels and let the browser scale down: the many
   // fine edges (keys, fillets) stair-step at 1x even with MSAA. More than this
   // (with 8x MSAA) dropped frames and made the link packets jump.
-  renderer.setPixelRatio(Math.min(Math.max(window.devicePixelRatio, 1) * 1.25, 2));
+  // The ratio is set per size in resize(): on a large or high-DPI screen the
+  // pixel count is capped (see renderRatio), or the frame rate drops.
   renderer.setClearColor(BG, 1);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -138,11 +164,24 @@ export async function mountScene(
       object.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(object);
       objects.set(d.id, object);
+      if (d.logo) {
+        // On the top face, centred, a quarter of the device's footprint across.
+        const logo = buildLogo(d.logo, edge, Math.min(box.max.x - box.min.x, box.max.z - box.min.z) * 0.25);
+        logo.position.set((box.min.x + box.max.x) / 2, box.max.y + 0.004, (box.min.z + box.max.z) / 2);
+        logo.rotation.y = d.rotationY ?? 0;
+        scene.add(logo);
+      }
       const anchor = new THREE.Vector3(d.position[0], box.max.y, d.position[2]);
-      if (d.kind === "cloud") anchor.y = d.position[1];
-      devices.set(d.id, { k: 0, shell, edge, anchor, label: makeLabel(d.label, "is-device") });
+      if (d.kind === "cloud" || d.kind === "point") anchor.y = d.position[1];
+      devices.set(d.id, { k: 0, shell, edge, anchor, atEnd: d.kind === "point", label: d.label ? makeLabel(d.label, "is-device") : undefined });
     }),
   );
+  for (const d of def.devices) {
+    const self = devices.get(d.id);
+    const other = d.labelBetween ? devices.get(d.labelBetween) : undefined;
+    // Midway, and lower than a single device's label: it names the pair, not either one.
+    if (self && other) self.labelAnchor = self.anchor.clone().lerp(other.anchor, 0.5).setY(Math.max(self.anchor.y, other.anchor.y) - 0.5);
+  }
 
   const links = new Map<string, LinkItem>();
   for (const l of def.links) {
@@ -150,12 +189,13 @@ export async function mountScene(
     const b = devices.get(l.to);
     if (!a || !b) continue;
     const curve = linkCurve(a.anchor, b.anchor);
-    const material = makeLinkMaterial(GREEN.clone());
+    const material = makeLinkMaterial(GREEN.clone(), l.pingPong);
     const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 128, 0.022, 6, false), material);
     tube.renderOrder = 2;
     scene.add(tube);
     links.set(l.id, {
       k: 0,
+      flowing: false,
       material,
       anchor: curve.getPoint(0.5),
       label: l.label ? makeLabel(l.label, "is-link") : undefined,
@@ -210,10 +250,13 @@ export async function mountScene(
     const v = new THREE.Vector3();
     const place = (item: Item, lift: number) => {
       if (!item.label) return;
-      v.copy(item.anchor);
-      v.y += lift;
+      v.copy(item.labelAnchor ?? item.anchor);
+      if (!item.atEnd) v.y += lift;
       v.project(camera);
-      item.label.style.transform = `translate(-50%, -100%) translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px)`;
+      const x = ((v.x + 1) / 2) * w;
+      const y = ((1 - v.y) / 2) * h;
+      // An open end's label sits on the end itself, just past it to the left (the only open end leaves the desk leftwards); -80% puts the dots, which sit on the baseline, level with it.
+      item.label.style.transform = item.atEnd ? `translate(-100%, -80%) translate(${x - 1}px, ${y}px)` : `translate(-50%, -100%) translate(${x}px, ${y}px)`;
     };
     for (const d of devices.values()) place(d, 0.9);
     for (const l of links.values()) place(l, 0.25);
@@ -221,7 +264,15 @@ export async function mountScene(
 
   const renderOnce = (now: number) => {
     const time = opts.reducedMotion ? 0.3 : now / 1000;
-    for (const l of links.values()) l.material.uniforms.uTime.value = time;
+    for (const l of links.values()) {
+      const u = l.material.uniforms;
+      u.uTime.value = time;
+      // Restart a link's packet clock each time it finishes drawing; with
+      // reduced motion the whole packet train shows at once, standing still.
+      const drawn = u.uDraw.value >= 0.999;
+      if (drawn && !l.flowing) u.uStart.value = opts.reducedMotion ? -100 : time;
+      l.flowing = drawn;
+    }
     composer.render();
     projectLabels();
   };
@@ -238,8 +289,9 @@ export async function mountScene(
     renderOnce(now);
     if (tweening || (anyLitLink && !opts.reducedMotion)) raf = requestAnimationFrame(frame);
   };
+  let paused = false;
   const kick = () => {
-    if (!raf) raf = requestAnimationFrame(frame);
+    if (!raf && !paused) raf = requestAnimationFrame(frame);
   };
 
   const snapshot = () => ({
@@ -252,6 +304,9 @@ export async function mountScene(
   const resize = () => {
     const w = container.clientWidth;
     const h = container.clientHeight;
+    const ratio = renderRatio(w, h);
+    renderer.setPixelRatio(ratio);
+    composer.setPixelRatio(ratio);
     renderer.setSize(w, h, false);
     composer.setSize(w, h);
     bloom.resolution.set(w, h);
@@ -269,8 +324,10 @@ export async function mountScene(
   let first = true;
   return {
     setState(state, o) {
+      if (isGltfState(state)) return; // a glTF state on a device deck: checkSceneRefs reports it
       const r = resolveState(def, state);
       if (!r.view) return;
+      paused = false;
       from = snapshot(); // a running tween is replaced from the displayed values
       to = {
         pos: new THREE.Vector3(...r.view.position),
@@ -290,6 +347,12 @@ export async function mountScene(
       }
       tweenStart = performance.now();
       kick();
+    },
+    pause() {
+      // The canvas fades out over 0.5 s; let it fade, then stop drawing.
+      paused = true;
+      cancelAnimationFrame(raf);
+      raf = 0;
     },
     destroy() {
       cancelAnimationFrame(raf);

@@ -108,12 +108,12 @@ export default function deckEditor(): AstroIntegration {
   return {
     name: "deck-editor",
     hooks: {
-      "astro:config:setup": ({ command, config, injectScript, updateConfig }) => {
+      "astro:config:setup": ({ command, config, updateConfig }) => {
         const problem = presentBuildProblem(command, process.env.DECK_INCLUDE_DRAFTS, config.outDir, config.root);
         if (problem) throw new Error(problem);
         if (command === "build" && process.env.DECK_INCLUDE_DRAFTS === "1") updateConfig({ vite: { plugins: [noDeployPointer()] } });
         if (command !== "dev") return;
-        injectScript("page", 'import "/src/lib/deck-editor/main.ts";');
+        // The editor UI is imported by src/layouts/Slides.astro in dev (not injectScript("page"), which dev reloads dropped).
         const root = process.env.DECK_ROOT ?? fileURLToPath(config.root);
         updateConfig({
           vite: {
