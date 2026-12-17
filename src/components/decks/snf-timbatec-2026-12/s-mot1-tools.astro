@@ -1,0 +1,95 @@
+---
+// Motivation: the tools people use today to make planar hexagonal plates,
+// shown by their own icons, straight on the dark slide: the NGon and ABxM
+// images are recoloured to the slide's light ink so they read on black.
+import { Image } from "astro:assets";
+import ChapterKicker from "./s-chapter-kicker.astro";
+import kangaroo from "@/assets/content/teaching/snf-timbatec-2026-12/s-mot1-kangaroo.svg";
+import weaverbird from "@/assets/content/teaching/snf-timbatec-2026-12/s-mot1-weaverbird-soft.svg";
+import ngon from "@/assets/content/teaching/snf-timbatec-2026-12/s-mot1-ngon-mesh.png";
+import abxm from "@/assets/content/teaching/snf-timbatec-2026-12/s-mot1-abxm-light.png";
+
+interface Props {
+  kicker?: string;
+  title: string;
+}
+const { kicker, title } = Astro.props;
+
+const tools = [
+  { img: kangaroo, name: "Kangaroo", author: "Daniel Piker", alt: "Kangaroo logo: an orange kangaroo." },
+  { img: weaverbird, name: "Weaverbird", author: "Giulio Piacentino", alt: "Weaverbird logo: a meshed sea-urchin shell." },
+  { img: ngon, name: "NGon", author: "Petras Vestartas", alt: "NGon icon: a hexagon-meshed bunny." },
+  { img: abxm, name: "ABxM", author: "Long Nguyen et al., ICD", alt: "ABxM logo." },
+];
+---
+
+<div class="mot1-frame">
+  <ChapterKicker kicker={kicker} class="mot1-head">
+    <h2>{title}</h2>
+  </ChapterKicker>
+  <div class="mot1-row">
+    {tools.map((t) => (
+      <figure class="mot1-tool">
+        <div class="mot1-tile">
+          <Image src={t.img} alt={t.alt} widths={[256, 512]} sizes="12vw" loading="eager" />
+        </div>
+        <figcaption>{t.name}<span class="mot1-author">{t.author}</span></figcaption>
+      </figure>
+    ))}
+  </div>
+</div>
+
+<style is:global>
+  section.slide:has(> .mot1-frame) > div.z-20 {
+    display: none;
+  }
+  #deck .mot1-frame { position: absolute; inset: 0; z-index: 10; container-type: size; font-family: "Poppins", sans-serif; }
+  #deck .mot1-head h2 {
+    font-weight: 700;
+    font-size: min(1.9cqw, 3.2cqh);
+    line-height: 1.14;
+    letter-spacing: -0.01em;
+    color: #f2efe9;
+    margin: 0;
+  }
+  #deck .mot1-row {
+    position: absolute;
+    left: 12cqw;
+    right: 12cqw;
+    top: 21cqh;
+    bottom: 7cqh;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  #deck .mot1-tool {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2.2cqh;
+  }
+  #deck .mot1-tile {
+    width: 12cqw;
+    aspect-ratio: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #deck .mot1-tile img { width: 100%; height: 100%; object-fit: contain; }
+  #deck .mot1-tile img[alt="ABxM logo."] { width: 70%; height: 70%; }
+  #deck .mot1-tool figcaption {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5cqh;
+    font-weight: 600;
+    font-size: min(1.2cqw, 2.1cqh);
+    color: #f2efe9;
+  }
+  #deck .mot1-author {
+    font-weight: 400;
+    font-size: min(0.95cqw, 1.7cqh);
+    color: rgba(242, 239, 233, 0.6);
+  }
+</style>
