@@ -1,0 +1,161 @@
+---
+// s-mor2: the shell grown on s-mor1 (s-mor1-growth.ts), shown as plates.
+// Each triangle of the grown mesh becomes a planar plate, inset toward its
+// centre to leave a joint and given a thickness, drawn from a fixed camera.
+// Static: the growth runs once off the critical path (bounded, time-sliced)
+// and the result is drawn; nothing animates.
+import SceneHead from "./s-scene-head.astro";
+
+interface Props {
+  kicker: string;
+  title: string;
+}
+const { kicker, title } = Astro.props;
+---
+
+<canvas class="mor2-canvas" data-mor2-plates aria-label="A shell grown from a few triangles, standing on three supports, built from triangular plates"></canvas>
+<SceneHead kicker={kicker} title={title} />
+
+<script>
+  import { GrowingShell } from "./s-mor1-growth";
+
+  const AMBER = "224,164,88";
+  const ELEV = (26 * Math.PI) / 180;
+  const THETA = -0.5;
+  const GAP = 0.16; // the share of each plate's size left as a joint
+  const THICK = 0.09;
+
+  type P3 = [number, number, number];
+
+  function setup(canvas: HTMLCanvasElement) {
+    const slide = canvas.closest("section") as HTMLElement | null;
+    const ctx = canvas.getContext("2d")!;
+    let shell: GrowingShell | null = null;
+    let busy = false;
+
+    const grow = (then: () => void) => {
+      if (shell?.settled) return then();
+      if (busy) return;
+      busy = true;
+      const s = new GrowingShell();
+      const chunk = () => {
+        const t0 = performance.now();
+        while (!s.settled && performance.now() - t0 < 6) s.step();
+        if (s.settled) {
+          shell = s;
+          busy = false;
+          then();
+        } else setTimeout(chunk, 0);
+      };
+      setTimeout(chunk, 0);
+    };
+
+    const draw = () => {
+      if (!shell) return;
+      const r = canvas.getBoundingClientRect();
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      const W = (canvas.width = Math.max(1, Math.round(r.width * dpr)));
+      const H = (canvas.height = Math.max(1, Math.round(r.height * dpr)));
+      ctx.clearRect(0, 0, W, H);
+      const ct = Math.cos(THETA);
+      const st = Math.sin(THETA);
+      const ce = Math.cos(ELEV);
+      const se = Math.sin(ELEV);
+      const proj = ([x, y, z]: P3) => {
+        const yr = st * x + ct * y;
+        return [ct * x - st * y, -(z * ce + yr * se), -yr * ce + z * se];
+      };
+
+      // Plates: each triangle inset toward its centroid, top face plus an
+      // underside offset along the face normal
+      type Poly = { pts: number[][]; depth: number; shade: number; edge: number };
+      const polys: Poly[] = [];
+      for (const t of shell.tris) {
+        const V = t.map((i) => shell!.p[i]) as P3[];
+        const c = [0, 1, 2].map((k) => (V[0][k] + V[1][k] + V[2][k]) / 3);
+        const u = [0, 1, 2].map((k) => V[1][k] - V[0][k]);
+        const v = [0, 1, 2].map((k) => V[2][k] - V[0][k]);
+        let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+        const nl = Math.hypot(n[0], n[1], n[2]) || 1;
+        n = n.map((x) => x / nl);
+        if (n[2] < 0) n = n.map((x) => -x);
+        const top = V.map((p) => [0, 1, 2].map((k) => c[k] + (p[k] - c[k]) * (1 - GAP)) as P3);
+        const bot = top.map((p) => [0, 1, 2].map((k) => p[k] - n[k] * THICK) as P3);
+        const light = Math.abs(n[0] * 0.35 - n[1] * 0.45 + n[2] * 0.82);
+        const pt = top.map(proj);
+        const pb = bot.map(proj);
+        for (let k = 0; k < 3; k++) {
+          const j = (k + 1) % 3;
+          const quad = [pt[k], pt[j], pb[j], pb[k]];
+          polys.push({ pts: quad, depth: quad.reduce((s, q) => s + q[2], 0) / 4 - 0.01, shade: 0.35 * light, edge: 0.35 });
+        }
+        polys.push({ pts: pb, depth: pb.reduce((s, q) => s + q[2], 0) / 3 - 0.02, shade: 0.12, edge: 0.25 });
+        polys.push({ pts: pt, depth: pt.reduce((s, q) => s + q[2], 0) / 3, shade: 0.12 + 0.5 * light, edge: 0.9 });
+      }
+      polys.sort((a, b) => a.depth - b.depth);
+
+      // Fixed framing on the grown shell
+      let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+      for (const [i, p] of shell.p.entries()) {
+        if (shell.dead[i]) continue;
+        const [x, y] = proj(p);
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+        y0 = Math.min(y0, y);
+        y1 = Math.max(y1, y);
+      }
+      const s = Math.min((0.62 * W) / (x1 - x0), (0.7 * H) / (y1 - y0));
+      const X = (x: number) => W * 0.56 + (x - (x0 + x1) / 2) * s;
+      const Y = (y: number) => H * 0.56 + (y - (y0 + y1) / 2) * s;
+
+      ctx.lineJoin = "round";
+      ctx.lineWidth = Math.max(0.6, s * 0.012);
+      for (const q of polys) {
+        ctx.beginPath();
+        q.pts.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y))));
+        ctx.closePath();
+        ctx.fillStyle = "#0e0c09";
+        ctx.fill();
+        ctx.fillStyle = `rgba(${AMBER},${q.shade.toFixed(3)})`;
+        ctx.fill();
+        ctx.strokeStyle = `rgba(${AMBER},${q.edge})`;
+        ctx.stroke();
+      }
+      // Supports
+      const rr = Math.max(6, s * 0.2);
+      ctx.fillStyle = `rgb(${AMBER})`;
+      for (const i of shell.anchors) {
+        const [px, py] = proj(shell.p[i]);
+        const x = X(px);
+        const y = Y(py);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - rr * 0.7, y + rr * 1.1);
+        ctx.lineTo(x + rr * 0.7, y + rr * 1.1);
+        ctx.closePath();
+        ctx.fill();
+      }
+    };
+
+    new ResizeObserver(() => draw()).observe(canvas);
+    document.addEventListener("deck:slidechange", (e) => {
+      if ((e as CustomEvent).detail?.slide === slide) grow(draw);
+    });
+    if (!slide || slide.classList.contains("is-active")) grow(draw);
+    else setTimeout(() => grow(draw), 2500);
+  }
+
+  document.querySelectorAll<HTMLCanvasElement>("canvas[data-mor2-plates]").forEach(setup);
+</script>
+
+<style is:global>
+  #deck .mor2-canvas {
+    position: absolute;
+    left: 14%;
+    top: 6%;
+    width: 84%;
+    height: 92%;
+    display: block;
+    z-index: 5;
+  }
+</style>

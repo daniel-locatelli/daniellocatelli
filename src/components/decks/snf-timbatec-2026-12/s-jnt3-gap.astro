@@ -1,14 +1,29 @@
 ---
 // s-jnt3: one statement in large type, the hand-over to the joint tests.
+import ChapterKicker from "./s-chapter-kicker.astro";
+
+interface Props {
+  /** The chapter kicker, e.g. "06 Joint". */
+  kicker?: string;
+}
+const { kicker } = Astro.props;
 ---
 
-<div class="jnt3-frame">
-  <p class="jnt3-kicker">Joint · the gap</p>
-  <h2 class="jnt3-big">No source tests a rigid glued CLT joint <em>at an angle.</em></h2>
-  <p class="jnt3-small">How rigid the glued joints are, and at which angle, is the question of the joint tests.</p>
+<div class="jnt3-outer">
+  <ChapterKicker kicker={kicker} />
+  <div class="jnt3-frame">
+    <h2 class="jnt3-big">No source tests a rigid glued CLT joint <em>at an angle.</em></h2>
+  </div>
 </div>
 
 <style is:global>
+  /* Unpadded full-slide frame for the chapter kicker; the padded frame inside sets the statement */
+  #deck .jnt3-outer {
+    position: absolute;
+    inset: 0;
+    z-index: 11;
+    container-type: size;
+  }
   #deck .jnt3-frame {
     position: absolute;
     inset: 0;
@@ -19,15 +34,6 @@
     justify-content: center;
     padding: 0 12cqw;
     gap: 4cqh;
-  }
-  #deck .jnt3-kicker {
-    margin: 0;
-    font-family: "Montserrat", sans-serif;
-    font-weight: 400;
-    text-transform: uppercase;
-    letter-spacing: 0.28em;
-    font-size: min(0.95cqw, 1.7cqh);
-    color: #e0a458;
   }
   #deck .jnt3-big {
     margin: 0;

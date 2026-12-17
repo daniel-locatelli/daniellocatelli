@@ -1,7 +1,8 @@
 ---
 // Slide s-cls1: back to the opening question (s-ask1), now with the angle
 // study's bands (studies/2026-12-angle-study, in progress) drawn beneath it,
-// and the three open questions. β is the angle between two plates, 180° flat.
+// and the three open questions as a word or two each (minimal deck: Daniel
+// talks to the slide). β is the angle between two plates, 180° flat.
 // Sizes are container units of the frame, so the slide keeps its proportions.
 interface Props {
   kicker: string;
@@ -27,21 +28,17 @@ const glyph = (b: number) => {
   return `M${(x - dx).toFixed(1)},${(y + dy).toFixed(1)} L${x},${y} L${(x + dx).toFixed(1)},${(y + dy).toFixed(1)}`;
 };
 
-const open = [
-  { h: "Fabrication", p: "Large prefabricated pieces, assembled on site?" },
-  { h: "Nesting and packing", p: "How will nesting and packing be done?" },
-  { h: "Gluing at an angle", p: "How is the slit sealed, and the plates held, while the resin cures?" },
-];
+const open = ["Prefabrication", "Nesting", "Gluing at an angle"];
+import ChapterKicker from "./s-chapter-kicker.astro";
 ---
 
 <div class="cl-frame">
-  <div class="cl-head">
-    <h3>{kicker}</h3>
+  <ChapterKicker kicker={kicker} class="cl-head">
     <h2>{question}</h2>
-  </div>
+  </ChapterKicker>
 
   <figure class="cl-band">
-    <svg viewBox="0 0 1200 210" role="img" aria-label="Angle bands from the angle study, in progress. Fitted plate shells: 150 to 180 degrees. Constructed folded plate structures and creased shells: from 180 degrees down past 90 degrees, set by the crease height.">
+    <svg viewBox="0 0 1200 210" role="img" aria-label="Angle bands from the angle study, in progress, for the angle between two plates, 180 degrees flat. Fitted plate shells: 150 to 180 degrees. Constructed folded plate structures: from 180 degrees down past 90 degrees, set by the crease height.">
       <defs>
         <linearGradient id="cl-fade" x1={bx(180)} x2={bx(45)} gradientUnits="userSpaceOnUse">
           <stop offset="0" stop-color="#e0a458" stop-opacity="0.95" />
@@ -52,15 +49,11 @@ const open = [
 
       {ticks.map((b) => <path class="cl-glyph" d={glyph(b)} />)}
 
-      <text class="cl-row" x="0" y="92">Fitted</text>
-      <text class="cl-rowsub" x="0" y="112">plate shells</text>
+      <text class="cl-row" x="0" y="94">Fitted</text>
       <rect class="cl-bar" x={bx(180)} y="80" width={bx(150) - bx(180)} height="16" rx="8" />
-      <text class="cl-val" x={bx(150) + 16} y="94">150 to 180°</text>
 
-      <text class="cl-row" x="0" y="146">Constructed</text>
-      <text class="cl-rowsub" x="0" y="166">folded plate structures</text>
+      <text class="cl-row" x="0" y="148">Constructed</text>
       <rect x={bx(180)} y="134" width={bx(45) - bx(180)} height="16" rx="8" fill="url(#cl-fade)" />
-      <text class="cl-val" x={bx(60)} y="124" text-anchor="middle">set by the crease height</text>
 
       {ticks.map((b) => (
         <g>
@@ -69,17 +62,12 @@ const open = [
         </g>
       ))}
     </svg>
-    <figcaption><span class="cl-pill">In progress</span>Angle study · β between two plates, 180° is flat</figcaption>
+    <figcaption><span class="cl-pill">In progress</span></figcaption>
   </figure>
 
   <div class="cl-open">
     {
-      open.map((o) => (
-        <div>
-          <b>{o.h}</b>
-          <p>{o.p}</p>
-        </div>
-      ))
+      open.map((o) => <b>{o}</b>)
     }
   </div>
 </div>
@@ -97,21 +85,7 @@ const open = [
       radial-gradient(70% 90% at 80% 50%, rgba(224, 164, 88, 0.06) 0%, transparent 70%),
       radial-gradient(120% 130% at 18% 22%, #171310 0%, #0e0c09 58%);
   }
-  #deck .cl-head {
-    position: absolute;
-    top: 9cqh;
-    left: 12cqw;
-    right: 10cqw;
-  }
-  #deck .cl-head h3 {
-    font-family: "Montserrat", sans-serif;
-    font-weight: 400;
-    text-transform: uppercase;
-    letter-spacing: 0.28em;
-    font-size: min(1cqw, 1.78cqh);
-    color: #e0a458;
-    margin: 0 0 1.6em 0;
-  }
+  #deck .cl-head { right: 10cqw; }
   #deck .cl-head h2 {
     font-family: "Poppins", sans-serif;
     font-weight: 200;
@@ -126,9 +100,9 @@ const open = [
   }
   #deck .cl-band {
     position: absolute;
-    top: 43cqh;
+    top: 40cqh;
     left: 12cqw;
-    width: min(76cqw, 135cqh);
+    width: min(80cqw, 160cqh);
     margin: 0;
   }
   #deck .cl-band svg {
@@ -150,19 +124,9 @@ const open = [
     font-weight: 600;
     fill: #f2efe9;
   }
-  #deck .cl-band .cl-rowsub {
-    font-size: 15px;
-    font-weight: 300;
-    fill: #a49e92;
-  }
   #deck .cl-band .cl-bar {
     fill: #e0a458;
     fill-opacity: 0.95;
-  }
-  #deck .cl-band .cl-val {
-    font-size: 16px;
-    font-weight: 300;
-    fill: #f2efe9;
   }
   #deck .cl-band .cl-tick {
     stroke: rgba(242, 239, 233, 0.14);
@@ -203,28 +167,14 @@ const open = [
     position: absolute;
     left: 12cqw;
     right: 10cqw;
-    bottom: 7cqh;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 2.4cqw;
+    bottom: 8cqh;
+    display: flex;
+    gap: 5cqw;
     font-family: "Poppins", sans-serif;
   }
-  #deck .cl-open > div {
-    border-top: 1px solid rgba(224, 164, 88, 0.55);
-    padding-top: 1.6cqh;
-  }
   #deck .cl-open b {
-    display: block;
     font-weight: 600;
-    font-size: min(1.4cqw, 2.5cqh);
+    font-size: min(1.6cqw, 2.85cqh);
     color: #f2efe9;
-    margin-bottom: 0.5em;
-  }
-  #deck .cl-open p {
-    margin: 0;
-    font-weight: 300;
-    font-size: min(1.15cqw, 2.05cqh);
-    line-height: 1.45;
-    color: #a49e92;
   }
 </style>

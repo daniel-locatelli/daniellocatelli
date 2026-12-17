@@ -4,19 +4,21 @@
 // strip starts flat on the left and its crease amplitude grows to the right,
 // so the drawing reads "from flat to folded". Every plate is planar: the
 // fold lines run straight into depth and each plate spans two of them.
+// The plates are CLT: three lamellae, shown on the cut edges. The front
+// shows empty-solid-empty, the left end solid-empty-solid: the cross gluing.
 interface Props {
   kicker: string;
   title: string;
-  subtitle: string;
+  subtitle?: string;
 }
 const { kicker, title, subtitle } = Astro.props;
 
 const N = 18; // plates across
 const W = 1500; // footprint width
 const L = 360; // depth along the folds
-const T = 9; // drawn plate thickness on the front edge
+const T = 16; // plate thickness, about 1:22 of the plate length along the folds, so the three layers read
+const LAYERS = 3; // lamellae, outer ones along the folds
 const AMAX = 120; // full crease amplitude (peak to valley)
-const SEG = 6; // depth segments, for painter's order
 
 const smooth = (t: number) => {
   const u = Math.min(1, Math.max(0, (t - 0.18) / 0.62));
@@ -32,75 +34,114 @@ const proj = (x: number, y: number, z: number) => {
   const u = x * Math.cos(a) + y * Math.sin(a);
   const d = -x * Math.sin(a) + y * Math.cos(a); // depth, larger = further
   const v = z * Math.cos(e) + d * Math.sin(e);
-  return { X: u, Y: -v, D: d * Math.cos(e) - z * Math.sin(e) };
+  return { X: u, Y: -v };
 };
+const f = (p: { X: number; Y: number }) => `${p.X.toFixed(1)},${p.Y.toFixed(1)}`;
 
-type Face = { pts: { X: number; Y: number }[]; depth: number; edges: string; crease: [boolean, boolean]; lit: number };
-const isCrease = (i: number) => Math.abs(zs[i]) > 4;
+// At this view every plate faces the viewer (no plate is steeper than the
+// line of sight), so no plate hides another: the fills need no depth
+// order, and every edge is drawn once, whole, after all the fills, in one
+// solid colour. (Drawing each fold line per depth segment, under the next
+// segment's fill, made the lines look dashed and two-toned.)
+type Face = { pts: string; lit: number };
 const faces: Face[] = [];
 for (let i = 0; i < N; i++) {
   const slope = (zs[i + 1] - zs[i]) / (xs[i + 1] - xs[i]);
   // Plates tilted toward the light read a touch brighter.
   const lit = 0.5 + 0.5 * Math.tanh(-slope * 2);
-  for (let s = 0; s < SEG; s++) {
-    const y0 = (s / SEG) * L;
-    const y1 = ((s + 1) / SEG) * L;
-    const q = [
-      proj(xs[i], y0, zs[i]),
-      proj(xs[i + 1], y0, zs[i + 1]),
-      proj(xs[i + 1], y1, zs[i + 1]),
-      proj(xs[i], y1, zs[i]),
-    ];
-    const f = (p: { X: number; Y: number }) => `${p.X.toFixed(1)},${p.Y.toFixed(1)}`;
-    // Edge path: the two fold lines, plus the back edge on the last segment.
-    let edges = `M${f(q[0])} L${f(q[3])} M${f(q[1])} L${f(q[2])}`;
-    if (s === SEG - 1) edges += ` M${f(q[3])} L${f(q[2])}`;
-    faces.push({ pts: q, depth: q.reduce((m, p) => m + p.D, 0) / 4, edges, crease: [isCrease(i), isCrease(i + 1)], lit });
-  }
+  const q = [proj(xs[i], 0, zs[i]), proj(xs[i + 1], 0, zs[i + 1]), proj(xs[i + 1], L, zs[i + 1]), proj(xs[i], L, zs[i])];
+  faces.push({ pts: q.map(f).join(" "), lit });
 }
-faces.sort((p, q) => q.depth - p.depth);
+// The fold lines into depth, and the back edge.
+const folds = xs.map((x, i) => `M${f(proj(x, 0, zs[i]))} L${f(proj(x, L, zs[i]))}`).join(" ");
+const back = xs.map((x, i) => f(proj(x, L, zs[i]))).join(" ");
 
-// The front edge, with its thickness, is drawn on top.
-const P = (x: number, y: number, z: number) => {
-  const p = proj(x, y, z);
-  return `${p.X.toFixed(1)},${p.Y.toFixed(1)}`;
-};
-const front = xs.map((x, i) => P(x, 0, zs[i])).join(" ");
-const frontLow = xs.map((x, i) => P(x, 0, zs[i] - T)).join(" ");
-
-const all = xs.flatMap((x, i) => [proj(x, 0, zs[i] - T), proj(x, L, zs[i])]);
+// The cut edges, with the lamellae. Each plate's front edge (y = 0) and
+// the left end (x = 0) are the faces the viewer sees. Depths into the
+// plate are taken square to each plate (its normal in the x-z section),
+// mitred at the folds, so steep plates keep their full thickness.
+const t = T / LAYERS;
+const nrm = Array.from({ length: N }, (_, i) => {
+  const dx = xs[i + 1] - xs[i];
+  const dz = zs[i + 1] - zs[i];
+  const l = Math.hypot(dx, dz);
+  return [dz / l, -dx / l]; // into the plate (down)
+});
+/** The section line at depth d below the top face: [x, z] per fold. */
+const off = (d: number) =>
+  xs.map((x, i) => {
+    const a0 = nrm[Math.max(0, i - 1)];
+    const a1 = nrm[Math.min(N - 1, i)];
+    const k = d / (1 + a0[0] * a1[0] + a0[1] * a1[1]);
+    return [x + k * (a0[0] + a1[0]), zs[i] + k * (a0[1] + a1[1])];
+  });
+const line = (d: number) => off(d).map(([x, z]) => f(proj(x, 0, z)));
+const front = line(0).join(" ");
+const frontBand = `${front} ${line(T).reverse().join(" ")}`;
+// The layers alternate filled and empty, so the fill edges mark the layer
+// joints; no joint lines are drawn (amber joint lines merged with the
+// amber fill and made the filled layer read wider than the empty ones).
+// The edge above the top layer is drawn at 1.2 px against 0.6 px below
+// the bottom one; TOPC moves the joint under the top layer down by the
+// extra half stroke (about 0.3 px at 1920 wide) so the three layers read
+// equal. The geometry is otherwise three equal lamellae of T / 3.
+const TOPC = 0.35;
+// Front: empty-solid-empty.
+const midBand = `${line(t + TOPC).join(" ")} ${line(2 * t).reverse().join(" ")}`;
+// The left end shows the cross gluing the other way round:
+// solid-empty-solid.
+const leftQuad = (d0: number, d1: number) =>
+  [proj(0, 0, zs[0] - d0), proj(0, L, zs[0] - d0), proj(0, L, zs[0] - d1), proj(0, 0, zs[0] - d1)].map(f).join(" ");
+// Here the outer layers are the filled ones and the amber edge lines merge
+// with them, so the top fill gives up the whole extra stroke (LEFTC),
+// measured so the three bands read equal at 1920 wide.
+const LEFTC = 0.95;
+const leftOuter = [leftQuad(0, t - LEFTC), leftQuad(2 * t, T)];
+const leftBand = [proj(0, 0, zs[0]), proj(0, L, zs[0]), proj(0, L, zs[0] - T), proj(0, 0, zs[0] - T)].map(f).join(" ");
+// Bottom edge and the plate joints on the cut edges.
+const bottom = off(T);
+let cutEdges = "M" + line(T).join(" L");
+cutEdges += ` M${f(proj(0, L, zs[0]))} L${f(proj(0, L, zs[0] - T))} L${f(proj(0, 0, zs[0] - T))}`;
+xs.forEach((x, i) => (cutEdges += ` M${f(proj(x, 0, zs[i]))} L${f(proj(bottom[i][0], 0, bottom[i][1]))}`));
+// Every drawn corner, so the view box (and the centring) fits the ink.
+const all = [
+  ...bottom.map(([x, z]) => proj(x, 0, z)),
+  ...xs.flatMap((x, i) => [proj(x, 0, zs[i]), proj(x, L, zs[i])]),
+  proj(0, L, zs[0] - T),
+  proj(0, 0, zs[0] - T),
+];
 const pad = 20;
 const minX = Math.min(...all.map((p) => p.X)) - pad;
 const maxX = Math.max(...all.map((p) => p.X)) + pad;
 const minY = Math.min(...all.map((p) => p.Y)) - pad;
 const maxY = Math.max(...all.map((p) => p.Y)) + pad;
 const vb = `${minX.toFixed(0)} ${minY.toFixed(0)} ${(maxX - minX).toFixed(0)} ${(maxY - minY).toFixed(0)}`;
-// Opaque fills, so plates in front hide the lines behind them.
+// Opaque fills, a touch of amber in the ground colour.
 const shade = (lit: number) => {
   const k = 0.05 + 0.09 * lit;
   const mix = (bg: number, fg: number) => Math.round(bg + (fg - bg) * k);
   return `rgb(${mix(16, 224)},${mix(13, 164)},${mix(10, 88)})`;
 };
-const pts = (f: Face) => f.pts.map((p) => `${p.X.toFixed(1)},${p.Y.toFixed(1)}`).join(" ");
 ---
 
 <div class="sc-cover">
-  <svg class="sc-draw" viewBox={vb} preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
-    {
-      faces.map((f) => (
-        <g class="sc-face">
-          <polygon points={pts(f)} style={`fill:${shade(f.lit)};stroke:${shade(f.lit)}`} />
-          <path class:list={["sc-fold", { "sc-crease": f.crease[0] || f.crease[1] }]} d={f.edges} />
-        </g>
-      ))
-    }
-    <polygon class="sc-edge" points={`${front} ${frontLow.split(" ").reverse().join(" ")}`} />
-    <polyline class="sc-front" points={front} />
-  </svg>
   <div class="sc-text">
     <h3>{kicker}</h3>
     <h1>{title}</h1>
-    <h2>{subtitle}</h2>
+    {subtitle && <h2>{subtitle}</h2>}
+  </div>
+  <div class="sc-stage">
+    <svg class="sc-draw" viewBox={vb} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      {faces.map((fc) => <polygon class="sc-plate" points={fc.pts} style={`fill:${shade(fc.lit)};stroke:${shade(fc.lit)}`} />)}
+      <path class="sc-fold" d={folds} />
+      <polyline class="sc-fold" points={back} />
+      <polygon class="sc-cut" points={frontBand} />
+      <polygon class="sc-cut" points={leftBand} />
+      <polygon class="sc-mid" points={midBand} />
+      {leftOuter.map((q) => <polygon class="sc-mid" points={q} />)}
+      <path class="sc-side" d={cutEdges} />
+      <polyline class="sc-front" points={front} />
+    </svg>
   </div>
 </div>
 
@@ -119,15 +160,16 @@ const pts = (f: Face) => f.pts.map((p) => `${p.X.toFixed(1)},${p.Y.toFixed(1)}`)
     inset: 0;
     z-index: 10;
     overflow: hidden;
+    /* Title block on top, the drawing centred in the space left below. */
+    display: flex;
+    flex-direction: column;
     background:
       radial-gradient(60% 70% at 72% 78%, rgba(224, 164, 88, 0.08) 0%, transparent 70%),
       radial-gradient(120% 130% at 18% 22%, #171310 0%, #0e0c09 58%);
   }
   .sc-text {
-    position: absolute;
-    top: clamp(4rem, 13vh, 8rem);
-    left: clamp(4rem, 12vw, 14rem);
-    right: clamp(2.5rem, 8vw, 9rem);
+    flex: none;
+    margin: clamp(4rem, 13vh, 8rem) clamp(2.5rem, 8vw, 9rem) 0 clamp(4rem, 12vw, 14rem);
     text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.9);
   }
   .sc-text h3 {
@@ -157,41 +199,58 @@ const pts = (f: Face) => f.pts.map((p) => `${p.X.toFixed(1)},${p.Y.toFixed(1)}`)
     color: var(--ink);
     margin: 0;
   }
+  .sc-stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(2rem, 6vh, 4rem) clamp(1.5rem, 4vw, 5rem);
+  }
   .sc-draw {
-    position: absolute;
-    right: clamp(1.5rem, 4vw, 5rem);
-    bottom: clamp(2rem, 7vh, 5rem);
     width: min(84vw, 150vh);
-    height: auto;
+    height: 100%;
     max-height: 52vh;
     overflow: visible;
   }
-  .sc-face polygon {
+  .sc-plate {
     stroke-width: 1;
     stroke-linejoin: round;
     vector-effect: non-scaling-stroke;
   }
+  /* Every edge in the same solid amber (no transparency, no glow), so it
+     reads the same over every plate. */
   .sc-fold {
     fill: none;
     stroke: var(--amber);
-    stroke-width: 1;
-    stroke-opacity: 0.35;
+    stroke-width: 1.2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
     vector-effect: non-scaling-stroke;
   }
-  .sc-crease {
-    stroke-width: 1.4;
-    stroke-opacity: 0.85;
-  }
-  .sc-edge {
-    fill: rgba(224, 164, 88, 0.16);
+  /* The CLT edge: the outer layers dark, the middle (cross) layer solid
+     amber mixed into the ground (no transparency); thin amber outlines. */
+  .sc-cut {
+    fill: #1d1811;
     stroke: none;
+  }
+  .sc-mid {
+    fill: #6f5232;
+    stroke: none;
+  }
+  .sc-side {
+    fill: none;
+    stroke: var(--amber);
+    stroke-width: 0.6;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
   }
   .sc-front {
     fill: none;
     stroke: var(--amber);
-    stroke-width: 2;
+    stroke-width: 1.2;
     stroke-linejoin: round;
     vector-effect: non-scaling-stroke;
-    filter: drop-shadow(0 0 6px rgba(224, 164, 88, 0.55));
   }
 </style>

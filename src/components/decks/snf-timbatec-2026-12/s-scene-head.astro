@@ -1,0 +1,43 @@
+---
+// Kicker and title over a 3D scene slide (s-val*, s-mor2): a transparent
+// frame, so the scene shows, with the chapter kicker and the statement at
+// the same place as on every other slide. Replaces the generic title box.
+import ChapterKicker from "./s-chapter-kicker.astro";
+
+interface Props {
+  /** The chapter kicker, e.g. "05 Tessellation". */
+  kicker: string;
+  title: string;
+}
+const { kicker, title } = Astro.props;
+---
+
+<div class="sh-frame">
+  <ChapterKicker kicker={kicker} class="sh-head">
+    <h2>{title}</h2>
+  </ChapterKicker>
+</div>
+
+<style is:global>
+  section.slide:has(> .sh-frame) > div.z-20 {
+    display: none;
+  }
+  #deck .sh-frame {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    container-type: size;
+    pointer-events: none;
+  }
+  #deck .sh-head h2 {
+    font-family: "Poppins", sans-serif;
+    font-weight: 700;
+    font-size: min(1.9cqw, 3.2cqh);
+    line-height: 1.14;
+    letter-spacing: -0.01em;
+    color: #f2efe9;
+    margin: 0;
+    text-wrap: balance;
+    text-shadow: 0 1px 12px rgba(14, 12, 9, 0.8);
+  }
+</style>

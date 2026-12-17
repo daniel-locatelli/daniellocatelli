@@ -1,85 +1,208 @@
 ---
-// s-mor1: the coral differential-growth canopy as the reference for the
-// evolved route. Kicker + statement top-left in the phd-progress-2026-11 look
-// (amber accent on a dark slide), the looping video on the right, a caption
-// and the Menges citation at the bottom.
-import SlideVideo from "@/components/slides/SlideVideo.astro";
+// s-mor1: our own growing shell (s-mor1-growth.ts), drawn on a canvas in the
+// deck's amber line style from a fixed camera: one triangle, a vertex on
+// each of three supports, grows new vertices and springs up into a shell.
+// It restarts each time the slide becomes active, holds when grown, and with
+// reduced motion shows the grown shell still. All loops are bounded.
+import ChapterKicker from "./s-chapter-kicker.astro";
+
+interface Props {
+  /** The chapter kicker, e.g. "08 Joint". */
+  kicker?: string;
+}
+const { kicker } = Astro.props;
 ---
 
 <div class="mor1-frame">
-  <div class="mor1-head">
-    <h3>Evolved · the reference</h3>
+  <canvas class="mor1-canvas" data-mor1-growth aria-label="A flat triangle mesh pinned at three points grows new vertices and rises into a shell"></canvas>
+  <ChapterKicker kicker={kicker} class="mor1-head">
     <h2>Local rules,<br /><em>global form</em></h2>
-    <p class="mor1-cap">Each node follows local rules.<br />The canopy is what they add up to.</p>
-  </div>
-  <p class="mor1-foot">
-    <span>Differential growth in corals · ITECH, University of Stuttgart, 2020 · Chen, Locatelli, Daley, Toth</span>
-    <span>Morphogenetic design: <a href="https://doi.org/10.1088/1748-3182/7/1/015003">Menges (2012), Bioinspiration &amp; Biomimetics 7</a></span>
-  </p>
+  </ChapterKicker>
 </div>
-<SlideVideo
-  src="/media/research/differential-growth-in-corals/morphogenetic_-design-system_720p.mp4"
-  muted
-  blur={false}
-  width="62%"
-  x="64%"
-  y="50%"
-/>
+
+<script>
+  import { GrowingShell } from "./s-mor1-growth";
+
+  const AMBER = "224,164,88";
+  const BG = "#0e0c09";
+  const ELEV = (24 * Math.PI) / 180;
+  const THETA = -0.5;
+  const BOX = [2.6, 2.6, 3.8]; // half widths in x, y and the height the shell grows into
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function setup(canvas: HTMLCanvasElement) {
+    const slide = canvas.closest("section") as HTMLElement | null;
+    const ctx = canvas.getContext("2d")!;
+    let shell = new GrowingShell();
+    const theta = THETA;
+    let raf = 0;
+    let view = { s: 0, cx: 0, cy: 0 };
+
+    const size = () => {
+      const r = canvas.getBoundingClientRect();
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.round(r.width * dpr));
+      canvas.height = Math.max(1, Math.round(r.height * dpr));
+      view.s = 0;
+    };
+
+    const draw = () => {
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+      const ct = Math.cos(theta);
+      const st = Math.sin(theta);
+      const ce = Math.cos(ELEV);
+      const se = Math.sin(ELEV);
+      // Project: orbit about z, then look down at ELEV
+      const pr = shell.p.map(([x, y, z]) => {
+        const xr = ct * x - st * y;
+        const yr = st * x + ct * y;
+        return [xr, -(z * ce + yr * se), -yr * ce + z * se];
+      });
+      // Fixed camera: framed once on a fixed world box that holds the grown shell
+      if (view.s === 0) {
+        let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+        for (const x of [-BOX[0], BOX[0]])
+          for (const y of [-BOX[1], BOX[1]])
+            for (const z of [0, BOX[2]]) {
+              const px = ct * x - st * y;
+              const py = -(z * ce + (st * x + ct * y) * se);
+              x0 = Math.min(x0, px);
+              x1 = Math.max(x1, px);
+              y0 = Math.min(y0, py);
+              y1 = Math.max(y1, py);
+            }
+        view = { s: Math.min((0.86 * W) / (x1 - x0), (0.86 * H) / (y1 - y0)), cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+      }
+      const X = (x: number) => W / 2 + (x - view.cx) * view.s;
+      const Y = (y: number) => H * 0.52 + (y - view.cy) * view.s;
+
+      // Faces back to front, shaded by their normal
+      const faces = shell.tris.map((t) => {
+        const [A, B, C] = t.map((i) => shell.p[i]);
+        const u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]];
+        const v = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+        const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+        const l = Math.hypot(n[0], n[1], n[2]) || 1;
+        const light = Math.abs((n[0] * 0.3 + n[1] * -0.4 + n[2] * 0.87) / l);
+        return { t, d: (pr[t[0]][2] + pr[t[1]][2] + pr[t[2]][2]) / 3, light };
+      });
+      faces.sort((a, b) => a.d - b.d);
+      const lw = Math.max(0.6, view.s * 0.025);
+      ctx.lineJoin = "round";
+      for (const f of faces) {
+        const [a, b, c] = f.t;
+        ctx.beginPath();
+        ctx.moveTo(X(pr[a][0]), Y(pr[a][1]));
+        ctx.lineTo(X(pr[b][0]), Y(pr[b][1]));
+        ctx.lineTo(X(pr[c][0]), Y(pr[c][1]));
+        ctx.closePath();
+        ctx.fillStyle = BG;
+        ctx.fill();
+        ctx.fillStyle = `rgba(${AMBER},${(0.06 + 0.22 * f.light).toFixed(3)})`;
+        ctx.fill();
+        ctx.strokeStyle = `rgba(${AMBER},0.75)`;
+        ctx.lineWidth = lw;
+        ctx.stroke();
+      }
+      // Anchors: solid amber triangles at the supports
+      const r = Math.max(5, view.s * 0.22);
+      ctx.fillStyle = `rgb(${AMBER})`;
+      for (const i of shell.anchors) {
+        const x = X(pr[i][0]);
+        const y = Y(pr[i][1]);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - r * 0.7, y + r * 1.1);
+        ctx.lineTo(x + r * 0.7, y + r * 1.1);
+        ctx.closePath();
+        ctx.fill();
+      }
+    };
+
+    const frame = () => {
+      if (!canvas.isConnected) return stop();
+      shell.step();
+      draw();
+      raf = requestAnimationFrame(frame);
+    };
+    // Grow to the end off the critical path: at most ~6 ms of steps per
+    // timeout, so the main thread never blocks. A newer start/stop cancels it.
+    let token = 0;
+    const precompute = (then: () => void) => {
+      const mine = ++token;
+      const chunk = () => {
+        if (mine !== token) return;
+        const t0 = performance.now();
+        while (!shell.settled && performance.now() - t0 < 6) shell.step();
+        if (shell.settled) then();
+        else setTimeout(chunk, 0);
+      };
+      setTimeout(chunk, 0);
+    };
+    const stop = () => {
+      cancelAnimationFrame(raf);
+      raf = 0;
+      token++;
+    };
+    const start = () => {
+      stop();
+      shell = new GrowingShell();
+      view.s = 0;
+      size();
+      if (reduced) {
+        precompute(draw);
+        return;
+      }
+      raf = requestAnimationFrame(frame);
+    };
+
+    new ResizeObserver(() => {
+      size();
+      draw();
+    }).observe(canvas);
+    document.addEventListener("deck:slidechange", (e) => {
+      const active = (e as CustomEvent).detail?.slide === slide;
+      if (active) start();
+      else stop();
+    });
+    if (!slide || slide.classList.contains("is-active")) start();
+    else {
+      // Not on screen yet: show the grown shell, so overview and print are not empty
+      setTimeout(() => {
+        if (raf) return;
+        size();
+        precompute(draw);
+      }, 1500);
+    }
+  }
+
+  document.querySelectorAll<HTMLCanvasElement>("canvas[data-mor1-growth]").forEach(setup);
+</script>
 
 <style is:global>
   #deck .mor1-frame {
     position: absolute;
     inset: 0;
-    z-index: 11;
+    z-index: 10;
     container-type: size;
-    pointer-events: none;
   }
-  #deck .mor1-head {
+  #deck .mor1-canvas {
     position: absolute;
-    top: 11cqh;
-    left: 8cqw;
-    width: 30cqw;
-  }
-  #deck .mor1-head h3 {
-    font-family: "Montserrat", sans-serif;
-    font-weight: 400;
-    text-transform: uppercase;
-    letter-spacing: 0.28em;
-    font-size: min(0.95cqw, 1.7cqh);
-    color: #e0a458;
-    margin: 0 0 1.2em 0;
+    inset: 4cqh 3cqw 2cqh 22cqw;
+    width: 75cqw;
+    height: 94cqh;
+    display: block;
   }
   #deck .mor1-head h2 {
     font-family: "Poppins", sans-serif;
     font-weight: 700;
-    font-size: min(3.2cqw, 5.4cqh);
+    font-size: min(1.9cqw, 3.2cqh);
     line-height: 1.12;
     letter-spacing: -0.01em;
     color: #f2efe9;
     margin: 0;
   }
   #deck .mor1-head h2 em { font-style: normal; color: #e0a458; }
-  #deck .mor1-cap {
-    margin: 2.2em 0 0 0;
-    font-family: "Poppins", sans-serif;
-    font-weight: 300;
-    font-size: min(1.2cqw, 2.1cqh);
-    line-height: 1.55;
-    color: #a49e92;
-  }
-  #deck .mor1-foot {
-    position: absolute;
-    left: 8cqw;
-    bottom: 6cqh;
-    margin: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.4em;
-    font-family: "Poppins", sans-serif;
-    font-weight: 300;
-    font-size: min(0.85cqw, 1.5cqh);
-    color: #a49e92;
-    pointer-events: auto;
-  }
-  #deck .mor1-foot a { color: #e0a458; text-decoration: none; border-bottom: 1px solid rgba(224, 164, 88, 0.4); }
 </style>

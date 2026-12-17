@@ -1,89 +1,111 @@
 ---
 // Geometry is a plane: global form along x (the reference surface), crease
-// amplitude along y. The bottom row draws four reference surfaces smooth;
-// the dome column rises through three crease amplitudes, made by offsetting
-// the vertices alternately along the normal (Oval et al. 2024, p. 47).
-import { domeQuads, draw, gridQuads, type Quad, type View } from "./s-geo1-mesh";
+// amplitude along y. Every column is one reference surface, smooth at the
+// bottom and creased at 1:40, 1:10 and 1:5 of the span above it, made by
+// offsetting the vertices alternately along the normal (Oval et al. 2024,
+// p. 47). The free-form is the relaxed vault of phd-progress-2026-11 slide 5:
+// a form-found vault over a square plan, anchored on two parallel sides,
+// whose crests and troughs run from free side to free side and fade out at
+// the anchored sides.
+import { domeQuads, draw, gridQuads, type Quad, type Surface, type View } from "./s-geo1-mesh";
 
 const W = 1280;
-const H = 550;
+const H = 690;
 const ox = 170; // y axis
-const oy = 490; // x axis
+const oy = 620; // x axis
 const view: View = { az: -32, el: 26 };
-const cols = [330, 580, 830, 1080];
-const rows = [425, 305, 185, 65];
-const cw = 190;
-const ch = 92;
-
-const barrel = gridQuads((u, v) => {
-  const t = ((u - 0.5) * 2 * Math.PI) / 3;
-  return [Math.sin(t), (v - 0.5) * 2.4, Math.cos(t) - 0.5];
-}, 8, 6);
-const syn = gridQuads((u, v) => {
-  const x = 2 * u - 1;
-  const y = 2 * v - 1;
-  return [x, y, 0.5 * (2 - x * x - y * y) * 0.5];
-}, 7, 7);
-const hypar = gridQuads((u, v) => {
-  const x = 2 * u - 1;
-  const y = 2 * v - 1;
-  return [x, y, 0.42 * (x * x - y * y)];
-}, 7, 7);
-
-// Dome: a cap of 60 degrees, span 2 sin 60. Crease height = ratio x span,
-// so each vertex moves by half of it, out on even meridians, in on odd
-// ones, growing from the crown to the springing line.
-const theta = Math.PI / 3;
-const span = 2 * Math.sin(theta);
-const dome = (ratio: number): Quad[] =>
-  domeQuads(5, 18, theta, (i, j) => (j % 2 ? -1 : 1) * (i / 5) * (ratio * span) / 2);
+const cols = [300, 512, 724, 936, 1148];
+const rows = [535, 385, 235, 85];
+const cw = 188;
+const ch = 122;
 
 const amps = [
   { label: "1:40", ratio: 1 / 40 },
   { label: "1:10", ratio: 1 / 10 },
   { label: "1:5", ratio: 1 / 5 },
 ];
-// One scale for the whole dome column, set by the deepest crease
-const domeScale = draw(dome(1 / 5), view, 0, 0, cw, ch).scale;
+const ratios = [0, ...amps.map((a) => a.ratio)];
+const sign = (k: number) => (k % 2 ? -1 : 1);
 
-const base = [
-  { name: "Barrel", d: draw(barrel, view, cols[0], rows[0], cw, ch) },
-  { name: "Dome", d: draw(dome(0), view, cols[1], rows[0], cw, ch, domeScale) },
-  { name: "Synclastic shell", d: draw(syn, view, cols[2], rows[0], cw, ch) },
-  { name: "Hypar", d: draw(hypar, view, cols[3], rows[0], cw, ch) },
-];
-const creased = amps.map((a, k) => ({ ...a, d: draw(dome(a.ratio), view, cols[1], rows[k + 1], cw, ch, domeScale) }));
-const empty = [0, 2, 3].flatMap((c) => [1, 2, 3].map((r) => [cols[c], rows[r]]));
+// Grid surfaces: crease height = ratio x span, so each vertex moves by half
+// of it, out and in on alternate grid lines across the first direction.
+const grid = (f: Surface, nu: number, nv: number, span: number, fade: (i: number) => number = () => 1) =>
+  (ratio: number): Quad[] => gridQuads(f, nu, nv, (i) => sign(i) * fade(i) * (ratio * span) / 2);
+
+const barrel = grid((u, v) => {
+  const t = ((u - 0.5) * 2 * Math.PI) / 3;
+  return [Math.sin(t), (v - 0.5) * 2.4, Math.cos(t) - 0.5];
+}, 10, 6, 2 * Math.sin(Math.PI / 3));
+
+// Dome: a cap of 60 degrees; creases along alternate meridians, growing
+// from the crown to the springing line.
+const theta = Math.PI / 3;
+const domeSpan = 2 * Math.sin(theta);
+const dome = (ratio: number): Quad[] =>
+  domeQuads(5, 18, theta, (i, j) => sign(j) * (i / 5) * (ratio * domeSpan) / 2);
+
+const syn = grid((u, v) => {
+  const x = 2 * u - 1;
+  const y = 2 * v - 1;
+  return [x, y, 0.5 * (2 - x * x - y * y) * 0.5];
+}, 10, 8, 2);
+
+const hypar = grid((u, v) => {
+  const x = 2 * u - 1;
+  const y = 2 * v - 1;
+  return [x, y, 0.42 * (x * x - y * y)];
+}, 10, 8, 2);
+
+// Free-form: anchored along x = -1 and x = 1, free along y = -1 and y = 1.
+// The vault sags toward its free edges and draws them in on plan.
+const NU = 12;
+const freeform = grid(
+  (u, v) => {
+    const x = 2 * u - 1;
+    const y = 2 * v - 1;
+    const arch = Math.cos((Math.PI * x) / 2);
+    return [x, y * (1 - 0.16 * arch), 0.95 * arch * (1 - 0.32 * y * y)];
+  },
+  NU,
+  8,
+  2,
+  (i) => Math.sin((Math.PI * i) / NU),
+);
+
+const columns = [
+  { name: "Barrel", make: barrel },
+  { name: "Dome", make: dome },
+  { name: "Synclastic shell", make: syn },
+  { name: "Hypar", make: hypar },
+  { name: "Free-form", make: freeform },
+].map((c, k) => {
+  // One scale per column, set by the deepest crease
+  const scale = draw(c.make(1 / 5), view, 0, 0, cw, ch).scale;
+  return { name: c.name, cells: ratios.map((r, j) => draw(c.make(r), view, cols[k], rows[j], cw, ch, scale).faces) };
+});
 ---
 
 <figure class="sg-fig">
-  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="A plane of line drawings. Along the bottom, four smooth reference surfaces: barrel, dome, synclastic shell and hypar. Up the dome column, the same dome with creases alternating out and in along its meridians, at crease heights of 1 to 40, 1 to 10 and 1 to 5 of the span.">
+  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="A plane of line drawings. Along the bottom, five smooth reference surfaces: barrel, dome, synclastic shell, hypar and a free-form vault anchored on two sides. Up each column, the same surface with creases alternating out and in, at crease heights of 1 to 40, 1 to 10 and 1 to 5 of the span.">
     <defs>
       <marker id="sg1-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
         <path d="M0,1 L9,5 L0,9" fill="none" stroke="#a49e92" stroke-width="1.5" />
       </marker>
     </defs>
 
-    <!-- the dome column, lit faintly -->
-    <rect x={cols[1] - 118} y="8" width="236" height={oy - 14} rx="10" fill="rgba(224, 164, 88, 0.05)" stroke="rgba(224, 164, 88, 0.22)" />
-
     <path class="sg-axis" d={`M${ox},${oy} H${W - 10}`} marker-end="url(#sg1-arrow)" />
     <path class="sg-axis" d={`M${ox},${oy} V6`} marker-end="url(#sg1-arrow)" />
     <text class="sg-cap" x={W - 10} y={oy + 50} text-anchor="end" font-size="14">Global form · reference surface</text>
-    <text class="sg-cap" x={ox - 118} y={245} text-anchor="middle" font-size="14" transform={`rotate(-90 ${ox - 118} 245)`}>Crease amplitude</text>
+    <text class="sg-cap" x={ox - 118} y={oy / 2} text-anchor="middle" font-size="14" transform={`rotate(-90 ${ox - 118} ${oy / 2})`}>Crease amplitude</text>
 
-    {empty.map(([x, y]) => <path d={`M${x - 5},${y} h10 M${x},${y - 5} v10`} stroke="rgba(164, 158, 146, 0.45)" stroke-width="1.2" />)}
-
-    {base.map((b, k) => (
-      <g class="sg-mesh">{b.d.faces.map((f) => <polygon points={f} />)}</g>
-      <text class:list={{ "sg-ink": k !== 1, "sg-amber": k === 1 }} x={cols[k]} y={oy + 26} text-anchor="middle" font-size="19">{b.name}</text>
+    {columns.map((c, k) => (
+      <g>
+        {c.cells.map((faces) => <g class="sg-mesh">{faces.map((f) => <polygon points={f} />)}</g>)}
+        <text class="sg-ink" x={cols[k]} y={oy + 26} text-anchor="middle" font-size="19">{c.name}</text>
+      </g>
     ))}
     <text x={ox - 16} y={rows[0] + 6} text-anchor="end" font-size="17">smooth</text>
-
-    {creased.map((c, k) => (
-      <g class="sg-mesh">{c.d.faces.map((f) => <polygon points={f} />)}</g>
-      <text x={ox - 16} y={rows[k + 1] + 6} text-anchor="end" font-size="17">{c.label}</text>
-    ))}
+    {amps.map((a, k) => <text x={ox - 16} y={rows[k + 1] + 6} text-anchor="end" font-size="17">{a.label}</text>)}
     <text x={ox - 16} y={rows[3] + 30} text-anchor="end" font-size="13">of span</text>
   </svg>
 </figure>

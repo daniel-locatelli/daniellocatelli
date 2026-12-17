@@ -1,113 +1,79 @@
 ---
 // Load transfer: a spectrum from in-plane action (Groenewolt 2023, p. 226)
 // to slab, plate and truss action together (Engel 2001, p. 219), and below
-// it a schematic curve redrawn after Bigas and Gardner (2024, p. 8): the
-// maximum deflection of an 11 m timber vault against creasing amplitude,
-// lowest near 250 mm. The curve's shape is schematic: no values on y.
-const W = 1280;
-const H = 560;
+// it the real graph: Bigas and Gardner (2024), Figure 8 on p. 8, maximum
+// deflection and shell mass against the amplitude of corrugation, 0 to 100 %
+// (0 to 500 mm). Cropped at 400 dpi from the IASS 2024 paper PDF, unchanged.
+import { Image } from "astro:assets";
+import fig8 from "@/assets/content/teaching/snf-timbatec-2026-12/s-ldt1-bigas-gardner-2024-fig8.png";
 
-// Spectrum
+const W = 1280;
+const H = 90;
 const sx0 = 40;
 const sx1 = 1240;
-const sy = 40;
-
-// Chart
-const cx0 = 110;
-const cx1 = 660;
-const cy0 = 250; // top
-const cy1 = 500; // x axis
-const xOf = (mm: number) => cx0 + ((cx1 - cx0) * mm) / 500;
-// a convex trace, high at 0, lowest near 250, rising again towards 500
-const yOf = (mm: number) => {
-  const t = (mm - 250) / 250;
-  const v = t < 0 ? 0.92 * t * t : 0.55 * t * t;
-  return cy1 - 40 - (cy1 - cy0 - 60) * (0.08 + v);
-};
-const curve = Array.from({ length: 51 }, (_, i) => {
-  const mm = i * 10;
-  return `${i ? "L" : "M"}${xOf(mm).toFixed(1)},${yOf(mm).toFixed(1)}`;
-}).join(" ");
+const sy = 14;
 ---
 
-<figure class="sg-fig l1-fig">
-  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Top: a spectrum from in-plane action, where planar elements transfer loads mainly through shear and compression, to slab, plate and truss action together. Bottom: a schematic curve of maximum deflection against creasing amplitude from 0 to 500 millimetres for an 11 metre timber vault; the deflection falls to its lowest near 250 millimetres and rises again beyond.">
+<div class="l1">
+  <svg class="l1-spec" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="A spectrum from in-plane action to slab, plate and truss action">
     <defs>
       <linearGradient id="l1-grad" gradientUnits="userSpaceOnUse" x1={sx0} y1={sy} x2={sx1} y2={sy}>
         <stop offset="0" stop-color="#e0a458" />
         <stop offset="1" stop-color="#f2efe9" />
       </linearGradient>
-      <marker id="l1-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-        <path d="M0,1 L9,5 L0,9" fill="none" stroke="#a49e92" stroke-width="1.5" />
-      </marker>
     </defs>
-
-    <!-- spectrum -->
     <line x1={sx0} y1={sy} x2={sx1} y2={sy} stroke="url(#l1-grad)" stroke-width="3" />
     <circle cx={sx0} cy={sy} r="7" fill="#e0a458" />
     <circle cx={sx1} cy={sy} r="7" fill="#f2efe9" />
-    <text class="sg-amber" x={sx0} y={sy + 44} font-size="24" font-weight="500">In-plane action</text>
-    <text x={sx0} y={sy + 76} font-size="17">planar elements that predominantly transfer loads</text>
-    <text x={sx0} y={sy + 100} font-size="17">through shear forces and compression</text>
-    <a href="https://doi.org/10.18419/opus-13275"><text x={sx0} y={sy + 128} font-size="14" text-decoration="underline">Groenewolt (2023, p. 226)</text></a>
-    <text class="sg-ink" x={sx1} y={sy + 44} text-anchor="end" font-size="24" font-weight="500">Slab, plate and truss action</text>
-    <text x={sx1} y={sy + 76} text-anchor="end" font-size="17">together: each plate a slab between creases,</text>
-    <text x={sx1} y={sy + 100} text-anchor="end" font-size="17">a deep beam in its plane, each crease a support</text>
-    <a href="https://openlibrary.org/isbn/8425218004"><text x={sx1} y={sy + 128} text-anchor="end" font-size="14" text-decoration="underline">Engel (2001, p. 219)</text></a>
-
-    <!-- schematic chart -->
-    <path class="sg-axis" d={`M${cx0},${cy1} H${cx1 + 30}`} marker-end="url(#l1-arrow)" />
-    <path class="sg-axis" d={`M${cx0},${cy1} V${cy0 - 20}`} marker-end="url(#l1-arrow)" />
-    {[0, 250, 500].map((mm) => (
-      <line x1={xOf(mm)} y1={cy1} x2={xOf(mm)} y2={cy1 + 7} stroke="#a49e92" stroke-width="1.5" />
-      <text x={xOf(mm)} y={cy1 + 28} text-anchor="middle" font-size="15">{mm}</text>
-    ))}
-    <text class="sg-cap" x={cx1 + 30} y={cy1 - 14} text-anchor="end" font-size="12">Creasing amplitude, mm</text>
-    <text class="sg-cap" x={cx0 - 22} y={cy0 + 110} text-anchor="middle" font-size="12" transform={`rotate(-90 ${cx0 - 22} ${cy0 + 110})`}>Max. deflection</text>
-    <line x1={xOf(250)} y1={cy0 - 10} x2={xOf(250)} y2={cy1} stroke="rgba(224, 164, 88, 0.35)" stroke-dasharray="4 6" />
-    <path d={curve} fill="none" stroke="#e0a458" stroke-width="3" stroke-linecap="round" />
-    <circle cx={xOf(250)} cy={yOf(250)} r="5" fill="#e0a458" />
-    <text class="sg-ink" x={cx0 + 14} y={cy0 - 6} font-size="17">11 m timber vault</text>
-    <text class="sg-cap" x={xOf(250) + 14} y={yOf(250) - 16} font-size="11">lowest near 250 mm</text>
-    <a href="https://iass2024.org/web/wp-content/uploads/2024/09/IASS_2024_Paper_92.pdf"><text x={cx0} y={cy1 + 54} font-size="13" text-decoration="underline">Redrawn, schematic, after Bigas and Gardner (2024, p. 8)</text></a>
+    <text x={sx0} y={sy + 44} font-size="24" font-weight="500" fill="#e0a458">In-plane action</text>
+    <a href="https://doi.org/10.18419/opus-13275"><text x={sx0} y={sy + 72} font-size="14" fill="#a49e92" text-decoration="underline">Groenewolt (2023)</text></a>
+    <text x={sx1} y={sy + 44} text-anchor="end" font-size="24" font-weight="500" fill="#f2efe9">Slab, plate and truss action</text>
+    <a href="https://openlibrary.org/isbn/8425218004"><text x={sx1} y={sy + 72} text-anchor="end" font-size="14" fill="#a49e92" text-decoration="underline">Engel (2001)</text></a>
   </svg>
-  <p class="l1-measure">
-    <span>Measured</span>
-    For a stated load case, supports and joint model: the share of strain energy carried <em>in-plane</em> against <em>bending</em>.
-  </p>
-</figure>
+  <figure class="l1-fig8">
+    <Image src={fig8} alt="Figure 8 of Bigas and Gardner (2024): maximum deflection in mm (left axis, 10 to 32.5) and shell mass in kg (right axis, 750 to 975) against the amplitude of corrugation from 0 to 100 %. The deflection falls from 21 mm at 0 % to its lowest, about 14 mm, at 50 % and rises to about 29 mm at 100 %; the mass rises steadily from about 785 to 920 kg." widths={[1000, 1725]} sizes="60vw" />
+    <figcaption><a href="https://iass2024.org/web/wp-content/uploads/2024/09/IASS_2024_Paper_92.pdf">Bigas and Gardner (2024), Fig. 8</a></figcaption>
+  </figure>
+</div>
 
 <style is:global>
-  #deck .l1-fig {
-    top: 26cqh;
-    bottom: 6cqh;
-  }
-  #deck .l1-measure {
+  #deck .l1 {
     position: absolute;
-    left: 62%;
-    right: 0;
-    top: 50%;
+    top: 16cqh;
+    bottom: 4cqh;
+    left: 8cqw;
+    right: 6cqw;
+    display: flex;
+    flex-direction: column;
+    gap: 3cqh;
+  }
+  #deck .l1-spec { width: 100%; height: auto; overflow: visible; font-family: "Poppins", sans-serif; }
+  #deck .l1-fig8 {
+    flex: 1;
+    min-height: 0;
     margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.2cqh;
+  }
+  #deck .l1-fig8 img {
+    flex: 1;
+    min-height: 0;
+    width: auto;
+    max-width: 100%;
+    object-fit: contain;
+    border-radius: 4px;
+  }
+  #deck .l1-fig8 figcaption {
     font-family: "Poppins", sans-serif;
     font-weight: 300;
-    font-size: min(1.55cqw, 2.75cqh);
-    line-height: 1.45;
-    color: #f2efe9;
-    border-left: 2px solid rgba(224, 164, 88, 0.5);
-    padding-left: 1.2em;
+    font-size: min(1.05cqw, 1.87cqh);
   }
-  #deck .l1-measure span {
-    display: block;
-    margin-bottom: 0.7em;
-    font-family: "Montserrat", sans-serif;
-    font-weight: 400;
-    text-transform: uppercase;
-    letter-spacing: 0.22em;
-    font-size: 0.55em;
-    color: #e0a458;
-  }
-  #deck .l1-measure em {
-    font-style: normal;
-    color: #e0a458;
+  #deck .l1-fig8 a {
+    color: #a49e92;
+    text-decoration: underline;
+    text-decoration-color: rgba(224, 164, 88, 0.5);
+    text-underline-offset: 0.2em;
   }
 </style>

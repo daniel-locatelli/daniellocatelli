@@ -6,7 +6,7 @@
 import { draw, type Quad } from "./s-geo1-mesh";
 
 const W = 1280;
-const H = 500;
+const H = 450;
 const half = (2 * Math.PI) / 6; // the arc spans 120 degrees
 const span = 250;
 const R = span / (2 * Math.sin(half));
@@ -57,14 +57,5 @@ const roofs = sections.map((s) => draw(s.quads, view, s.cx, 105, 250, 150, scale
         {k < 3 && <text x={s.cx + 160} y={base - 40} text-anchor="middle" font-size="26" fill="#a49e92">→</text>}
       </g>
     ))}
-    <text class="sg-cap" x={sections[3].cx} y={base + 104} text-anchor="middle" font-size="13">form and behaviour approach</text>
-    <text class="sg-cap" x={sections[3].cx} y={base + 126} text-anchor="middle" font-size="13">a cylindrical shell</text>
   </svg>
 </figure>
-
-<style is:global>
-  #deck .g3-fig {
-    top: 25cqh;
-    bottom: 17cqh;
-  }
-</style>

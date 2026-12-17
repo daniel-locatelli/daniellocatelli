@@ -143,9 +143,17 @@ const spark = (x: number, y: number, s: number) =>
 const R_TITLE_TOP = 466;
 const R_TITLE_BOT = 490;
 const IO_Y = CY;
+import ChapterKicker from "./s-chapter-kicker.astro";
+
+interface Props {
+  /** The chapter kicker, e.g. "06 Joint". */
+  kicker?: string;
+}
+const { kicker } = Astro.props;
 ---
 
 <div class="ffd1-frame">
+  <ChapterKicker kicker={kicker} />
   <svg
     viewBox="0 0 1920 1080"
     preserveAspectRatio="xMidYMid meet"
@@ -237,6 +245,7 @@ const IO_Y = CY;
     position: absolute;
     inset: 0;
     z-index: 11;
+    container-type: size;
     background: radial-gradient(120% 130% at 18% 22%, #171310 0%, #0e0c09 58%);
   }
   #deck .ffd1-frame svg {

@@ -10,15 +10,17 @@ interface Props {
   title?: string;
 }
 const { kicker, title } = Astro.props;
+const hasTitle = Boolean(title) || Astro.slots.has("title");
+const hasFoot = Astro.slots.has("foot");
+import ChapterKicker from "./s-chapter-kicker.astro";
 ---
 
 <div class="sg-frame">
-  <div class="sg-head">
-    <h3>{kicker}</h3>
-    <h2>{title}<slot name="title" /></h2>
-  </div>
+  <ChapterKicker kicker={kicker} class="sg-head">
+    {hasTitle && <h2>{title}<slot name="title" /></h2>}
+  </ChapterKicker>
   <slot />
-  <p class="sg-foot"><slot name="foot" /></p>
+  {hasFoot && <p class="sg-foot"><slot name="foot" /></p>}
 </div>
 
 <style is:global>
@@ -28,21 +30,6 @@ const { kicker, title } = Astro.props;
     z-index: 10;
     container-type: size;
     background: radial-gradient(120% 130% at 18% 22%, #171310 0%, #0e0c09 58%);
-  }
-  #deck .sg-head {
-    position: absolute;
-    top: 9cqh;
-    left: 12cqw;
-    right: 8cqw;
-  }
-  #deck .sg-head h3 {
-    font-family: "Montserrat", sans-serif;
-    font-weight: 400;
-    text-transform: uppercase;
-    letter-spacing: 0.28em;
-    font-size: min(1cqw, 1.78cqh);
-    color: #e0a458;
-    margin: 0 0 1.6em 0;
   }
   #deck .sg-head h2 {
     font-family: "Poppins", sans-serif;
@@ -62,7 +49,7 @@ const { kicker, title } = Astro.props;
     position: absolute;
     left: 12cqw;
     right: 8cqw;
-    bottom: 5cqh;
+    bottom: 4.5cqh;
     margin: 0;
     font-family: "Poppins", sans-serif;
     font-weight: 300;
@@ -85,13 +72,13 @@ const { kicker, title } = Astro.props;
     text-decoration-color: rgba(224, 164, 88, 0.5);
     text-underline-offset: 0.2em;
   }
-  /* Figure area between head and foot; the SVG fits inside it */
+  /* Figure area below the chapter tag and above the credit; the SVG fits inside it */
   #deck .sg-fig {
     position: absolute;
-    top: 27cqh;
-    bottom: 12cqh;
-    left: 12cqw;
-    right: 8cqw;
+    top: 16cqh;
+    bottom: 10cqh;
+    left: 8cqw;
+    right: 6cqw;
     margin: 0;
   }
   #deck .sg-fig svg {

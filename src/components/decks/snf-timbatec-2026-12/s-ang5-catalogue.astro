@@ -1,8 +1,7 @@
 ---
-// s-ang5: the smooth-shell catalogue of the angle study. Tiles cropped from
-// figures/angles-catalogue.png (read only); the beta ranges (smallest to
-// median valid beta at 1:10, 2.5 m plates, over tri, quad, hex and mix) are
-// the figure's, their minima re-checked with figures.load() on 2026-12-16.
+// s-ang5: the smooth-shell catalogue of the angle study, images only. Tiles
+// rendered at 2x from figures/angles-catalogue.svg (read only), each at 1:10
+// rise over span (the tunnel at 1:4), 2.5 m plates.
 import { Image } from "astro:assets";
 import barrel from "@/assets/content/teaching/snf-timbatec-2026-12/s-ang5-barrel.png";
 import tunnel from "@/assets/content/teaching/snf-timbatec-2026-12/s-ang5-tunnel.png";
@@ -15,48 +14,46 @@ import transition from "@/assets/content/teaching/snf-timbatec-2026-12/s-ang5-tr
 import freeform from "@/assets/content/teaching/snf-timbatec-2026-12/s-ang5-freeform.png";
 
 const tiles = [
-  { img: barrel, name: "Barrel vault", beta: "168 to 176°" },
-  { img: tunnel, name: "Tunnel", beta: "149 to 176°", at: "1:4" },
-  { img: dome, name: "Dome", beta: "172 to 175°" },
-  { img: synclastic, name: "Synclastic shell", beta: "176 to 177°" },
-  { img: hypar, name: "Hypar, curved edges", beta: "172 to 177°" },
-  { img: hyparHil, name: "Four-point hypar", beta: "173 to 178°" },
-  { img: funnel, name: "Funnel", beta: "141 to 177°" },
-  { img: transition, name: "Curvature transition", beta: "173 to 176°" },
-  { img: freeform, name: "Free-form", beta: "149 to 174°" },
+  { img: barrel, name: "Barrel vault" },
+  { img: tunnel, name: "Tunnel" },
+  { img: dome, name: "Dome" },
+  { img: synclastic, name: "Synclastic shell" },
+  { img: hypar, name: "Hypar, curved edges" },
+  { img: hyparHil, name: "Four-point hypar" },
+  { img: funnel, name: "Funnel" },
+  { img: transition, name: "Curvature transition" },
+  { img: freeform, name: "Free-form" },
 ];
 ---
 
 <div class="ang5">
   {tiles.map((t) => (
     <figure>
-      <Image src={t.img} alt={`${t.name}, a plate layout drawn in amber lines`} widths={[340]} sizes="16vw" />
-      <figcaption><b>{t.name}</b><span>β {t.beta}{t.at && ` at ${t.at}`}</span></figcaption>
+      <Image src={t.img} alt={`${t.name}, a plate layout drawn in amber lines`} widths={[480, 680]} sizes="26vw" />
+      <figcaption>{t.name}</figcaption>
     </figure>
   ))}
 </div>
-<p class="tf-foot">β from the smallest to the median valid joint, at 1:10 rise over a 20 m span (the tunnel at 1:4), 2.5 m plates, over tri, quad, hex and mix lattices. Angle study, in progress.</p>
 
 <style is:global>
   #deck .ang5 {
     position: absolute;
-    top: 27cqh;
-    left: 12cqw;
-    right: 8cqw;
+    top: 16cqh;
+    bottom: 5cqh;
+    left: 8cqw;
+    right: 6cqw;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 4cqh 2.4cqw;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    gap: 2cqh 3cqw;
   }
-  #deck .ang5 figure { margin: 0; }
-  #deck .ang5 img { display: block; width: 100%; height: 13cqh; object-fit: contain; mix-blend-mode: lighten; }
+  #deck .ang5 figure { margin: 0; display: flex; flex-direction: column; align-items: center; min-height: 0; }
+  #deck .ang5 img { display: block; width: 100%; flex: 1; min-height: 0; object-fit: contain; mix-blend-mode: lighten; }
   #deck .ang5 figcaption {
-    margin-top: 1.2cqh;
-    border-top: 1px solid rgba(224, 164, 88, 0.35);
-    padding-top: 0.9cqh;
-    display: flex;
-    flex-direction: column;
-    gap: 0.3em;
+    margin-top: 0.8cqh;
+    font-family: "Poppins", sans-serif;
+    font-weight: 400;
+    font-size: min(1.05cqw, 1.87cqh);
+    color: #f2efe9;
   }
-  #deck .ang5 b { font-weight: 600; font-size: min(1.05cqw, 1.87cqh); color: #f2efe9; }
-  #deck .ang5 span { font-weight: 400; font-size: min(1.05cqw, 1.87cqh); color: #e0a458; }
 </style>

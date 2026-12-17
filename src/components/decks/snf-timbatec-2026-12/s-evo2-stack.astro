@@ -1,0 +1,100 @@
+---
+// s-evo2: a brief, in-progress mention of the vertex-level agent-based model
+// (thought PhD/Workstreams/2026-12-04_abm-with-vertices-and-system-0-1-2).
+// Drawn with the diagram-design system as one inline SVG, themed for this
+// deck (dark ground, amber, warm white, Montserrat): the local mesh
+// operations on the left as small before/after multiples, the system 0/1/2
+// stack on the right as a layer stack with code as the focal base layer.
+// Uses the chapter frame with its "in progress" tag.
+import TfFrame from "./s-rte0-frame.astro";
+
+interface Props {
+  /** The chapter kicker, e.g. "03 Evolved". */
+  kicker?: string;
+}
+const { kicker } = Astro.props;
+
+// A quad of two triangles in a 96 x 80 box: A left, B top, C right, D bottom
+const quad = (x: number, y: number) => {
+  const A = [x, y + 40], B = [x + 48, y], C = [x + 96, y + 40], D = [x + 48, y + 80];
+  return { A, B, C, D, M: [x + 48, y + 40] };
+};
+const P = (q: number[]) => `${q[0]},${q[1]}`;
+const outline = (q: ReturnType<typeof quad>) => `M ${P(q.A)} L ${P(q.B)} L ${P(q.C)} L ${P(q.D)} Z`;
+const seg = (a: number[], b: number[]) => `M ${P(a)} L ${P(b)}`;
+
+const rows = [
+  { name: "Add", y: 48, before: ["BD"], after: ["BD", "AC"], dotAfter: true },
+  { name: "Remove", y: 208, before: ["BD", "AC"], after: ["BD"], dotBefore: true },
+  { name: "Flip", y: 368, before: ["BD"], after: ["AC"] },
+].map((r) => {
+  const b = quad(40, r.y);
+  const a = quad(216, r.y);
+  const lines = (q: ReturnType<typeof quad>, ids: string[]) =>
+    ids.map((id) => (id === "BD" ? seg(q.B, q.D) : seg(q.A, q.C)));
+  return { ...r, b, a, bl: lines(b, r.before), al: lines(a, r.after), my: r.y + 40 };
+});
+
+const layers = [
+  { n: "2", name: "Language model", y: 96 },
+  { n: "1", name: "Fast model", y: 208 },
+  { n: "0", name: "Code", y: 320, focal: true },
+];
+---
+
+<TfFrame kicker={kicker} progress>
+  <Fragment slot="title">One level below: <em>the vertices decide</em></Fragment>
+
+  <div class="evo2-body">
+    <svg viewBox="0 0 1200 520" role="img" aria-labelledby="evo2-title evo2-desc" class="evo2-svg">
+      <title id="evo2-title">Vertex-level operations and the system 0, 1, 2 stack</title>
+      <desc id="evo2-desc">Three local mesh operations (add a vertex, remove a vertex, flip an edge) beside a stack of three systems: code at the base, a fast model above it and a language model on top.</desc>
+      <defs>
+        <marker id="evo2-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+          <polygon points="0 0, 8 3, 0 6" fill="#a49e92" />
+        </marker>
+      </defs>
+
+      <!-- Operations: before, arrow, after, name -->
+      {
+        rows.map((r) => (
+          <g>
+            <line x1="152" y1={r.my} x2="200" y2={r.my} stroke="#a49e92" stroke-width="1.6" marker-end="url(#evo2-arrow)" />
+            <path d={outline(r.b)} fill="none" stroke="#e0a458" stroke-width="2" stroke-linejoin="round" />
+            {r.bl.map((d) => <path d={d} fill="none" stroke="#e0a458" stroke-width="2" stroke-linejoin="round" />)}
+            {r.dotBefore && <circle cx={r.b.M[0]} cy={r.b.M[1]} r="6" fill="#e0a458" />}
+            <path d={outline(r.a)} fill="none" stroke="#e0a458" stroke-width="2" stroke-linejoin="round" />
+            {r.al.map((d) => <path d={d} fill="none" stroke="#e0a458" stroke-width="2" stroke-linejoin="round" />)}
+            {r.dotAfter && <circle cx={r.a.M[0]} cy={r.a.M[1]} r="6" fill="#e0a458" />}
+            <text x="352" y={r.my + 8} font-family="Montserrat, sans-serif" font-size="24" font-weight="500" fill="#f2efe9">{r.name}</text>
+          </g>
+        ))
+      }
+
+      <!-- System stack: full-width bands, code as the focal base -->
+      {
+        layers.map((l) => (
+          <g>
+            <rect x="600" y={l.y} width="560" height="112" rx="4" fill={l.focal ? "rgba(224,164,88,0.14)" : "rgba(242,239,233,0.03)"} stroke={l.focal ? "#e0a458" : "rgba(242,239,233,0.22)"} stroke-width="1" />
+            <text x="640" y={l.y + 68} font-family="Montserrat, sans-serif" font-size="32" font-weight="600" fill="#e0a458">{l.n}</text>
+            <text x="704" y={l.y + 64} font-family="Montserrat, sans-serif" font-size="24" font-weight="500" fill="#f2efe9">{l.name}</text>
+          </g>
+        ))
+      }
+    </svg>
+  </div>
+</TfFrame>
+
+<style is:global>
+  #deck .evo2-body {
+    position: absolute;
+    top: 28cqh;
+    bottom: 10cqh;
+    left: 12cqw;
+    right: 8cqw;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #deck .evo2-svg { width: 100%; height: 100%; display: block; }
+</style>

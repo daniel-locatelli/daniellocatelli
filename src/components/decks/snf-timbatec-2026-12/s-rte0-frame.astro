@@ -13,18 +13,13 @@ interface Props {
   progress?: boolean;
 }
 const { kicker, title, progress = false } = Astro.props;
+import ChapterKicker from "./s-chapter-kicker.astro";
 ---
 
 <div class="tf-frame">
-  <div class="tf-head">
-    {(kicker || progress) && (
-      <h3>
-        {kicker}
-        {progress && <span class="tf-tag">in progress</span>}
-      </h3>
-    )}
+  <ChapterKicker kicker={kicker} tag={progress ? "in progress" : undefined} class="tf-head">
     <h2>{title}<slot name="title" /></h2>
-  </div>
+  </ChapterKicker>
   <slot />
 </div>
 
@@ -37,33 +32,6 @@ const { kicker, title, progress = false } = Astro.props;
     background: radial-gradient(120% 130% at 18% 22%, #171310 0%, #0e0c09 58%);
     color: #f2efe9;
     font-family: "Poppins", sans-serif;
-  }
-  #deck .tf-head {
-    position: absolute;
-    top: 9cqh;
-    left: 12cqw;
-    right: 8cqw;
-    z-index: 1;
-  }
-  #deck .tf-head h3 {
-    display: flex;
-    align-items: center;
-    gap: 1.6em;
-    font-family: "Montserrat", sans-serif;
-    font-weight: 400;
-    text-transform: uppercase;
-    letter-spacing: 0.28em;
-    font-size: min(1cqw, 1.78cqh);
-    color: #e0a458;
-    margin: 0 0 1.2em 0;
-  }
-  #deck .tf-tag {
-    letter-spacing: 0.18em;
-    font-size: 0.85em;
-    color: #a49e92;
-    border: 1px solid rgba(164, 158, 146, 0.6);
-    border-radius: 999px;
-    padding: 0.25em 0.9em 0.2em;
   }
   #deck .tf-head h2 {
     font-family: "Poppins", sans-serif;

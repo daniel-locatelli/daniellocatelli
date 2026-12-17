@@ -1,23 +1,28 @@
 ---
-// s-hil2: the benchmark's five versions as a timeline, one line each, no
-// numbers. Sources: agent-design-benchmark README.md, revision-v2.md,
-// revision-v3.md, preregistration-v4.md. v0 and v1 are bracketed as the
-// start; v4 is lit.
+// s-hil2: the benchmark's five versions as a timeline, one or two words
+// each, no numbers. Sources: agent-design-benchmark README.md, revision-v2.md,
+// revision-v3.md, preregistration-v4.md. v0 and v1 dashed; v4 lit.
 
 const steps = [
-  { v: "v0", t: "Setup runs", s: "plates that do not close", start: true },
-  { v: "v1", t: "The matrix", s: "of conditions", start: true },
-  { v: "v2", t: "The rules, given", s: "as rules.md; the task text in levels" },
-  { v: "v3", t: "Plates are the structure", s: "glued edge to edge, joints at most 5 mm, watertight closure; pre-registered, then withdrawn" },
-  { v: "v4", t: "Pre-registered", s: "the ten-rule checker; valid designs", lit: true },
+  { v: "v0", t: "Setup", start: true },
+  { v: "v1", t: "Matrix", start: true },
+  { v: "v2", t: "Rules" },
+  { v: "v3", t: "Glued plates" },
+  { v: "v4", t: "Valid designs", lit: true },
 ];
+import ChapterKicker from "./s-chapter-kicker.astro";
+
+interface Props {
+  /** The chapter kicker, e.g. "06 Joint". */
+  kicker?: string;
+}
+const { kicker } = Astro.props;
 ---
 
 <div class="hil2-frame">
-  <div class="hil2-head">
-    <h3>The Agent Design Benchmark · v0 to v4</h3>
-    <h2>The benchmark <em>learned with us</em></h2>
-  </div>
+  <ChapterKicker kicker={kicker} class="hil2-head">
+    <h2>v0 to <em>v4</em></h2>
+  </ChapterKicker>
 
   <ol class="hil2-line">
     {
@@ -26,14 +31,10 @@ const steps = [
           <span class="hil2-dot" aria-hidden="true" />
           <span class="hil2-v">{x.v}</span>
           <b>{x.t}</b>
-          <span class="hil2-s">{x.s}</span>
         </li>
       ))
     }
   </ol>
-  <div class="hil2-bracket" aria-hidden="true"><span>failure</span></div>
-
-  <p class="hil2-foot">Failure in v0 and v1 was <b>the start, not the finding</b>.</p>
 </div>
 
 <style is:global>
@@ -43,21 +44,6 @@ const steps = [
     z-index: 10;
     container-type: size;
     font-family: "Poppins", sans-serif;
-  }
-  #deck .hil2-head {
-    position: absolute;
-    top: 11cqh;
-    left: 8cqw;
-    right: 8cqw;
-  }
-  #deck .hil2-head h3 {
-    font-family: "Montserrat", sans-serif;
-    font-weight: 400;
-    text-transform: uppercase;
-    letter-spacing: 0.28em;
-    font-size: min(0.95cqw, 1.7cqh);
-    color: #e0a458;
-    margin: 0 0 1.2em 0;
   }
   #deck .hil2-head h2 {
     font-weight: 700;
@@ -71,7 +57,7 @@ const steps = [
 
   #deck .hil2-line {
     position: absolute;
-    top: 40cqh;
+    top: 42cqh;
     left: 8cqw;
     right: 8cqw;
     margin: 0;
@@ -80,7 +66,7 @@ const steps = [
     display: grid;
     grid-template-columns: repeat(5, 1fr);
     column-gap: 2.4cqw;
-    font-size: min(1.1cqw, 1.95cqh);
+    font-size: min(1.5cqw, 2.65cqh);
     color: #a49e92;
   }
   /* The track, through the dots */

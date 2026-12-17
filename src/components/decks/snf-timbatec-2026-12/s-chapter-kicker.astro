@@ -1,0 +1,63 @@
+---
+// The chapter kicker every slide but the cover shows, at one fixed place:
+// top 9cqh, left 12cqw of the slide frame (1cqw = 16px at 1600x900), in the
+// TfFrame look (Montserrat, uppercase, amber). The kicker line has a fixed
+// height and gap, so a title passed in the slot starts at the same height on
+// every slide. The frame around it must be the full slide with
+// container-type: size. `class` adds the slide's own head class, for its
+// title styles; the position rules here win over it.
+interface Props {
+  kicker?: string;
+  /** A small tag beside the kicker, e.g. "in progress". */
+  tag?: string;
+  class?: string;
+}
+const { kicker, tag, class: className } = Astro.props;
+---
+
+<div class:list={["ck-head", className]}>
+  <h3 class="ck-kicker">{kicker}{tag && <span class="ck-tag">{tag}</span>}</h3>
+  <slot />
+</div>
+
+<style is:global>
+  #deck .ck-head.ck-head {
+    position: absolute;
+    top: 9cqh;
+    left: 12cqw;
+    right: 8cqw;
+    bottom: auto;
+    z-index: 1;
+    margin: 0;
+    padding: 0;
+    transform: none;
+  }
+  #deck .ck-head.ck-head > .ck-kicker {
+    display: flex;
+    align-items: center;
+    gap: 1.6em;
+    height: 1.2em;
+    line-height: 1.2;
+    font-family: "Montserrat", sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.28em;
+    font-size: min(1cqw, 1.78cqh);
+    color: #e0a458;
+    margin: 0 0 1.2em 0;
+    padding: 0;
+    white-space: nowrap;
+  }
+  #deck .ck-head.ck-head > h2 {
+    margin-top: 0;
+  }
+  #deck .ck-tag {
+    letter-spacing: 0.18em;
+    font-size: 0.85em;
+    line-height: 1;
+    color: #a49e92;
+    border: 1px solid rgba(164, 158, 146, 0.6);
+    border-radius: 999px;
+    padding: 0.25em 0.9em 0.2em;
+  }
+</style>

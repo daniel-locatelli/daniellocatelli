@@ -26,7 +26,6 @@ import Rte1Constructed from "@/components/decks/snf-timbatec-2026-12/s-rte1-cons
 import S_tes2Soften from "@/components/decks/snf-timbatec-2026-12/s-tes2-soften.astro";
 import S_fdx1Slide from "@/components/decks/snf-timbatec-2026-12/s-fdx1-slide.astro";
 import SgGeoSections from "@/components/decks/snf-timbatec-2026-12/s-geo3-sections.astro";
-import Ang1Joint from "@/components/decks/snf-timbatec-2026-12/s-ang1-joint.astro";
 import S_jnt1Spectrum from "@/components/decks/snf-timbatec-2026-12/s-jnt1-spectrum.astro";
 import Hil1Run from "@/components/decks/snf-timbatec-2026-12/s-hil1-run.astro";
 import SgLoadSpectrum from "@/components/decks/snf-timbatec-2026-12/s-ldt1-spectrum.astro";
@@ -44,227 +43,242 @@ import S_gal1Live from "@/components/decks/snf-timbatec-2026-12/s-gal1-live.astr
 import Ang2Today from "@/components/decks/snf-timbatec-2026-12/s-ang2-today.astro";
 import Ang5Catalogue from "@/components/decks/snf-timbatec-2026-12/s-ang5-catalogue.astro";
 import Rte2Findings from "@/components/decks/snf-timbatec-2026-12/s-rte2-findings.astro";
+import Evo2Stack from "@/components/decks/snf-timbatec-2026-12/s-evo2-stack.astro";
+import Cns2Catalogue from "@/components/decks/snf-timbatec-2026-12/s-cns2-catalogue.astro";
+import Rte2Limits from "@/components/decks/snf-timbatec-2026-12/s-rte2-limits.astro";
+import WflLoop from "@/components/decks/snf-timbatec-2026-12/s-wfl1-loop.astro";
+import SceneHead from "@/components/decks/snf-timbatec-2026-12/s-scene-head.astro";
+import Lin1Lineage from "@/components/decks/snf-timbatec-2026-12/s-lin1-lineage.astro";
+import Ang1Placeholder from "@/components/decks/snf-timbatec-2026-12/s-ang1-placeholder.astro";
+import Lim1Limits from "@/components/decks/snf-timbatec-2026-12/s-lim1-limits.astro";
+
+---
+id: s-int1
+chapter: "01 Intro"
+chapterId: c-in7r
+title: "Intro"
+prompt: "For Daniel to fill: a short intro about Daniel."
+---
 
 <Slide id="s-c0vr" title="From flat to folded">
-  <S_c0vrCover kicker="SNF CEDD · 18 December 2026" title="From flat to folded" subtitle="The glued CLT joint at an angle" />
-</Slide>
-
-<Slide id="s-fdx1" chapter="02 Overview" chapterId="c-f1v2" title="Co-design diagram">
-  <S_fdx1Slide kicker="Overview" title="Co-design diagram" />
-</Slide>
-
-<Slide id="s-geo1" chapter="03 Geometry" chapterId="c-g30m">
-  <SgHead kicker="03 Geometry">
-    <Fragment slot="title">Geometry is a plane: <em>global form</em> and <em>crease amplitude</em></Fragment>
-    <SgGeoPlane />
-    <Fragment slot="foot">Global forms after <a href="https://doi.org/10.18419/opus-13275">Groenewolt (2023)</a> · creased by offsetting the vertices alternately along the normal, after <a href="https://doi.org/10.20898/j.iass.2024.004">Oval et al. (2024, p. 47)</a></Fragment>
-  </SgHead>
-</Slide>
-
-<Slide id="s-geo2">
-  <SgHead kicker="03 Geometry · Terms" title="Plate shell, folded plate structure, corrugated">
-    <SgGeoTerms />
-  </SgHead>
-</Slide>
-
-<Slide id="s-geo3">
-  <SgHead kicker="03 Geometry · A faceted barrel">
-    <Fragment slot="title">Many creases <em>approach a shell</em></Fragment>
-    <SgGeoSections />
-    <Fragment slot="foot"><span class="sg-ink-line">The statement is about this faceted barrel, not about many creases in general.</span><br />Redrawn after <a href="https://openlibrary.org/isbn/8425218004">Engel (2001, p. 220)</a></Fragment>
-  </SgHead>
+  <S_c0vrCover kicker="SNF CEDD · 18 December 2026" title="From flat to folded" />
 </Slide>
 
 ---
-id: s-val2
-chapter: 04 Tessellation
-chapterId: c-v4l2
-title: One edge of six
-scene: { clip: main, to: tri-node }
+id: s-mot1
+chapter: "02 Motivation"
+chapterId: c-m0tv
+title: "Motivation"
+prompt: "For Daniel to fill: why we are doing this project."
 ---
 
----
-id: s-va2b
-title: Triangles, a dome
-scene: { clip: main, to: tri-dome }
----
-
----
-id: s-val3
-title: Quads, four plates at a node
-scene: { clip: main, to: quad-node }
----
-
----
-id: s-va3b
-title: Quads, a dome
-scene: { clip: main, to: quad-dome }
----
-
----
-id: s-val4
-title: Hexagons, three plates at a node
-scene: { clip: main, to: hex-node }
----
-
----
-id: s-va4b
-title: Hexagons, a dome
-scene: { clip: main, to: hex-dome }
----
-
----
-id: s-val5
-title: Mixed, hexagons and quads
-scene: { clip: main, to: mix-node }
----
-
----
-id: s-va5b
-title: Mixed, a dome
-scene: { clip: main, to: mix-dome }
----
-
----
-id: s-val1
-title: Valence, how many plates meet at a node
-scene: { clip: main, to: nodes }
----
-
-<Slide id="s-tes1">
-  <S_tes1Duality />
+<Slide id="s-fdx1" chapter="03 Overview" chapterId="c-f1v2" title="Co-design diagram">
+  <S_fdx1Slide kicker="03 Overview" title="Co-design diagram" />
 </Slide>
 
-<Slide id="s-tes2">
-  <S_tes2Soften />
+<Slide id="s-gd12" chapter="04 Structural Analysis" chapterId="c-s7an" title="Structural Analysis">
+  <S_fdx1Slide kicker="04 Structural Analysis" title="Structural Analysis" focus="structural-analysis" />
 </Slide>
 
-<Slide id="s-jnt1" chapter="05 Joint" chapterId="c-j01n">
-  <S_jnt1Spectrum />
+---
+id: s-sta1
+title: "Structural analysis"
+prompt: "For Daniel to fill: the structural analysis of a timber plate shell."
+---
+
+<Slide id="s-gd07" chapter="05 Tessellation" chapterId="c-v4l2" title="Tessellation">
+  <S_fdx1Slide kicker="05 Tessellation" title="Tessellation" focus="tessellation" />
 </Slide>
 
-<Slide id="s-jnt2">
-  <S_jnt2Edge />
+<Slide id="s-val2" title="One edge of six" scene={{ clip: "main", to: "tri-node" }}>
+  <SceneHead kicker="05 Tessellation" title="One edge of six" />
 </Slide>
 
-<Slide id="s-jnt3">
-  <S_jnt3Gap />
+<Slide id="s-va2b" title="Triangles, a dome" scene={{ clip: "main", to: "tri-dome" }}>
+  <SceneHead kicker="05 Tessellation" title="Triangles, a dome" />
 </Slide>
 
-<Slide id="s-ldt1" chapter="06 Load transfer" chapterId="c-l0ad">
-  <SgHead kicker="06 Load transfer">
-    <Fragment slot="title">Load transfer is <em>measured</em>, not chosen</Fragment>
-    <SgLoadSpectrum />
-  </SgHead>
+<Slide id="s-val3" title="Quads, four plates at a node" scene={{ clip: "main", to: "quad-node" }}>
+  <SceneHead kicker="05 Tessellation" title="Quads, four plates at a node" />
 </Slide>
 
-<Slide id="s-rte0" chapter="07 Method, constructed" chapterId="c-m3th">
-  <TfFrame kicker="Method · three routes">
-    <Fragment slot="title">Where planarity comes from, <em>and when fabrication enters</em></Fragment>
-    <Rte0Routes />
-    <p class="tf-foot">Related to pre-, co- and post-rationalisation: Austern, Capeluto and Grobman (2018, <a href="https://doi.org/10.1016/j.autcon.2017.12.027">Automation in Construction 90</a>)</p>
-  </TfFrame>
+<Slide id="s-va3b" title="Quads, a dome" scene={{ clip: "main", to: "quad-dome" }}>
+  <SceneHead kicker="05 Tessellation" title="Quads, a dome" />
+</Slide>
+
+<Slide id="s-val4" title="Hexagons, three plates at a node" scene={{ clip: "main", to: "hex-node" }}>
+  <SceneHead kicker="05 Tessellation" title="Hexagons, three plates at a node" />
+</Slide>
+
+<Slide id="s-va4b" title="Hexagons, a dome" scene={{ clip: "main", to: "hex-dome" }}>
+  <SceneHead kicker="05 Tessellation" title="Hexagons, a dome" />
+</Slide>
+
+<Slide id="s-val5" title="Mixed, hexagons and quads" scene={{ clip: "main", to: "mix-node" }}>
+  <SceneHead kicker="05 Tessellation" title="Mixed, hexagons and quads" />
+</Slide>
+
+<Slide id="s-va5b" title="Mixed, a dome" scene={{ clip: "main", to: "mix-dome" }}>
+  <SceneHead kicker="05 Tessellation" title="Mixed, a dome" />
+</Slide>
+
+<Slide id="s-val1" title="Valence, how many plates meet at a node" scene={{ clip: "main", to: "nodes" }}>
+  <SceneHead kicker="05 Tessellation" title="Valence, how many plates meet at a node" />
+</Slide>
+
+<Slide id="s-gd08" chapter="06 Joint" chapterId="c-j01n" title="Joint">
+  <S_fdx1Slide kicker="06 Joint" title="Joint" focus="joint" />
+</Slide>
+
+---
+id: s-glu1
+title: "Joint: the glue"
+prompt: "For Daniel to fill: the glued joint."
+---
+
+<Slide id="s-gd11" chapter="07 Assembly" chapterId="c-a55m" title="Assembly">
+  <S_fdx1Slide kicker="07 Assembly" title="Assembly" focus="assembly" />
+</Slide>
+
+---
+id: s-asm1
+title: "Assembly: placing the plates"
+prompt: "For Daniel to fill: the assembly sequence of a plate shell, the first course of half plates at the base, how each plate reaches its slot and what holds it until the joint carries."
+notes: |-
+  Here we have some examples on how the assembly was done for some timber plates: pre-fabrication of big parts or on-site assembly for everything.
+
+  Get from the other presentations
+  IASS 2022 that Antonia showed today
+  Other examples?
+---
+
+<Slide id="s-gd10" chapter="08 Fabrication" chapterId="c-pf4b" title="Fabrication">
+  <S_fdx1Slide kicker="08 Fabrication" title="Fabrication" focus="fabrication" />
+</Slide>
+
+---
+id: s-pfb1
+title: "Prefabrication: cutting the plates"
+prompt: "For Daniel to fill: the group 5-axis gantry CNC (thought PhD/Ideas/2026-12-16_group-cnc-holz-her-epicon-7235-5-axis-and-schmidler-cnc-saw.md), plates nested in CLT blanks, bevel cuts set by the joint angle."
+notes: One of the plates will need to leave a border to make it easy for the gluing process. By leaving a 4mm border around the whole panel with just a gap for the glue gun, we can safely arrange the plates side by side
+---
+
+<Slide id="s-hil1" chapter="09 The Agent Design Benchmark" chapterId="c-h1l0">
+  <Hil1Run kicker="09 The Agent Design Benchmark" />
+</Slide>
+
+<Slide id="s-l0e5">
+  <Lim1Limits kicker="09 The Agent Design Benchmark" />
+</Slide>
+
+<Slide id="s-chk1">
+  <Chk1Checker kicker="09 The Agent Design Benchmark" />
+</Slide>
+
+<Slide id="s-hil3">
+  <Hil3Designs kicker="09 The Agent Design Benchmark" />
+</Slide>
+
+<Slide id="s-cls1" chapter="10 Close" chapterId="c-cl58" title="Back to Antonia's question">
+  <S_cls1Close kicker="10 Close" question="Which angles would you include in a first test series, and what evidence would make you extend that range?" />
+</Slide>
+
+<Slide id="s-gal1" title="Live: the v4 gallery">
+  <S_gal1Live chapter="10 Close" kicker="Live · Agent Design Benchmark v4" href="http://localhost:5180/" label="localhost:5180" />
+</Slide>
+
+<Slide id="s-gd03" chapter="Backup · Constructed" chapterId="c-m3th" title="Constructed">
+  <S_fdx1Slide kicker="Backup · Constructed" title="The design of a timber plate shell" active="constructed" />
 </Slide>
 
 <Slide id="s-rte1">
-  <TfFrame kicker="Route 1 · Constructed">
+  <TfFrame kicker="Backup · Constructed">
     <Fragment slot="title">Planar <em>from the start</em></Fragment>
     <Rte1Constructed />
-    <div class="rte1-text">
-      <p>In a translational mesh each vertex is the sum of a point on one polyline and a point on a second, so <strong>every face is a planar parallelogram</strong>. IBOIS designed its timber folded plate structures from two profiles in the same way.</p>
-      <p>The geodesic dome belongs here too: planar for any subdivision, <strong>at the cost of six plates at a node</strong>.</p>
-    </div>
-    <p class="tf-foot">Two profiles: Buri (2010, <a href="https://doi.org/10.5075/epfl-thesis-4714">EPFL thesis 4714</a>)</p>
   </TfFrame>
 </Slide>
 
-<Slide id="s-ang1">
-  <TfFrame kicker="The convention" progress>
-    <Fragment slot="title">Two angles, <em>one joint</em></Fragment>
-    <Ang1Joint />
+<Slide id="s-cns2" prompt="A catalogue of constructed surfaces whose tessellation is fabricable by construction: ruled surfaces, the geodesic dome, the hyperbolic paraboloid, translational surfaces, and any other such family. One small line drawing per surface in the style of the s-fdx1 icons, one line each saying what is planar or straight in it and what it costs. Cite through citing-sources.">
+  <TfFrame kicker="Backup · Constructed">
+    <Fragment slot="title">Surfaces that bring <em>their own tessellation</em></Fragment>
+    <Cns2Catalogue />
   </TfFrame>
 </Slide>
 
-<Slide id="s-ang4">
-  <TfFrame kicker="Constructed · crease height" progress>
-    <Fragment slot="title">The angle is designed <em>before the surface exists</em></Fragment>
-    <Ang4Clip />
+<Slide id="s-gd04" chapter="Backup · Fitted" chapterId="c-hx3p" title="Fitted">
+  <S_fdx1Slide kicker="Backup · Fitted" title="The design of a timber plate shell" active="fitted" />
+</Slide>
+
+<Slide id="s-vxf3">
+  <TfFrame kicker="Backup · Fitted">
+    <Fragment slot="title">Planar mesh <em>lineage</em></Fragment>
+    <Lin1Lineage />
   </TfFrame>
 </Slide>
 
-<Slide id="s-ang3">
-  <TfFrame kicker="Constructed · angle against crease height" progress>
-    <Fragment slot="title">Crease height sets the angle; <em>smooth shells stay near flat at low rise</em></Fragment>
-    <Ang3Ratio />
-  </TfFrame>
-</Slide>
-
-<Slide id="s-hex1" chapter="08 Fitted" chapterId="c-hx3p">
-  <TfFrame kicker="Route 2 · Fitted">
+<Slide id="s-hex1">
+  <TfFrame kicker="Backup · Fitted">
     <Fragment slot="title">Hexaplan <em>on a given shape</em></Fragment>
     <Hex1Hexaplan />
   </TfFrame>
 </Slide>
 
+<Slide id="s-rte2">
+  <TfFrame kicker="Backup · Fitted">
+    <Fragment slot="title">Challenges of <em>fitting</em></Fragment>
+    <Rte2Limits />
+  </TfFrame>
+</Slide>
+
+<Slide id="s-gd05" chapter="Backup · Evolved" chapterId="c-ff6d" title="Evolved">
+  <S_fdx1Slide kicker="Backup · Evolved" title="The design of a timber plate shell" active="evolved" />
+</Slide>
+
+<Slide id="s-rte3">
+  <Rte3Loop kicker="Backup · Evolved" />
+</Slide>
+
+<Slide id="s-gd06" chapter="Backup · Geometry" chapterId="c-g30m" title="Geometry">
+  <S_fdx1Slide kicker="Backup · Geometry" title="The design of a timber plate shell" active="geometry" />
+</Slide>
+
+<Slide id="s-geo1">
+  <SgHead kicker="Backup · Geometry">
+    <SgGeoPlane />
+    <Fragment slot="foot"><a href="https://doi.org/10.18419/opus-13275">Groenewolt (2023)</a> · <a href="https://doi.org/10.20898/j.iass.2024.004">Oval et al. (2024)</a></Fragment>
+  </SgHead>
+</Slide>
+
+<Slide id="s-geo2">
+  <SgHead kicker="Backup · Geometry">
+    <SgGeoTerms />
+  </SgHead>
+</Slide>
+
+<Slide id="s-ang1">
+  <TfFrame kicker="Backup · Geometry">
+    <Ang1Placeholder />
+  </TfFrame>
+</Slide>
+
+<Slide id="s-ang3">
+  <TfFrame kicker="Backup · Geometry" title="Angle against crease height">
+    <Ang3Ratio />
+  </TfFrame>
+</Slide>
+
 <Slide id="s-ang2">
-  <TfFrame kicker="Fitted · what Hexaplan produces today" progress>
-    <Fragment slot="title">What the current test set happens to produce, <em>not what is worth testing</em></Fragment>
+  <TfFrame kicker="Backup · Geometry">
     <Ang2Today />
   </TfFrame>
 </Slide>
 
-<Slide id="s-ang5">
-  <TfFrame kicker="Fitted · nine smooth shells at 1:10" progress>
-    <Fragment slot="title">A catalogue of typologies, <em>each with its β range</em></Fragment>
-    <Ang5Catalogue />
-  </TfFrame>
+<Slide id="s-gd09" chapter="Backup · Load transfer" chapterId="c-l0ad" title="Load transfer">
+  <S_fdx1Slide kicker="Backup · Load transfer" title="The design of a timber plate shell" active="load" />
 </Slide>
 
-<Slide id="s-rte2">
-  <TfFrame kicker="Fitted · where it stops" progress>
-    <Fragment slot="title">Where fitting <em>stops</em></Fragment>
-    <Rte2Findings />
-  </TfFrame>
-</Slide>
-
-<Slide id="s-ffd1" chapter="09 Evolved" chapterId="c-ff6d">
-  <Ffd1Codesign />
-</Slide>
-
-<Slide id="s-mor1">
-  <Mor1Coral />
-</Slide>
-
-<Slide id="s-rte3">
-  <Rte3Loop />
-</Slide>
-
----
-id: s-mor2
-title: A creased dome, rising
-scene: { clip: main, to: grow }
----
-
-<Slide id="s-hil1" chapter="10 The Agent Design Benchmark" chapterId="c-h1l0">
-  <Hil1Run />
-</Slide>
-
-<Slide id="s-chk1">
-  <Chk1Checker />
-</Slide>
-
-<Slide id="s-hil2">
-  <Hil2Timeline />
-</Slide>
-
-<Slide id="s-hil3">
-  <Hil3Designs />
-</Slide>
-
-<Slide id="s-cls1" chapter="11 Close" chapterId="c-cl58" title="Back to Antonia's question">
-  <S_cls1Close kicker="Back to Antonia's question" question="Which angles would you include in a first test series, and what evidence would make you extend that range?" />
-</Slide>
-
-<Slide id="s-gal1" title="Live: the v4 gallery">
-  <S_gal1Live kicker="Live · Agent Design Benchmark v4" href="http://localhost:5180/" label="localhost:5180" line="The v4 gallery · designs only" />
+<Slide id="s-ldt1">
+  <SgHead kicker="Backup · Load transfer">
+    <SgLoadSpectrum />
+  </SgHead>
 </Slide>

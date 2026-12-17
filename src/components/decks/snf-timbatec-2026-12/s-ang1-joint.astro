@@ -72,34 +72,29 @@ const minis = [180, 150, 120, 90].map((b) => {
     <text x="370" y={f(-L * s - 30)} text-anchor="end" class="ang1-small">plate B</text>
   </svg>
 
-  <div class="ang1-side">
-    <p><b>β</b>the angle between the two plates. <strong>180° = flat</strong>; each joint is a ridge or a valley.</p>
-    <p><b>Bevel</b>the cut on each plate's edge: <strong>bevel A + bevel B = 180° − β</strong>. Measured from the square cut (dashed). Symmetric: half each; the split is a design choice.</p>
-    <div class="ang1-minis">
-      {minis.map((m) => (
-        <figure>
-          <svg viewBox="-40 -24 80 30" aria-hidden="true"><path d={m.d} /></svg>
-          <figcaption>{m.b}°</figcaption>
-        </figure>
-      ))}
-    </div>
+  <div class="ang1-minis">
+    {minis.map((m) => (
+      <figure>
+        <svg viewBox="-40 -24 80 30" aria-hidden="true"><path d={m.d} /></svg>
+        <figcaption>{m.b}°</figcaption>
+      </figure>
+    ))}
   </div>
 </div>
-<p class="tf-foot">Convention of the angle study (in progress). Bond line drawn wider than it is.</p>
 
 <style is:global>
   #deck .ang1 {
     position: absolute;
-    top: 27cqh;
+    top: 15cqh;
     left: 8cqw;
-    right: 8cqw;
-    bottom: 13cqh;
+    right: 6cqw;
+    bottom: 5cqh;
     display: grid;
-    grid-template-columns: 1.7fr 1fr;
-    gap: 3cqw;
-    align-items: center;
+    grid-template-rows: 1fr auto;
+    gap: 3cqh;
+    justify-items: center;
   }
-  #deck .ang1-sec { width: 100%; height: 100%; overflow: visible; }
+  #deck .ang1-sec { width: 100%; height: 100%; min-height: 0; overflow: visible; }
   #deck .ang1-layer { fill: rgba(224, 164, 88, 0.2); stroke: rgba(224, 164, 88, 0.45); stroke-width: 0.8; }
   #deck .ang1-cross { fill: rgba(224, 164, 88, 0.07); }
   #deck .ang1-plate { fill: none; stroke: #e0a458; stroke-width: 2.4; stroke-linejoin: round; }
@@ -118,31 +113,13 @@ const minis = [180, 150, 120, 90].map((b) => {
     text-transform: uppercase;
     fill: #a49e92;
   }
-  #deck .ang1-side { display: flex; flex-direction: column; gap: 2.6cqh; }
-  #deck .ang1-side p {
-    margin: 0;
-    border-top: 1px solid rgba(224, 164, 88, 0.55);
-    padding-top: 1.4cqh;
-    font-weight: 300;
-    font-size: min(1.2cqw, 2.13cqh);
-    line-height: 1.5;
-    color: #a49e92;
-  }
-  #deck .ang1-side b {
-    display: block;
-    font-weight: 600;
-    font-size: min(1.6cqw, 2.85cqh);
-    color: #e0a458;
-    margin-bottom: 0.3em;
-  }
-  #deck .ang1-side strong { font-weight: 400; color: #f2efe9; }
-  #deck .ang1-minis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1cqw; }
+  #deck .ang1-minis { display: grid; grid-template-columns: repeat(4, 7cqw); gap: 3cqw; }
   #deck .ang1-minis figure { margin: 0; text-align: center; }
   #deck .ang1-minis svg { width: 100%; height: 4.5cqh; overflow: visible; }
   #deck .ang1-minis path { fill: none; stroke: #e0a458; stroke-width: 2.2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
   #deck .ang1-minis figcaption {
     font-family: "Montserrat", sans-serif;
-    font-size: min(0.85cqw, 1.51cqh);
+    font-size: min(0.95cqw, 1.69cqh);
     letter-spacing: 0.12em;
     color: #a49e92;
     margin-top: 0.6cqh;

@@ -1,0 +1,167 @@
+---
+// s-wfl1 to s-wfl5: one recurring pictogram for the five design workflows.
+// A loop: the geometry (left) goes to the evaluation, fabrication, structure
+// and cost in the co-design icons (right), and back. What changes from slide
+// to slide is who closes the loop (centre):
+//   1 the designer by hand, 2 a solver, 3 agent behaviours on a surface,
+//   4 agent behaviours without a surface, 5 a language model that writes
+//   behaviours into a library and can drive any of 1 to 4.
+// In 3 and 4 fabrication and structure move into the centre as behaviours;
+// structure (FEA) and cost stay outside, run after convergence (Groenewolt
+// et al. 2018; Schwinn, Siriwardena and Menges 2023).
+import TfFrame from "./s-rte0-frame.astro";
+import { renderIcon } from "./s-ffd1-icons";
+import { fdxIcon } from "./s-fdx1-icons";
+
+interface Credit {
+  label: string;
+  href: string;
+}
+interface Props {
+  step: 1 | 2 | 3 | 4 | 5;
+  title: string;
+  credits?: Credit[];
+  /** The chapter kicker, e.g. "11 Design workflows". */
+  kicker?: string;
+}
+const { step, title, credits = [], kicker } = Astro.props;
+
+const BG = "#110e0b";
+const AMBER = "#e0a458";
+const uid = `wfl${step}`;
+
+// Geometry, left node
+const geo = { 1: "constructed-out", 2: "constructed-out", 3: "fitted-out", 4: "evolved-out", 5: "evolved-out" }[step];
+const geoSvg = fdxIcon(geo, 200, 290, 190, 150, BG, uid);
+
+// Evaluation, right node
+const agents = step === 3 || step === 4 || step === 5;
+const evalSvg = agents
+  ? renderIcon("struct", 805, 235, 95, 70, BG) + renderIcon("price", 805, 345, 95, 70, BG)
+  : renderIcon("struct", 805, 195, 95, 70, BG) + renderIcon("cnc", 805, 290, 95, 75, BG) + renderIcon("price", 805, 385, 95, 70, BG);
+
+// Who closes the loop, centre (raw SVG, amber lines)
+const L = `fill="none" stroke="${AMBER}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"`;
+const Lt = `fill="none" stroke="${AMBER}" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"`;
+const dot = (x: number, y: number, r = 4.5) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${AMBER}"/>`;
+const arrowTo = (x0: number, y0: number, x1: number, y1: number) => {
+  const a = Math.atan2(y1 - y0, x1 - x0);
+  const h = 6;
+  return `<path d="M${x0},${y0}L${x1},${y1}M${(x1 - h * Math.cos(a - 0.5)).toFixed(1)},${(y1 - h * Math.sin(a - 0.5)).toFixed(1)}L${x1},${y1}L${(x1 - h * Math.cos(a + 0.5)).toFixed(1)},${(y1 - h * Math.sin(a + 0.5)).toFixed(1)}" ${Lt}/>`;
+};
+
+const pencil = (cx: number, cy: number, s = 1) =>
+  `<g transform="translate(${cx} ${cy}) rotate(-40) scale(${s})"><path d="M-45,-9 L28,-9 L46,0 L28,9 L-45,9 Z" ${L}/><path d="M28,-9 L28,9 M-33,-9 L-33,9" ${L}/>${dot(46, 0, 2.5)}</g>`;
+const solver = (cx: number, cy: number, s = 1) => {
+  const pts = [[-40, -28], [-28, -6], [-18, -18], [-6, 6], [6, 0], [18, 14], [30, 12], [42, 20]];
+  return `<g transform="translate(${cx} ${cy}) scale(${s})"><path d="M-50,-40 L-50,32 L52,32" ${Lt}/><path d="M${pts.map((p) => p.join(",")).join(" L")}" ${L}/>${pts.map(([x, y]) => dot(x, y, 3)).join("")}</g>`;
+};
+// Agents with their behaviour arrows; on a surface (an arc) or free
+const agentDots = (cx: number, cy: number, onSurface: boolean, s = 1) => {
+  const xs = [-48, -24, 0, 24, 48];
+  const out: string[] = [];
+  if (onSurface) out.push(`<path d="M-62,22 Q0,-26 62,22" ${Lt} stroke-dasharray="4 4"/>`);
+  xs.forEach((x, i) => {
+    const y = onSurface ? 22 - 48 * (1 - (x / 62) ** 2) * 0.5 : [8, -14, 4, -18, 10][i];
+    out.push(dot(x, y));
+    const [dx, dy] = onSurface ? [[10, -4], [-9, -3], [10, 0], [9, 3], [-10, -5]][i] : [[9, -11], [-11, -6], [12, 6], [-6, -12], [8, 10]][i];
+    out.push(arrowTo(x, y, x + dx * 1.4, y + dy * 1.4));
+  });
+  return `<g transform="translate(${cx} ${cy}) scale(${s})">${out.join("")}</g>`;
+};
+const library = (cx: number, cy: number) => {
+  const cards: string[] = [];
+  for (let i = 3; i >= 0; i--) {
+    const x = -46 + i * 7;
+    const y = -40 - i * 7;
+    const op = i === 3 ? ' stroke-dasharray="4 4"' : "";
+    cards.push(`<rect x="${x}" y="${y}" width="86" height="64" rx="5" fill="${BG}" ${L}${op}/>`);
+  }
+  const lines = [0, 1, 2, 3].map((j) => `<path d="M-36,${-26 + j * 11} L${-6 + ((j * 17) % 30)},${-26 + j * 11}" ${Lt}/>`).join("");
+  return `<g transform="translate(${cx} ${cy})">${cards.join("")}${lines}</g>`;
+};
+const llm = (cx: number, cy: number) =>
+  `<g transform="translate(${cx} ${cy})"><rect x="-34" y="-22" width="68" height="44" rx="10" fill="${BG}" ${L}/><path d="M-18,22 L-24,34 L-6,22" fill="${BG}" ${L}/><path d="M-20,-8 L-6,0 L-20,8 M2,10 L20,10" ${L}/></g>`;
+
+let centre = "";
+let centreLabel = "";
+let evalLabel = "";
+if (step === 1) {
+  centre = pencil(500, 285, 1.1);
+  centreLabel = "Designer";
+} else if (step === 2) {
+  centre = solver(500, 285, 1.15);
+  centreLabel = "Solver";
+} else if (step === 3 || step === 4) {
+  centre =
+    agentDots(500, 305, step === 3, 1.6) +
+    renderIcon("nest", 455, 225, 62, 46, BG) +
+    renderIcon("struct", 545, 225, 62, 46, BG);
+  centreLabel = "Behaviours";
+  evalLabel = "After convergence";
+} else {
+  centre = library(500, 290);
+  centreLabel = "Behaviour library";
+  evalLabel = "After convergence";
+}
+
+// Slide 5: the language model wraps the loop and can drive any of 1 to 4
+const ring = step === 5;
+const satellites = ring
+  ? pencil(105, 90, 0.75) + solver(895, 90, 0.75) + agentDots(110, 505, true, 0.8) + agentDots(890, 500, false, 0.8)
+  : "";
+const vb = ring ? "30 0 940 570" : "60 90 880 420";
+---
+
+<TfFrame kicker={kicker} progress={step === 5}>
+  <Fragment slot="title">{title}</Fragment>
+  <svg class="wfl-svg" viewBox={vb} role="img" aria-label={`Workflow ${step}: the geometry goes to fabrication, structure and cost and back; the loop is closed by the ${centreLabel.toLowerCase()}.`}>
+    {ring && <rect x="40" y="35" width="920" height="520" rx="36" fill="none" stroke={AMBER} stroke-width="1.3" stroke-dasharray="6 6" stroke-opacity="0.7" />}
+    <path d="M 300 215 Q 500 95 700 215" fill="none" stroke={AMBER} stroke-width="1.6" stroke-opacity="0.8" />
+    <path d="M 690 207 L 700 215 L 688 220" fill="none" stroke={AMBER} stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M 700 365 Q 500 485 300 365" fill="none" stroke={AMBER} stroke-width="1.6" stroke-opacity="0.8" />
+    <path d="M 310 373 L 300 365 L 312 360" fill="none" stroke={AMBER} stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+    <g set:html={geoSvg} />
+    <g set:html={evalSvg} opacity={agents ? 0.6 : 1} />
+    <g set:html={centre} />
+    <text class="wfl-lbl" x="500" y={step === 5 ? 380 : 370}>{centreLabel}</text>
+    {evalLabel && <text class="wfl-lbl wfl-dim" x="805" y="415">{evalLabel}</text>}
+    {ring && <g set:html={llm(500, 35) + satellites} />}
+    {ring && <path d="M 500 70 L 500 215" fill="none" stroke={AMBER} stroke-width="1.1" stroke-dasharray="4 4" />}
+    {ring && <text class="wfl-lbl" x="550" y="95" text-anchor="start">Language model</text>}
+  </svg>
+  {
+    credits.length > 0 && (
+      <p class="tf-foot">
+        {credits.map((c, i) => (
+          <>
+            {i > 0 && " · "}
+            <a href={c.href}>{c.label}</a>
+          </>
+        ))}
+      </p>
+    )
+  }
+</TfFrame>
+
+<style is:global>
+  #deck .wfl-svg {
+    position: absolute;
+    top: 19cqh;
+    bottom: 10cqh;
+    left: 8cqw;
+    right: 8cqw;
+    width: 84cqw;
+    height: 70cqh;
+    overflow: visible;
+  }
+  #deck .wfl-lbl {
+    font-family: "Poppins", sans-serif;
+    font-size: 21px;
+    font-weight: 400;
+    fill: #f2efe9;
+    text-anchor: middle;
+  }
+  #deck .wfl-lbl[text-anchor="start"] { text-anchor: start; }
+  #deck .wfl-dim { fill: #a49e92; font-size: 17px; }
+</style>

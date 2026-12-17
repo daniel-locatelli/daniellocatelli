@@ -1,0 +1,55 @@
+---
+// s-cns2: catalogue of surfaces whose tessellation is fabricable by
+// construction, one icon each (s-cns2-icons.ts, after the s-fdx1 style),
+// with its generating inputs drawn above it in warm white, labelled with
+// the family name.
+import { cnsIcon, cnsInput } from "./s-cns2-icons";
+const FILL = "#15120e";
+const cards = [
+  { icon: "translational", input: "profile + path", name: "Translational surface", planar: "Every quad, a parallelogram.", cost: "One profile swept along another." },
+  { icon: "revolution", input: "axis + profile", name: "Surface of revolution", planar: "Quads between two meridians and two parallels: isosceles trapezoids.", cost: "Rotational symmetry only." },
+  { icon: "developable", input: "apex + base curve", name: "Developable surface", planar: "The strip between two neighbouring rulings, as on a cylinder or a cone.", cost: "Curved in one direction only." },
+  { icon: "hypar", input: "two skew lines", name: "Hyperbolic paraboloid", planar: "Two families of straight rulings, but their grid makes skew quads. Split each into two triangles.", cost: "Six plates at a node." },
+  { icon: "geodesic", input: "icosahedron, subdivided, projected", name: "Geodesic dome", planar: "Every triangle, for any subdivision.", cost: "Six plates at a node, five at twelve of them." },
+];
+---
+
+<div class="cns2">
+  {cards.map((c) => (
+    <figure>
+      <svg viewBox="0 0 200 110" aria-hidden="true" style="width: 100%; height: 15cqh; overflow: visible;">
+        <g set:html={cnsInput(c.icon, 100, 55, 150, 100)} />
+      </svg>
+      <span style="font-family: Montserrat, sans-serif; font-size: min(0.8cqw, 1.42cqh); letter-spacing: 0.08em; color: #e0a458; text-align: center; margin-bottom: 1.5cqh;">{c.input}</span>
+      <svg viewBox="0 0 200 160" role="img" aria-label={c.name}>
+        <g set:html={cnsIcon(c.icon, 100, 80, 190, 150, FILL)} />
+      </svg>
+      <figcaption>{c.name}</figcaption>
+    </figure>
+  ))}
+</div>
+
+<style is:global>
+  #deck .cns2 {
+    position: absolute;
+    top: 22cqh;
+    left: 6cqw;
+    right: 6cqw;
+    bottom: 8cqh;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 2.4cqw;
+    align-items: start;
+    align-content: center;
+  }
+  #deck .cns2 figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 1.5cqh; }
+  #deck .cns2 svg { width: 100%; height: 34cqh; overflow: visible; }
+  #deck .cns2 figcaption {
+    font-family: "Montserrat", sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    font-size: min(0.95cqw, 1.69cqh);
+    color: #a49e92;
+    text-align: center;
+  }
+</style>

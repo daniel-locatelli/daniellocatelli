@@ -56,13 +56,19 @@ const joints = [
   { name: "Plate, connector, plate", line: "Steel between the timber", refs: [["Miao et al. (2026)", "https://doi.org/10.1016/j.foar.2026.06.018"]] },
   { name: "Glued CLT joint, TS3", line: "A casting joint: rigid", refs: [], hot: true },
 ];
+import ChapterKicker from "./s-chapter-kicker.astro";
+
+interface Props {
+  /** The chapter kicker, e.g. "06 Joint". */
+  kicker?: string;
+}
+const { kicker } = Astro.props;
 ---
 
 <div class="jnt1-frame">
-  <div class="jnt1-head">
-    <h3>Joint · hinge to rigid</h3>
-    <h2>The joint decides <em>which model of the structure applies</em></h2>
-  </div>
+  <ChapterKicker kicker={kicker} class="jnt1-head">
+    <h2>From hinge <em>to rigid</em></h2>
+  </ChapterKicker>
 
   <div class="jnt1-row">
     {
@@ -106,7 +112,6 @@ const joints = [
           </svg>
           <figcaption>
             <strong>{j.name}</strong>
-            <span>{j.line}</span>
             {j.refs.length > 0 && (
               <small>
                 {j.refs.map(([label, href], k) => (
@@ -137,21 +142,6 @@ const joints = [
     z-index: 11;
     container-type: size;
   }
-  #deck .jnt1-head {
-    position: absolute;
-    top: 9cqh;
-    left: 8cqw;
-    right: 8cqw;
-  }
-  #deck .jnt1-head h3 {
-    font-family: "Montserrat", sans-serif;
-    font-weight: 400;
-    text-transform: uppercase;
-    letter-spacing: 0.28em;
-    font-size: min(0.95cqw, 1.7cqh);
-    color: #e0a458;
-    margin: 0 0 1em 0;
-  }
   #deck .jnt1-head h2 {
     font-family: "Poppins", sans-serif;
     font-weight: 700;
@@ -164,15 +154,17 @@ const joints = [
   #deck .jnt1-head h2 em { font-style: normal; color: #e0a458; }
   #deck .jnt1-row {
     position: absolute;
-    top: 30cqh;
-    left: 5cqw;
-    right: 5cqw;
+    top: 23cqh;
+    bottom: 17cqh;
+    left: 6cqw;
+    right: 6cqw;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 3cqw;
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 2cqh 6cqw;
   }
-  #deck .jnt1-fig { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4cqh; }
-  #deck .jnt1-fig svg { width: 100%; height: auto; overflow: visible; }
+  #deck .jnt1-fig { margin: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 1.2cqh; }
+  #deck .jnt1-fig svg { flex: 1; min-height: 0; width: 100%; overflow: visible; }
   #deck .jnt1-plate { fill: rgba(242, 239, 233, 0.04); stroke: rgba(242, 239, 233, 0.5); stroke-width: 1.2; stroke-linejoin: round; }
   #deck .jnt1-link { stroke: rgba(242, 239, 233, 0.5); stroke-width: 1.2; }
   #deck .jnt1-pin { fill: #000; stroke: #f2efe9; stroke-width: 1.4; }
@@ -204,7 +196,7 @@ const joints = [
     position: absolute;
     left: 8cqw;
     right: 8cqw;
-    bottom: 12cqh;
+    bottom: 9cqh;
     display: grid;
     grid-template-columns: auto 1fr auto;
     align-items: center;

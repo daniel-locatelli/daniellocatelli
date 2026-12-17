@@ -19,6 +19,9 @@ function project([x, y, z]: V3) {
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
+const BG = [0x12, 0x0f, 0x0c], AMBER = [0xe0, 0xa4, 0x58];
+const mixFill = (a: number) => `rgb(${BG.map((b, k) => Math.round(b + a * (AMBER[k] - b))).join(",")})`;
+
 function render(polys: V3[][]) {
   const items = polys.map((poly) => {
     const n = cross(sub(poly[1], poly[0]), sub(poly[poly.length - 1], poly[0]));
@@ -36,8 +39,34 @@ function render(polys: V3[][]) {
     vb: `${f(minX - pad)} ${f(minY - pad)} ${f(maxX - minX + 2 * pad)} ${f(maxY - minY + 2 * pad)}`,
     faces: items.map((i) => ({
       pts: i.pts.map((p) => `${f(p.X)},${f(p.Y)}`).join(" "),
-      a: (0.04 + 0.3 * i.lit).toFixed(3),
+      // Opaque: the amber tint mixed over the canvas colour, so nearer faces
+      // hide the faces and edges behind them.
+      fill: mixFill(0.04 + 0.3 * i.lit),
     })),
+  };
+}
+
+// The generating curves, drawn as in a modeller: each a polyline, the path
+// with an arrow at its end.
+type Curve = { pts: V3[]; arrow?: boolean };
+function renderInputs(curves: Curve[]) {
+  const pc = curves.map((c) => ({ pts: c.pts.map(project), arrow: c.arrow }));
+  const all = pc.flatMap((c) => c.pts);
+  const minX = Math.min(...all.map((p) => p.X)), maxX = Math.max(...all.map((p) => p.X));
+  const minY = Math.min(...all.map((p) => p.Y)), maxY = Math.max(...all.map((p) => p.Y));
+  const pad = 0.08 * Math.max(maxX - minX, maxY - minY);
+  const head = 0.07 * Math.max(maxX - minX, maxY - minY);
+  return {
+    ivb: `${f(minX - pad)} ${f(minY - pad)} ${f(maxX - minX + 2 * pad)} ${f(maxY - minY + 2 * pad)}`,
+    paths: pc.map((c) => {
+      let d = "M" + c.pts.map((p) => `${f(p.X)},${f(p.Y)}`).join("L");
+      if (c.arrow) {
+        const a = c.pts[c.pts.length - 1], b = c.pts[c.pts.length - 2];
+        const t = Math.atan2(a.Y - b.Y, a.X - b.X);
+        d += `M${f(a.X - head * Math.cos(t - 0.45))},${f(a.Y - head * Math.sin(t - 0.45))}L${f(a.X)},${f(a.Y)}L${f(a.X - head * Math.cos(t + 0.45))},${f(a.Y - head * Math.sin(t + 0.45))}`;
+      }
+      return d;
+    }),
   };
 }
 
@@ -52,10 +81,8 @@ function translational(P: V3[], Q: V3[]) {
 const line = (n: number, step: number): V3[] => Array.from({ length: n + 1 }, (_, j) => [0, j * step, 0]);
 
 // Pleats: zigzag profile across x, straight along y
-const pleats = translational(
-  Array.from({ length: 9 }, (_, i) => [i * 10, 0, i % 2 ? 8 : 0] as V3),
-  line(3, 22),
-);
+const pleatsP = Array.from({ length: 9 }, (_, i) => [i * 10, 0, i % 2 ? 8 : 0] as V3);
+const pleats = translational(pleatsP, line(3, 22));
 // Sawtooth: a gentle slope and a steep face
 const sawP: V3[] = [];
 for (let k = 0; k < 4; k++) sawP.push([k * 22, 0, 0], [k * 22 + 19, 0, 10]);
@@ -66,10 +93,12 @@ const archP: V3[] = Array.from({ length: 9 }, (_, i) => {
   const t = Math.PI * (0.12 + (0.76 * i) / 8);
   return [40 - 40 * Math.cos(t), 0, 40 * Math.sin(t) - 40 * Math.sin(0.12 * Math.PI)] as V3;
 });
-const miura = translational(archP, Array.from({ length: 7 }, (_, j) => [j % 2 ? 6 : 0, j * 10, 0] as V3));
+const miuraQ = Array.from({ length: 7 }, (_, j) => [j % 2 ? 6 : 0, j * 10, 0] as V3);
+const miura = translational(archP, miuraQ);
 // Yoshimura vault: rings alternate between ridge vertices on the arch and
 // valley vertices half a step round and inside it.
 const yosh: V3[][] = [];
+const yoshIn: Curve[] = [];
 {
   const N = 8, R = 40, r = 33, rings = 6, dy = 11;
   const pt = (j: number, k: number): V3 => {
@@ -78,6 +107,9 @@ const yosh: V3[][] = [];
     const rad = odd ? r : R;
     return [40 - rad * Math.cos(t), j * dy, rad * Math.sin(t)];
   };
+  yoshIn.push({ pts: Array.from({ length: N + 1 }, (_, k) => pt(0, k)) });
+  yoshIn.push({ pts: Array.from({ length: N }, (_, k) => pt(1, k)) });
+  yoshIn.push({ pts: [[40, 0, 0], [40, rings * dy, 0]], arrow: true });
   for (let j = 0; j < rings; j++) {
     const odd = j % 2 === 1;
     for (let k = 0; k < N; k++) {
@@ -93,18 +125,22 @@ const yosh: V3[][] = [];
 }
 
 const figs = [
-  { name: "Pleats", alt: "Pleats: a zigzag profile run straight along the span", ...render(pleats) },
-  { name: "Sawtooth roof", alt: "Sawtooth roof: a gentle slope and a steep face, repeated", ...render(sawtooth) },
-  { name: "Miura-like vault", alt: "Miura-like vault: an arch translated along a zigzag, parallelogram plates", ...render(miura) },
-  { name: "Yoshimura vault", alt: "Yoshimura vault: a barrel of triangular plates in a diamond pattern", ...render(yosh) },
+  { name: "Pleats", input: "zigzag + straight path", alt: "Pleats: a zigzag profile run straight along the span", ...render(pleats), ...renderInputs([{ pts: pleatsP }, { pts: line(3, 22), arrow: true }]) },
+  { name: "Sawtooth roof", input: "sawtooth + straight path", alt: "Sawtooth roof: a gentle slope and a steep face, repeated", ...render(sawtooth), ...renderInputs([{ pts: sawP }, { pts: line(3, 22), arrow: true }]) },
+  { name: "Miura-like vault", input: "arch + zigzag path", alt: "Miura-like vault: an arch translated along a zigzag, parallelogram plates", ...render(miura), ...renderInputs([{ pts: archP }, { pts: miuraQ, arrow: true }]) },
+  { name: "Yoshimura vault", input: "ridge arch + valley arch, alternating", alt: "Yoshimura vault: a barrel of triangular plates in a diamond pattern", ...render(yosh), ...renderInputs(yoshIn) },
 ];
 ---
 
 <div class="rte1">
   {figs.map((g) => (
     <figure>
+      <svg class="rte1-in" viewBox={g.ivb} aria-hidden="true" preserveAspectRatio="xMidYMid meet" style="flex: 0 0 13cqh; width: 100%; overflow: visible;">
+        {g.paths.map((d) => <path d={d} fill="none" stroke="#f2efe9" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" />)}
+      </svg>
+      <span class="rte1-lbl" style="font-family: Montserrat, sans-serif; font-size: min(0.8cqw, 1.42cqh); letter-spacing: 0.08em; color: #e0a458; text-align: center; margin-bottom: 2cqh;">{g.input}</span>
       <svg viewBox={g.vb} role="img" aria-label={g.alt} preserveAspectRatio="xMidYMid meet">
-        {g.faces.map((p) => <polygon points={p.pts} style={`fill: rgba(224,164,88,${p.a})`} />)}
+        {g.faces.map((p) => <polygon points={p.pts} style={`fill: ${p.fill}`} />)}
       </svg>
       <figcaption>{g.name}</figcaption>
     </figure>
@@ -114,13 +150,13 @@ const figs = [
 <style is:global>
   #deck .rte1 {
     position: absolute;
-    top: 30cqh;
-    left: 12cqw;
-    right: 8cqw;
-    height: 26cqh;
+    top: 22cqh;
+    left: 6cqw;
+    right: 6cqw;
+    height: 68cqh;
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    gap: 3cqw;
+    gap: 2cqw;
   }
   #deck .rte1 figure {
     margin: 0;
@@ -128,6 +164,16 @@ const figs = [
     flex-direction: column;
     gap: 1.6cqh;
     min-height: 0;
+  }
+  #deck .rte1 svg.rte1-in { flex: 0 0 13cqh; }
+  #deck .rte1-in path { fill: none; stroke: #f2efe9; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+  #deck .rte1-lbl {
+    font-family: "Montserrat", sans-serif;
+    font-size: min(0.8cqw, 1.42cqh);
+    letter-spacing: 0.08em;
+    color: #e0a458;
+    text-align: center;
+    margin-bottom: 2cqh;
   }
   #deck .rte1 svg {
     flex: 1;
@@ -147,8 +193,7 @@ const figs = [
     letter-spacing: 0.18em;
     font-size: min(0.85cqw, 1.51cqh);
     color: #a49e92;
-    border-top: 1px solid rgba(224, 164, 88, 0.55);
-    padding-top: 1.2cqh;
+    text-align: center;
   }
   #deck .rte1-text {
     position: absolute;

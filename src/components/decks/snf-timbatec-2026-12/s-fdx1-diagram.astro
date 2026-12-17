@@ -27,7 +27,8 @@ interface Props {
   class?: string;
 }
 const { active, class: cls } = Astro.props;
-import { fdxIcon } from "./s-fdx1-icons";
+import { fdxIcon, fdxUid } from "./s-fdx1-icons";
+const uid = fdxUid();
 
 const FILL = "#15120e"; // box fill, so icon faces hide what is behind them
 // One padding, P, everywhere: from a container's edge to its row boxes, and
@@ -96,7 +97,7 @@ const SX2 = 840;
 const SW = 240;
 const shell: { id: string; name: string; icon: string }[] = [
   { id: "load", name: "Load transfer", icon: "shell-load" },
-  { id: "fabrication", name: "Fabrication", icon: "shell-fab" },
+  { id: "fabrication", name: "Prefabrication", icon: "shell-fab" },
   { id: "assembly", name: "Assembly", icon: "shell-asm" },
 ];
 
@@ -165,10 +166,10 @@ const links = active ? "is-dim" : "";
   class:list={["fdx", cls, { "fdx-has-active": !!active }]}
   viewBox={`0 0 1160 ${40 + ZH + 8}`}
   role="img"
-  aria-labelledby="fdx-title fdx-desc"
+  aria-labelledby={`${uid}-title ${uid}-desc`}
 >
-  <title id="fdx-title">Five descriptions of a plate shell</title>
-  <desc id="fdx-desc">
+  <title id={`${uid}-title`}>Five descriptions of a plate shell</title>
+  <desc id={`${uid}-desc`}>
     Method, the process, comes by one of three routes: constructed (four straight lines span a ruled surface),
     fitted (planar plates laid onto a given freeform surface) or evolved (a mesh grown from one hexagon towards a
     boundary). It gives the structure, described by geometry (smooth to
@@ -178,10 +179,10 @@ const links = active ? "is-dim" : "";
   </desc>
   <defs>
     <!-- Open chevron heads, stroked like their bodies: same colour and weight. -->
-    <marker id="fdx-arrow" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="6" orient="auto">
+    <marker id={`${uid}-arrow`} markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="6" orient="auto">
       <path d="M3,2 L9,6 L3,10" fill="none" stroke="#e0a458" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
     </marker>
-    <marker id="fdx-arrow-dim" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="6" orient="auto-start-reverse">
+    <marker id={`${uid}-arrow-dim`} markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="6" orient="auto-start-reverse">
       <path d="M3,2 L9,6 L3,10" fill="none" stroke="#a49e92" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
     </marker>
   </defs>
@@ -205,8 +206,8 @@ const links = active ? "is-dim" : "";
 
   <!-- Connectors, before the boxes -->
   <g class:list={["fdx-links", links]}>
-    <path class="fdx-reach" d={`M280,${MID} H354`} marker-end="url(#fdx-arrow-dim)" />
-    <path class="fdx-reach" d={`M720,${MID} H794`} marker-end="url(#fdx-arrow-dim)" />
+    <path class="fdx-reach" d={`M280,${MID} H354`} marker-end={`url(#${uid}-arrow-dim)`} />
+    <path class="fdx-reach" d={`M720,${MID} H794`} marker-end={`url(#${uid}-arrow-dim)`} />
   </g>
 
   <!-- Method: three routes -->
@@ -216,9 +217,9 @@ const links = active ? "is-dim" : "";
         <rect x={P} y={ROW[i]} width={280 - 2 * P} height={H} rx="6" />
         <text class="fdx-name" x={2 * P} y={ROW[i] + NB}>{r.name}</text>
         {/* The route as a gesture: input, arrow, output; arrows in one column. */}
-        <g set:html={fdxIcon(`${r.icon}-in`, 2 * P + IW / 2, ROW[i] + PIC, IW, IH, FILL)} />
-        <path class="fdx-range" d={`M${2 * P + IW + 8},${ROW[i] + PIC} H${280 - 2 * P - IW - 8}`} fill="none" stroke="#a49e92" stroke-width="1.2" marker-end="url(#fdx-arrow-dim)" />
-        <g set:html={fdxIcon(`${r.icon}-out`, 280 - 2 * P - IW / 2, ROW[i] + PIC, IW, IH, FILL)} />
+        <g set:html={fdxIcon(`${r.icon}-in`, 2 * P + IW / 2, ROW[i] + PIC, IW, IH, FILL, uid)} />
+        <path class="fdx-range" d={`M${2 * P + IW + 8},${ROW[i] + PIC} H${280 - 2 * P - IW - 8}`} fill="none" stroke="#a49e92" stroke-width="1.2" marker-end={`url(#${uid}-arrow-dim)`} />
+        <g set:html={fdxIcon(`${r.icon}-out`, 280 - 2 * P - IW / 2, ROW[i] + PIC, IW, IH, FILL, uid)} />
       </g>
     ))
   }
@@ -231,7 +232,7 @@ const links = active ? "is-dim" : "";
         <text class="fdx-name" x={SX} y={ROW[i] + NB}>{b.name}</text>
         {b.glyphs.map((g) => (
           <>
-            <g set:html={fdxIcon(g.icon, g.cx, ROW[i] + IC, IW, IH, FILL)} />
+            <g set:html={fdxIcon(g.icon, g.cx, ROW[i] + IC, IW, IH, FILL, uid)} />
             {LABELS && g.label && (
               <text class="fdx-glabel" x={g.cx} y={ROW[i] + LB} text-anchor="middle">
                 {g.label}
@@ -243,7 +244,7 @@ const links = active ? "is-dim" : "";
           <>
             <text class="fdx-glabel" x={SX} y={ROW[i] + LB}>{b.range[0]}</text>
             {/* Both ways: neither end is the better one. */}
-            <path class="fdx-range" d={`M${SX + 70},${ROW[i] + LB - 4} H${SX + 206}`} fill="none" stroke="#a49e92" stroke-width="1.2" marker-start="url(#fdx-arrow-dim)" marker-end="url(#fdx-arrow-dim)" />
+            <path class="fdx-range" d={`M${SX + 70},${ROW[i] + LB - 4} H${SX + 206}`} fill="none" stroke="#a49e92" stroke-width="1.2" marker-start={`url(#${uid}-arrow-dim)`} marker-end={`url(#${uid}-arrow-dim)`} />
             <text class="fdx-glabel" x={SX + 280} y={ROW[i] + LB} text-anchor="end">{b.range[1]}</text>
           </>
         )}
@@ -257,7 +258,7 @@ const links = active ? "is-dim" : "";
       <g class:list={["fdx-node", st(b.id)]}>
         <rect x={800 + P} y={ROW[i]} width={360 - 2 * P} height={H} rx="6" />
         <text class="fdx-name" x={SX2} y={ROW[i] + NB}>{b.name}</text>
-        <g set:html={fdxIcon(b.icon, SX2 + 140, ROW[i] + IC, SW, IH, FILL)} />
+        <g set:html={fdxIcon(b.icon, SX2 + 140, ROW[i] + IC, SW, IH, FILL, uid)} />
       </g>
     ))
   }

@@ -760,7 +760,12 @@ const WINDOW: Record<string, number> = { hex: 5.2, mix: 5.6 };
 
 
 /** SVG markup for one icon, fitted into the w x h box centred on (cx, cy). */
-export function fdxIcon(name: string, cx: number, cy: number, w: number, h: number, fill: string): string {
+/** A fresh prefix for one copy of the diagram, so its SVG ids are unique
+ * on a page that shows the diagram on several slides. */
+let fdxSeq = 0;
+export const fdxUid = () => `fdx${++fdxSeq}`;
+
+export function fdxIcon(name: string, cx: number, cy: number, w: number, h: number, fill: string, uid = "fdx"): string {
   const ic = new Ico();
   icons[name](ic);
   const all: P2[] = [];
@@ -824,7 +829,7 @@ export function fdxIcon(name: string, cx: number, cy: number, w: number, h: numb
   }
   // Plan patterns: clip to the window.
   if (square) {
-    const id = `fdxc-${name}-${Math.round(cx)}-${Math.round(cy)}`;
+    const id = `${uid}-c-${name}-${Math.round(cx)}-${Math.round(cy)}`;
     const bx = cx - ((x1 - x0) * s) / 2;
     const by = cy - ((y1 - y0) * s) / 2;
     const bw = (x1 - x0) * s;

@@ -1,0 +1,153 @@
+---
+// s-lin1: planar mesh lineage, after slide 10 of the September deck
+// (phd-progress-2026-09), adapted to this deck. The agent-based timber shells
+// are not a lane of their own: they drive tangent plane intersection (agents
+// place the tangent planes, later steer them off the pure tangent plane), so
+// they branch off the tangent-plane lane. Lanes follow Schwinn, Siriwardena,
+// Menges 2023 (clustering, TPI, Dupin) plus fields, nets and optimisation.
+// Every reference was looked up (Zotero, Crossref, arXiv, OpenAlex); years
+// are the records' years. Troche 2008 has no DOI or public page: no link.
+import { Image } from "astro:assets";
+import phCpf from "@/assets/content/teaching/snf-timbatec-2026-12/s-lin1-ph-cpf.png";
+import polyhedral from "@/assets/content/teaching/snf-timbatec-2026-12/s-lin1-polyhedral-patterns.png";
+import agentShells from "@/assets/content/teaching/snf-timbatec-2026-12/s-lin1-agent-based-shells.png";
+
+type Ref = { t: string; href?: string };
+type Item = { name: string; refs: Ref[]; hot?: boolean };
+type Lane = { name: string; items: Item[]; sub?: boolean };
+
+const doi = (d: string) => `https://doi.org/${d}`;
+const lanes: Lane[] = [
+  { name: "Direction fields", items: [
+    { name: "Curvature fields", refs: [{ t: "Alliez 2003", href: doi("10.1145/882262.882296") }] },
+    { name: "6-RoSy parametrisation", refs: [{ t: "Nieser 2012", href: doi("10.1109/TVCG.2011.118") }] },
+    { name: "PH-CPF", refs: [{ t: "Pluta 2021", href: doi("10.1145/3450626.3459770") }], hot: true },
+  ] },
+  { name: "Curvature nets", items: [
+    { name: "Conical meshes", refs: [{ t: "Liu 2006", href: doi("10.1145/1141911.1141941") }] },
+    { name: "Conjugate nets", refs: [{ t: "Zadravec 2010", href: doi("10.1111/j.1467-8659.2010.01776.x") }] },
+    { name: "Learned conjugate fields", refs: [{ t: "Tao 2025, arXiv", href: "https://arxiv.org/abs/2511.11865" }] },
+  ] },
+  { name: "Clustering", items: [
+    { name: "Constrained planar remeshing", refs: [{ t: "Cutler, Whiting 2007", href: doi("10.1145/1268517.1268522") }] },
+  ] },
+  { name: "Tangent planes", items: [
+    { name: "Tangent plane intersection", refs: [{ t: "Troche 2008" }] },
+    { name: "Variational TPI", refs: [{ t: "Zimmer 2013", href: doi("10.1007/978-3-7091-1251-9_26") }] },
+  ] },
+  { name: "Agents place and steer the planes", sub: true, items: [
+    { name: "Landesgartenschau", refs: [{ t: "Krieg 2015", href: doi("10.1007/978-3-319-11418-7_8") }] },
+    { name: "Agent-based framework", refs: [{ t: "Groenewolt 2018", href: doi("10.1007/s11721-017-0151-8") }] },
+    { name: "Segmented timber shells", refs: [{ t: "Schwinn 2023", href: doi("10.1515/9783111162683-014") }], hot: true },
+  ] },
+  { name: "Dupin", items: [
+    { name: "Dupin hexagons", refs: [{ t: "Wang 2008", href: "https://openalex.org/W2187088144" }] },
+    { name: "Dupin duality", refs: [{ t: "Li, Liu, Wang 2015", href: doi("10.1109/TVCG.2014.2322367") }] },
+  ] },
+  { name: "Optimisation", items: [
+    { name: "Projection", refs: [{ t: "Bouaziz 2012", href: doi("10.1111/j.1467-8659.2012.03171.x") }, { t: "Tang 2014", href: doi("10.1145/2601097.2601213") }] },
+    { name: "Polyhedral patterns", refs: [{ t: "Jiang 2015", href: doi("10.1145/2816795.2818077") }], hot: true },
+  ] },
+];
+
+const shots = [
+  { src: phCpf, alt: "PH-CPF: a planar hexagonal shell pavilion and a bunny covered in planar hexagons", t: "PH-CPF, Pluta 2021", href: doi("10.1145/3450626.3459770") },
+  { src: polyhedral, alt: "Polyhedral patterns: three trefoil knots tiled with different planar polygon patterns, with the 2D patterns below", t: "Polyhedral patterns, Jiang 2015", href: doi("10.1145/2816795.2818077") },
+  { src: agentShells, alt: "Agent-based shells: a design study of three timber plate shells with planar polygonal plates", t: "Agent-based shells, ICD Stuttgart" },
+];
+---
+<div class="lin1">
+  <div class="lin1-lanes">
+    {lanes.map((l) => (
+      <div class={`lin1-lane${l.sub ? " is-sub" : ""}`}>
+        <span class="lin1-name">{l.name}</span>
+        <div class="lin1-items">
+          {l.items.map((it) => (
+            <div class={it.hot ? "is-hot" : undefined}>
+              {it.name}
+              <i>{it.refs.map((r, k) => (
+                <>{k > 0 && ", "}{r.href ? <a href={r.href} target="_blank" rel="noopener">{r.t}</a> : r.t}</>
+              ))}</i>
+            </div>
+          ))}
+        </div>
+      </div>
+    ))}
+  </div>
+  <div class="lin1-shots">
+    {shots.map((s) => (
+      <figure>
+        <Image src={s.src} loading="eager" alt={s.alt} widths={[640, 1260]} sizes="30vw" />
+        <figcaption>{s.href ? <a href={s.href} target="_blank" rel="noopener">{s.t}</a> : s.t}</figcaption>
+      </figure>
+    ))}
+  </div>
+</div>
+
+<style is:global>
+  #deck .lin1 {
+    position: absolute;
+    top: 20cqh;
+    left: 12cqw;
+    right: 8cqw;
+    bottom: 4cqh;
+    display: flex;
+    flex-direction: column;
+    gap: 2.4cqh;
+    font-family: "Poppins", sans-serif;
+  }
+  #deck .lin1-lanes { display: flex; flex-direction: column; gap: 0.9cqh; }
+  #deck .lin1-lane { display: grid; grid-template-columns: 13cqw 1fr; align-items: center; gap: 1cqw; }
+  #deck .lin1-name {
+    font-family: "Montserrat", sans-serif;
+    font-size: min(0.72cqw, 1.28cqh);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #a49e92;
+  }
+  #deck .lin1-items { display: flex; align-items: center; gap: 1.6cqw; }
+  #deck .lin1-items > div {
+    position: relative;
+    flex: 0 1 14cqw;
+    padding: 0.5cqh 0.7cqw;
+    border: 1px solid rgba(242, 239, 233, 0.18);
+    border-radius: 0.4cqw;
+    font-weight: 500;
+    color: #f2efe9;
+    font-size: min(0.95cqw, 1.7cqh);
+    line-height: 1.25;
+  }
+  #deck .lin1-items > div + div::before {
+    content: "\2192";
+    position: absolute;
+    left: -0.8cqw;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    color: #e0a458;
+  }
+  #deck .lin1-items i { display: block; font-style: normal; font-weight: 300; color: #a49e92; font-size: 0.82em; }
+  #deck .lin1-items a, #deck .lin1-shots a { color: inherit; text-decoration: underline; text-decoration-color: rgba(164, 158, 146, 0.5); text-underline-offset: 0.2em; }
+  #deck .lin1-items .is-hot { border-color: #e0a458; background: rgba(224, 164, 88, 0.08); color: #e0a458; }
+  /* The agent branch hangs off the tangent-plane lane: indented, with an
+     elbow from the lane above. */
+  #deck .lin1-lane.is-sub .lin1-name { color: #e0a458; padding-left: 1.6cqw; position: relative; letter-spacing: 0.12em; }
+  #deck .lin1-lane.is-sub .lin1-name::before {
+    content: "";
+    position: absolute;
+    left: 0.3cqw;
+    top: -1.6cqh;
+    width: 0.9cqw;
+    height: 2.4cqh;
+    border-left: 1px solid #e0a458;
+    border-bottom: 1px solid #e0a458;
+  }
+  #deck .lin1-shots { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2cqw; }
+  #deck .lin1-shots figure { margin: 0; display: flex; flex-direction: column; gap: 0.8cqh; min-height: 0; }
+  #deck .lin1-shots img { flex: 1; min-height: 0; width: 100%; object-fit: contain; object-position: left bottom; }
+  #deck .lin1-shots figcaption {
+    font-family: "Montserrat", sans-serif;
+    font-size: min(0.72cqw, 1.28cqh);
+    letter-spacing: 0.12em;
+    color: #a49e92;
+  }
+</style>

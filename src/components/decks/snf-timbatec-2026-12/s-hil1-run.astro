@@ -1,16 +1,21 @@
 ---
 // s-hil1: the benchmark's run pipeline (copied from the architectural-program
-// deck) under a kicker without run counts, with the task in one line.
+// deck), as large as the slide allows, under a short title.
 import Flow from "./s-hil1-flow.astro";
+import ChapterKicker from "./s-chapter-kicker.astro";
+
+interface Props {
+  /** The chapter kicker, e.g. "06 Joint". */
+  kicker?: string;
+}
+const { kicker } = Astro.props;
 ---
 
 <div class="hil1-frame">
-  <div class="hil1-head">
-    <h3>The Agent Design Benchmark · the question</h3>
-    <h2>What does an agentic workflow look like for a <em>real architectural design study?</em></h2>
-  </div>
+  <ChapterKicker kicker={kicker} class="hil1-head">
+    <h2>An agent as <em>the architect</em></h2>
+  </ChapterKicker>
   <div class="hil1-body"><Flow /></div>
-  <p class="hil1-foot">The task: <b>the roof over zone G of the HIL extension</b>, a CLT plate roof with a glass facade, delivered as IFC.</p>
 </div>
 
 <style is:global>
@@ -19,21 +24,6 @@ import Flow from "./s-hil1-flow.astro";
     inset: 0;
     z-index: 10;
     container-type: size;
-  }
-  #deck .hil1-head {
-    position: absolute;
-    top: 11cqh;
-    left: 8cqw;
-    right: 8cqw;
-  }
-  #deck .hil1-head h3 {
-    font-family: "Montserrat", sans-serif;
-    font-weight: 400;
-    text-transform: uppercase;
-    letter-spacing: 0.28em;
-    font-size: min(0.95cqw, 1.7cqh);
-    color: #e0a458;
-    margin: 0 0 1.2em 0;
   }
   #deck .hil1-head h2 {
     font-family: "Poppins", sans-serif;
@@ -49,10 +39,10 @@ import Flow from "./s-hil1-flow.astro";
   #deck .hil1-head h2 em { font-style: normal; color: #e0a458; }
   #deck .hil1-body {
     position: absolute;
-    top: 32cqh;
-    bottom: 17cqh;
-    left: 6cqw;
-    right: 6cqw;
+    top: 20cqh;
+    bottom: 6cqh;
+    left: 4cqw;
+    right: 4cqw;
     display: flex;
     align-items: center;
     justify-content: center;

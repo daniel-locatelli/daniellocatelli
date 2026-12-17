@@ -1,6 +1,6 @@
 ---
 // s-hil3: two valid v4 designs, rendered by the benchmark viewer's fixed
-// cameras (birdseye and roof close-up). Captions name the design only:
+// cameras (birdseye and roof close-up), as large as the slide allows. Captions name the design only:
 // never the cell, the setup or a score. Renders copied from
 // C:/bench/agent-design-benchmark/v4/renders/ (audit ids A04 and A01).
 import { Image } from "astro:assets";
@@ -25,13 +25,19 @@ const designs = [
     alt: "a roof of planar hexagonal CLT plates that rises and falls along the wing, over a glass facade on the existing building",
   },
 ];
+import ChapterKicker from "./s-chapter-kicker.astro";
+
+interface Props {
+  /** The chapter kicker, e.g. "06 Joint". */
+  kicker?: string;
+}
+const { kicker } = Astro.props;
 ---
 
 <div class="hil3-frame">
-  <div class="hil3-head">
-    <h3>The Agent Design Benchmark · v4</h3>
-    <h2>v4 produced <em>valid designs</em></h2>
-  </div>
+  <ChapterKicker kicker={kicker} class="hil3-head">
+    <h2>v4: <em>valid designs</em></h2>
+  </ChapterKicker>
 
   <div class="hil3-pair">
     {
@@ -39,16 +45,11 @@ const designs = [
         <figure>
           <Image src={d.bird} alt={`Birdseye view: ${d.alt}`} widths={[800, 1200]} sizes="40vw" loading="eager" />
           <Image src={d.roof} alt={`Roof close-up: ${d.alt}`} widths={[800, 1200]} sizes="40vw" loading="eager" />
-          <figcaption>
-            <b>{d.name}</b>
-            <span>{d.line}</span>
-          </figcaption>
+          <figcaption>{d.name}</figcaption>
         </figure>
       ))
     }
   </div>
-
-  <p class="hil3-foot">Each of these carries <b>real glued joints at real angles</b>. Which angles should the tests cover?</p>
 </div>
 
 <style is:global>
@@ -58,21 +59,6 @@ const designs = [
     z-index: 10;
     container-type: size;
     font-family: "Poppins", sans-serif;
-  }
-  #deck .hil3-head {
-    position: absolute;
-    top: 11cqh;
-    left: 8cqw;
-    right: 8cqw;
-  }
-  #deck .hil3-head h3 {
-    font-family: "Montserrat", sans-serif;
-    font-weight: 400;
-    text-transform: uppercase;
-    letter-spacing: 0.28em;
-    font-size: min(0.95cqw, 1.7cqh);
-    color: #e0a458;
-    margin: 0 0 1.2em 0;
   }
   #deck .hil3-head h2 {
     font-weight: 700;
@@ -86,10 +72,10 @@ const designs = [
 
   #deck .hil3-pair {
     position: absolute;
-    top: 27cqh;
-    bottom: 14cqh;
-    left: 8cqw;
-    right: 8cqw;
+    top: 19cqh;
+    bottom: 4cqh;
+    left: 5cqw;
+    right: 5cqw;
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 2.4cqw;

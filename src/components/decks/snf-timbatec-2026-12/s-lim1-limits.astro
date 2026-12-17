@@ -1,0 +1,105 @@
+---
+// The limits, shown before the checker (s-chk1). The render of limits.ifc on
+// the existing building, reused from the GKR deck (live/Package.astro, s-7a2t)
+// with its three callouts: envelope, wall zone, support points. Overlay
+// coordinates are in a 2576 x 1449 frame over the whole render; the crop
+// shows x 230..2500, y 250..1250.
+import { Image } from "astro:assets";
+import limitsRender from "@/assets/content/teaching/gkr-prototyping-lab-2026-12/package-limits.jpg";
+import ChapterKicker from "./s-chapter-kicker.astro";
+
+interface Props {
+  kicker?: string;
+}
+const { kicker } = Astro.props;
+
+const CROP = { x: 230, y: 250, w: 2270, h: 1000 };
+const FULL = { w: 2576, h: 1449 };
+const imgStyle = [
+  `width: ${(FULL.w / CROP.w) * 100}%`,
+  `left: ${(-CROP.x / CROP.w) * 100}%`,
+  `top: ${(-CROP.y / CROP.h) * 100}%`,
+].join("; ");
+
+const LABEL_Y = CROP.y + 20;
+const LABEL_H = 88;
+const calloutDefs = [
+  { w: 370, swatch: "#7fa8d8", name: "Envelope", px: 660, py: 566 },
+  { w: 390, swatch: "#e08a2c", name: "Wall zone", px: 1285, py: 506 },
+  { w: 530, swatch: "#d0243a", name: "Support points", px: 2000, py: 574 },
+];
+const GAP = (CROP.w - calloutDefs.reduce((s, c) => s + c.w, 0)) / (calloutDefs.length + 1);
+let cx = CROP.x + GAP;
+const callouts = calloutDefs.map((c) => {
+  const placed = { ...c, x: cx };
+  cx += c.w + GAP;
+  return placed;
+});
+---
+
+<div class="lim1-frame">
+  <ChapterKicker kicker={kicker} class="lim1-head">
+    <h2>The limits</h2>
+  </ChapterKicker>
+
+  <figure class="lim1-hero">
+    <Image src={limitsRender} loading="eager" widths={[1200, 1800, 2400]} sizes="80vw" style={imgStyle} alt="Render of limits.ifc on the existing building, seen from above: the height envelope as translucent blue boxes over the roof, the wall zone as an orange band along the roof edge, and red support points at the cores" />
+    <svg viewBox={`${CROP.x} ${CROP.y} ${CROP.w} ${CROP.h}`} aria-hidden="true">
+      <defs>
+        <marker id="lim1-tip" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" markerUnits="strokeWidth" orient="auto">
+          <path d="M0,0 L10,5 L0,10 z" fill="#000" />
+        </marker>
+      </defs>
+      {callouts.map((c) => {
+        const lx = c.x + c.w / 2;
+        return (
+          <g>
+            <line x1={lx} y1={LABEL_Y + LABEL_H} x2={c.px} y2={c.py} stroke="#000" stroke-width="3.5" marker-end="url(#lim1-tip)" />
+            <rect x={c.x} y={LABEL_Y} width={c.w} height={LABEL_H} rx="22" fill="rgba(0, 0, 0, 0.88)" stroke="#e0a458" stroke-width="3" />
+            <circle cx={c.x + 46} cy={LABEL_Y + 44} r="15" fill={c.swatch} />
+            <text x={c.x + 80} y={LABEL_Y + 60} font-family="Poppins, sans-serif" font-weight="600" font-size="46" fill="#f2efe9">{c.name}</text>
+          </g>
+        );
+      })}
+    </svg>
+    <figcaption class="lim1-file">limits.ifc</figcaption>
+  </figure>
+</div>
+
+<style is:global>
+  #deck .lim1-frame { position: absolute; inset: 0; z-index: 10; container-type: size; font-family: "Poppins", sans-serif; }
+  #deck .lim1-head h2 {
+    font-weight: 700;
+    font-size: min(1.9cqw, 3.2cqh);
+    line-height: 1.14;
+    letter-spacing: -0.01em;
+    color: #f2efe9;
+    margin: 0;
+  }
+  #deck .lim1-hero {
+    position: absolute;
+    left: 12cqw;
+    right: 8cqw;
+    top: 21cqh;
+    aspect-ratio: 2270 / 1000;
+    max-height: 72cqh;
+    margin: 0;
+    overflow: hidden;
+    border-radius: 0.6cqw;
+    outline: 1px solid rgba(224, 164, 88, 0.45);
+  }
+  #deck .lim1-hero img { position: absolute; max-width: none; height: auto; }
+  #deck .lim1-hero svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #deck .lim1-file {
+    position: absolute;
+    right: 1cqw;
+    bottom: 1.1cqw;
+    padding: 0.3em 0.85em;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.88);
+    border: 1px solid #e0a458;
+    font-family: ui-monospace, "JetBrains Mono", Consolas, monospace;
+    font-size: min(1.1cqw, 1.95cqh);
+    color: #e0a458;
+  }
+</style>
