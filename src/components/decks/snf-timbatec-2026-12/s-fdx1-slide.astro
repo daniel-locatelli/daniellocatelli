@@ -46,7 +46,7 @@ const { kicker, title, active } = Astro.props;
   #deck .fd-head h2 {
     font-family: "Poppins", sans-serif;
     font-weight: 700;
-    font-size: min(2.6cqw, 4.4cqh);
+    font-size: min(1.9cqw, 3.2cqh);
     line-height: 1.14;
     letter-spacing: -0.01em;
     color: #f2efe9;
@@ -72,4 +72,62 @@ const { kicker, title, active } = Astro.props;
     width: 100%;
     height: 100%;
   }
+  /* hover a cell: its ribbons and the cells they reach stay, the rest dims */
+  #deck .fd-codesign .rb,
+  #deck .fd-codesign .cell,
+  #deck .fd-codesign .sys {
+    transition: opacity 0.35s ease;
+  }
+  #deck .fd-codesign .cell {
+    cursor: pointer;
+  }
+  #deck .fd-codesign svg.fd-hover .rb:not(.fd-on) {
+    opacity: 0.04;
+  }
+  #deck .fd-codesign svg.fd-hover .cell:not(.fd-on) {
+    opacity: 0.15;
+  }
+  #deck .fd-codesign svg.fd-hover .sys:not(.fd-on) {
+    opacity: 0.15;
+  }
 </style>
+
+<script>
+  // One listener for the deck: the SVG arrives as raw HTML, so delegate.
+  function clear(svg: SVGSVGElement) {
+    svg.classList.remove("fd-hover");
+    svg.querySelectorAll(".fd-on").forEach((e) => e.classList.remove("fd-on"));
+  }
+  document.addEventListener("mouseover", (ev) => {
+    const cell = (ev.target as Element).closest?.(".fd-codesign .cell");
+    const svg = (ev.target as Element).closest?.(".fd-codesign svg") as SVGSVGElement | null;
+    if (!svg) return;
+    if (!cell) return clear(svg);
+    const n = cell.getAttribute("data-n")!;
+    if (svg.dataset.focus === n && svg.classList.contains("fd-hover")) return;
+    clear(svg);
+    svg.dataset.focus = n;
+    svg.classList.add("fd-hover");
+    cell.classList.add("fd-on");
+    const near = new Set((cell.getAttribute("data-near") || "").split(" "));
+    const systems = new Set([cell.getAttribute("data-s")]);
+    svg.querySelectorAll(".cell").forEach((c) => {
+      if (near.has(c.getAttribute("data-n")!)) {
+        c.classList.add("fd-on");
+        systems.add(c.getAttribute("data-s"));
+      }
+    });
+    // a system with no lit cell dims its name and arc too
+    svg.querySelectorAll(".sys").forEach((e) => {
+      if (systems.has(e.getAttribute("data-s"))) e.classList.add("fd-on");
+    });
+    svg.querySelectorAll(".rb").forEach((r) => {
+      if (r.getAttribute("data-a") === n || r.getAttribute("data-b") === n) r.classList.add("fd-on");
+    });
+  });
+  document.addEventListener("mouseout", (ev) => {
+    const svg = (ev.target as Element).closest?.(".fd-codesign svg") as SVGSVGElement | null;
+    const to = ev.relatedTarget as Element | null;
+    if (svg && !(to && svg.contains(to))) clear(svg);
+  });
+</script>
