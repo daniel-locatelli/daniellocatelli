@@ -10,6 +10,8 @@ import ChapterKicker from "./s-chapter-kicker.astro";
 // guide passes `focus`, a cell's slug, and opens with that cell lit as on
 // hover. The backup guides (with `active`) keep the five-descriptions diagram.
 import codesign from "./s-fdx1-codesign.svg?raw";
+// The simple first view: every cell joined to a co-design centre (`hub`).
+import codesignHub from "./s-fdx1-hub.svg?raw";
 
 interface Props {
   kicker: string;
@@ -18,12 +20,14 @@ interface Props {
   active?: FdxPart;
   /** A cell of the co-design diagram (its slug, e.g. "joint") lit from the start. */
   focus?: string;
+  /** The simple view: the cells joined to a central co-design disc, no links between them. */
+  hub?: boolean;
 }
-const { kicker, title, active, focus } = Astro.props;
+const { kicker, title, active, focus, hub } = Astro.props;
 // The SVG stands on several slides; a hidden slide's gradients do not paint,
 // so each copy gets its own ids.
-const sfx = focus ?? "all";
-const svg = codesign
+const sfx = hub ? "hub" : (focus ?? "all");
+const svg = (hub ? codesignHub : codesign)
   .replace(/id="([^"]+)"/g, `id="$1-${sfx}"`)
   .replace(/url\(#([^)]+)\)/g, `url(#$1-${sfx})`)
   .replace(/href="#([^"]+)"/g, `href="#$1-${sfx}"`);
