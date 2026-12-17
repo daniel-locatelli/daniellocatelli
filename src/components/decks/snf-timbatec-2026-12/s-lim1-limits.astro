@@ -22,19 +22,16 @@ const imgStyle = [
 ].join("; ");
 
 const LABEL_Y = CROP.y + 20;
-const LABEL_H = 88;
-const calloutDefs = [
-  { w: 370, swatch: "#7fa8d8", name: "Envelope", px: 660, py: 566 },
-  { w: 390, swatch: "#e08a2c", name: "Wall zone", px: 1285, py: 506 },
-  { w: 530, swatch: "#d0243a", name: "Support points", px: 2000, py: 574 },
-];
-const GAP = (CROP.w - calloutDefs.reduce((s, c) => s + c.w, 0)) / (calloutDefs.length + 1);
-let cx = CROP.x + GAP;
-const callouts = calloutDefs.map((c) => {
-  const placed = { ...c, x: cx };
-  cx += c.w + GAP;
-  return placed;
-});
+const LABEL_H = 68;
+const FS = 34;   // label text; widths and padding follow it
+// each label centred where the larger labels stood (cx), so the arrows keep
+// their line
+const callouts = [
+  { w: 230, cx: 660, name: "Envelope", px: 660, py: 566 },
+  { w: 246, cx: 1285, name: "Wall zone", px: 1285, py: 506 },
+  // straight: the arrow drops plumb over its point, off the label's centre
+  { w: 350, cx: 1990, name: "Support points", px: 2000, py: 574, straight: true },
+].map((c) => ({ ...c, x: c.cx - c.w / 2 }));
 ---
 
 <div class="lim1-frame">
@@ -46,18 +43,17 @@ const callouts = calloutDefs.map((c) => {
     <Image src={limitsRender} loading="eager" widths={[1200, 1800, 2400]} sizes="80vw" style={imgStyle} alt="Render of limits.ifc on the existing building, seen from above: the height envelope as translucent blue boxes over the roof, the wall zone as an orange band along the roof edge, and red support points at the cores" />
     <svg viewBox={`${CROP.x} ${CROP.y} ${CROP.w} ${CROP.h}`} aria-hidden="true">
       <defs>
-        <marker id="lim1-tip" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" markerUnits="strokeWidth" orient="auto">
-          <path d="M0,0 L10,5 L0,10 z" fill="#000" />
+        <marker id="lim1-tip" viewBox="-1 -1 12 12" refX="9.5" refY="5" markerWidth="5" markerHeight="5" markerUnits="strokeWidth" orient="auto">
+          <path d="M1,0.5 L9.5,5 L1,9.5" fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
         </marker>
       </defs>
       {callouts.map((c) => {
-        const lx = c.x + c.w / 2;
+        const lx = c.straight ? c.px : c.x + c.w / 2;
         return (
           <g>
             <line x1={lx} y1={LABEL_Y + LABEL_H} x2={c.px} y2={c.py} stroke="#000" stroke-width="3.5" marker-end="url(#lim1-tip)" />
-            <rect x={c.x} y={LABEL_Y} width={c.w} height={LABEL_H} rx="22" fill="rgba(0, 0, 0, 0.88)" stroke="#e0a458" stroke-width="3" />
-            <circle cx={c.x + 46} cy={LABEL_Y + 44} r="15" fill={c.swatch} />
-            <text x={c.x + 80} y={LABEL_Y + 60} font-family="Poppins, sans-serif" font-weight="600" font-size="46" fill="#f2efe9">{c.name}</text>
+            <rect x={c.x} y={LABEL_Y} width={c.w} height={LABEL_H} rx="18" fill="rgba(0, 0, 0, 0.88)" stroke="#e0a458" stroke-width="3" />
+            <text x={c.x + c.w / 2} text-anchor="middle" y={LABEL_Y + LABEL_H / 2 + FS * 0.36} font-family="Poppins, sans-serif" font-weight="600" font-size={FS} fill="#f2efe9">{c.name}</text>
           </g>
         );
       })}
