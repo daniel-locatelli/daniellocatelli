@@ -16,7 +16,6 @@ const nodes = [
   { x: 1020, n: "03", title: "Scores them", sub: ["code and a model,", "against the problem"], icon: "check", kind: "step" },
   { x: 1290, n: "", title: "Rule library", sub: ["rules that work twice", "are reused next time"], icon: "shelf", kind: "store" },
 ];
-const pillW = (s: string) => s.length * 12.2 + 32;
 
 // Feedback, over the top, from 03 back to 01
 const FB_Y = 108;
@@ -116,12 +115,6 @@ const boxLabelW = BOX_LABEL.length * 12.2 + 32;
         {nd.sub.map((s, k) => (
           <text class="gk-rl-sub" x={nd.x} y={Y + R + 104 + k * 28} text-anchor="middle">{s}</text>
         ))}
-        {nd.pill && (
-          <>
-            <rect class="gk-rl-pill" x={nd.x - pillW(nd.pill) / 2} y={Y + R + 152} width={pillW(nd.pill)} height="38" rx="19" />
-            <text class="gk-rl-skill" x={nd.x} y={Y + R + 177} text-anchor="middle">{nd.pill}</text>
-          </>
-        )}
       </g>
     ))}
   </svg>
