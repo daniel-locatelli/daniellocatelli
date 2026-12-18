@@ -51,6 +51,9 @@ import SceneHead from "@/components/decks/snf-timbatec-2026-12/s-scene-head.astr
 import Lin1Lineage from "@/components/decks/snf-timbatec-2026-12/s-lin1-lineage.astro";
 import Ang1Placeholder from "@/components/decks/snf-timbatec-2026-12/s-ang1-placeholder.astro";
 import Lim1Limits from "@/components/decks/snf-timbatec-2026-12/s-lim1-limits.astro";
+import S_sta1Formula from "@/components/decks/snf-timbatec-2026-12/s-sta1-formula.astro";
+import S_sta2Items from "@/components/decks/snf-timbatec-2026-12/s-sta2-items.astro";
+import S_bev1Bevels from "@/components/decks/snf-timbatec-2026-12/s-bev1-bevels.astro";
 import Int1Intro from "@/components/decks/snf-timbatec-2026-12/s-int1-intro.astro";
 import Mot1Tools from "@/components/decks/snf-timbatec-2026-12/s-mot1-tools.astro";
 
@@ -78,11 +81,21 @@ import Mot1Tools from "@/components/decks/snf-timbatec-2026-12/s-mot1-tools.astr
   <S_fdx1Slide kicker="04 Structural Analysis" title="Structural Analysis" focus="structural-analysis" />
 </Slide>
 
----
-id: s-sta1
-title: "Structural analysis"
-prompt: "For Daniel to fill: the structural analysis of a timber plate shell."
----
+<Slide id="s-sta1" title="The joint check, as empty functions">
+  <S_sta1Formula kicker="04 Structural Analysis" title="The joint check, as empty functions" />
+</Slide>
+
+<Slide id="s-sta2" title="Joint capacity: what goes in">
+  <S_sta2Items kicker="04 Structural Analysis" title="Joint capacity: what goes in" part="inputs" />
+</Slide>
+
+<Slide id="s-sta3" title="Joint capacity: what comes out">
+  <S_sta2Items kicker="04 Structural Analysis" title="Joint capacity: what comes out" part="outputs" />
+</Slide>
+
+<Slide id="s-bev1" title="Two thicknesses, one cut where the layers meet">
+  <S_bev1Bevels kicker="04 Structural Analysis" title="Two thicknesses, one cut where the layers meet" />
+</Slide>
 
 <Slide id="s-gd07" chapter="05 Tessellation" chapterId="c-v4l2" title="Tessellation">
   <S_fdx1Slide kicker="05 Tessellation" title="Tessellation" focus="tessellation" />

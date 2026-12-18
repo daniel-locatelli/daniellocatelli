@@ -1,0 +1,126 @@
+---
+// The joint check as empty functions: the inputs we expect each to need, a
+// first hypothesis built into the tool now and replaced by the calibrated
+// model later. Grew out of the November progress deck (#7) and the glued
+// joints review of December 2026 (phd repo, studies/2026-12-angle-study).
+// The next two slides (s-sta2-items) explain joint_capacity item by item.
+import ChapterKicker from "./s-chapter-kicker.astro";
+
+interface Props {
+  kicker?: string;
+  title?: string;
+}
+const { kicker, title } = Astro.props;
+
+const left = `clt_panel(
+    layer_thicknesses,  # one per layer
+    layer_angles,       # between layers, usually 90°
+    grain_angle,        # α: outer grain to the joint edge
+) -> panel
+
+joint_capacity(
+    panel_a,            # the two CLT panels
+    panel_b,
+    fold_angle,         # β: between the panels
+    gap_width,          # filled with resin
+    load_duration,      # permanent or short-term
+) -> (
+    tension_strength,
+    bending_strength,
+    rolling_shear_strength,
+    rotational_stiffness,
+    axial_stiffness,
+    shear_stiffness,
+)`;
+
+const right = `joint_ok(
+    normal_force,       # across the joint
+    shear_along,        # along the joint
+    shear_out,          # out of the panels' plane
+    bending_moment,
+    moment_opens,       # opening or closing the fold
+    connected_length,   # where the joint stops at corners
+    capacity,           # from joint_capacity
+    safety_margin,
+) -> bool
+
+fallback_ok(            # the glue has failed
+    normal_force,
+    shear_along,
+    shear_out,
+    fasteners,          # screws only
+) -> bool`;
+
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+// A small highlighter for this code only: function names, the arrow, `bool`,
+// punctuation and comments.
+function highlight(code: string): string {
+  return code
+    .split("\n")
+    .map((line) => {
+      const i = line.indexOf("#");
+      const body = i >= 0 ? line.slice(0, i) : line;
+      const comment = i >= 0 ? line.slice(i) : "";
+      let h = esc(body)
+        .replace(/[(),]/g, (c) => `\u0001${c}\u0002`)
+        .replace(/^(\w+)\u0001\(\u0002/, '<span class="tk-f">$1</span>\u0001(\u0002')
+        .replace(/-&gt;/g, '<span class="tk-o">-&gt;</span>')
+        .replace(/\bbool\b/g, '<span class="tk-t">bool</span>')
+        .replace(/\u0001(.)\u0002/g, '<span class="tk-d">$1</span>');
+      if (comment) h += `<span class="tk-c">${esc(comment)}</span>`;
+      return h;
+    })
+    .join("\n");
+}
+---
+
+<div class="sta1-frame">
+  <ChapterKicker kicker={kicker} class="sta1-head">
+    <h2>{title}</h2>
+  </ChapterKicker>
+
+  <div class="sta1-cols">
+    <pre class="sta1-code" set:html={highlight(left)} />
+    <pre class="sta1-code" set:html={highlight(right)} />
+  </div>
+</div>
+
+<style is:global>
+  section.slide:has(.sta1-frame) > div.z-20 { display: none; }
+  #deck .sta1-frame { position: absolute; inset: 0; z-index: 10; container-type: size; font-family: "Poppins", sans-serif; }
+  #deck .sta1-head h2 {
+    font-weight: 700;
+    font-size: min(1.9cqw, 3.2cqh);
+    line-height: 1.14;
+    letter-spacing: -0.01em;
+    color: #f2efe9;
+    margin: 0;
+  }
+  #deck .sta1-cols {
+    position: absolute;
+    left: 12cqw;
+    right: 8cqw;
+    top: 24cqh;
+    display: flex;
+    gap: 2cqw;
+    align-items: flex-start;
+  }
+  #deck .sta1-code {
+    flex: 1 1 0;
+    margin: 0;
+    padding: 2.2cqh 1.6cqw;
+    border-radius: 0.6cqw;
+    background: rgba(26, 23, 20, 0.85);
+    border: 1px solid rgba(242, 239, 233, 0.2);
+    font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+    font-size: min(1.08cqw, 1.95cqh);
+    line-height: 1.5;
+    color: #f2efe9;
+    white-space: pre;
+  }
+  #deck .sta1-code .tk-f { color: #e0a458; font-weight: 600; }
+  #deck .sta1-code .tk-d { color: #a49e92; }
+  #deck .sta1-code .tk-o { color: #d98e73; }
+  #deck .sta1-code .tk-t { color: #8fc1b5; }
+  #deck .sta1-code .tk-c { color: #7d766b; font-style: italic; }
+</style>

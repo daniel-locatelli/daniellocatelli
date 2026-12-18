@@ -1,0 +1,154 @@
+---
+// The asymmetric bevel, put to Timbatec as an open question. From the angle
+// study's joint convention (phd repo, studies/2026-12-angle-study/convention):
+// beta is the angle between the plates, each plate has its own bevel from the
+// square cut, bevel A + bevel B = 180 - beta. When B's layers are r times A's,
+// the cut through the corners of both faces (where the outer faces meet and
+// where the inner faces meet) makes every layer of A meet its layer in B.
+// Drawn at beta = 120 with KLH 5s build-ups (A: 5 x 20 mm), the thicker
+// panel B standing vertical.
+import ChapterKicker from "./s-chapter-kicker.astro";
+
+interface Props {
+  kicker?: string;
+  title?: string;
+}
+const { kicker, title } = Astro.props;
+
+type P = [number, number];
+const INK = "#f2efe9";
+const DIM = "#a49e92";
+const AMB = "#e0a458";
+const ACROSS = "#c9b48f"; // layers with fibres across the joint (end grain at the glue)
+const ALONG = "#6b5a43"; // layers with fibres along it
+const f = (n: number) => n.toFixed(1);
+const add = (a: P, b: P, s = 1): P => [a[0] + b[0] * s, a[1] + b[1] * s];
+const sub = (a: P, b: P): P => [a[0] - b[0], a[1] - b[1]];
+const poly = (ps: P[], a: string) => `<polygon points="${ps.map((p) => `${f(p[0])},${f(p[1])}`).join(" ")}" ${a}/>`;
+
+const BETA = 120;
+const LAYERS = 5;
+const TA = 100; // mm, KLH 100 5s
+
+function joint(r: number) {
+  const h = ((180 - BETA) / 2) * (Math.PI / 180); // each top face falls by this
+  const dA: P = [-Math.cos(h), Math.sin(h)];
+  const dB: P = [Math.cos(h), Math.sin(h)];
+  const nA: P = [Math.sin(h), Math.cos(h)];
+  const nB: P = [-Math.sin(h), Math.cos(h)];
+  const O: P = [0, 0];
+  const tB = TA * r;
+  // inner faces: O + nA*TA + s*dA and O + nB*tB + u*dB; solve for their meeting point
+  const a0 = add(O, nA, TA), b0 = add(O, nB, tB);
+  const det = dA[0] * -dB[1] - dA[1] * -dB[0];
+  const rhs = sub(b0, a0);
+  const s = (rhs[0] * -dB[1] - rhs[1] * -dB[0]) / det;
+  const I = add(a0, dA, s);
+  const cut = sub(I, O);
+  const ang = (u: P, v: P) => (Math.acos((u[0] * v[0] + u[1] * v[1]) / (Math.hypot(...u) * Math.hypot(...v))) * 180) / Math.PI;
+  const bevA = ang(nA, cut);
+  const bevB = 180 - BETA - bevA;
+
+  const L = 460;
+  const out: string[] = [];
+  const plate = (d: P, n: P, t: number) => {
+    for (let i = 0; i < LAYERS; i++) {
+      const k0 = i / LAYERS, k1 = (i + 1) / LAYERS;
+      const c0 = add(O, cut, k0), c1 = add(O, cut, k1);
+      const e0 = add(add(O, d, L), n, t * k0), e1 = add(add(O, d, L), n, t * k1);
+      out.push(poly([c0, e0, e1, c1], `fill="${i % 2 ? ALONG : ACROSS}" stroke="#1a1612" stroke-width="1.5"`));
+    }
+  };
+  plate(dA, nA, TA);
+  plate(dB, nB, tB);
+  // the glue line along the cut
+  out.push(`<line x1="0" y1="0" x2="${f(I[0])}" y2="${f(I[1])}" stroke="${AMB}" stroke-width="7"/>`);
+  // turn the drawing so the thick panel B stands vertical, the thin panel A
+  // leaning off it above: the heavier panel low, the lighter one higher up
+  const rot = 90 - ((180 - BETA) / 2);
+  const rr = (rot * Math.PI) / 180;
+  const R = (p: P): P => [p[0] * Math.cos(rr) - p[1] * Math.sin(rr), p[0] * Math.sin(rr) + p[1] * Math.cos(rr)];
+  // bounds for the viewBox
+  const ps: P[] = [O, I, add(O, dA, L), add(add(O, dA, L), nA, TA), add(O, dB, L), add(add(O, dB, L), nB, tB)].map(R);
+  const xs = ps.map((p) => p[0]), ys = ps.map((p) => p[1]);
+  const pad = 20;
+  const vb = [Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) - Math.min(...xs) + 2 * pad, Math.max(...ys) - Math.min(...ys) + 2 * pad];
+  return { svg: `<g transform="rotate(${f(rot)})">${out.join("")}</g>`, vb: vb.map(f).join(" "), bevA, bevB };
+}
+
+const cases = [
+  { r: 1, a: "KLH 100", b: "KLH 100" },
+  { r: 1.5, a: "KLH 100", b: "KLH 150" },
+  { r: 2, a: "KLH 100", b: "KLH 200" },
+].map((c) => ({ ...c, ...joint(c.r) }));
+const deg = (x: number) => `${Math.round(x * 10) / 10}°`.replace("-0°", "0°");
+---
+
+<div class="bev1-frame">
+  <ChapterKicker kicker={kicker} tag="open question" class="bev1-head">
+    <h2>{title}</h2>
+  </ChapterKicker>
+
+  <div class="bev1-row">
+    {cases.map((c) => (
+      <figure>
+        <svg viewBox={c.vb} aria-hidden="true" set:html={c.svg} />
+        <figcaption>
+          <b>{c.a} + {c.b}</b>
+          <span>bevels {deg(c.bevA)} / {deg(c.bevB)}</span>
+        </figcaption>
+      </figure>
+    ))}
+  </div>
+  <p class="bev1-foot">β = 120° · bevel a + bevel b = 180° − β</p>
+</div>
+
+<style is:global>
+  section.slide:has(.bev1-frame) > div.z-20 { display: none; }
+  #deck .bev1-frame { position: absolute; inset: 0; z-index: 10; container-type: size; font-family: "Poppins", sans-serif; }
+  #deck .bev1-head h2 {
+    font-weight: 700;
+    font-size: min(1.9cqw, 3.2cqh);
+    line-height: 1.14;
+    letter-spacing: -0.01em;
+    color: #f2efe9;
+    margin: 0;
+  }
+  #deck .bev1-row {
+    position: absolute;
+    left: 12cqw;
+    right: 8cqw;
+    top: 23cqh;
+    height: 60cqh;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    column-gap: 4cqw;
+  }
+  #deck .bev1-row figure { margin: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; }
+  #deck .bev1-row svg { width: 100%; height: 100%; min-height: 0; }
+  #deck .bev1-row figcaption { margin-top: 2.4cqh; text-align: center; }
+  #deck .bev1-row figcaption b {
+    display: block;
+    font-weight: 600;
+    font-size: min(1.15cqw, 2.05cqh);
+    color: #f2efe9;
+  }
+  #deck .bev1-row figcaption span {
+    display: block;
+    margin-top: 0.4cqh;
+    font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+    font-size: min(1.05cqw, 1.85cqh);
+    color: #e0a458;
+  }
+  #deck .bev1-foot {
+    position: absolute;
+    left: 12cqw;
+    right: 8cqw;
+    bottom: 9cqh;
+    margin: 0;
+    text-align: center;
+    font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+    font-size: min(1.05cqw, 1.85cqh);
+    color: #a49e92;
+  }
+</style>
